@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#061823">
+<title>Pond Jam • A pocket frog choir</title>
+<!--web-->
+<meta name="description" content="Play eight singing frogs in a moonlit pond. Make a beat, record your own loop and save the music.">
+<link rel="icon" href="./frog.svg" type="image/svg+xml">
+<link rel="canonical" href="https://api.kelostrada.pl/ai/pond-jam/">
+<meta property="og:title" content="Pond Jam">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://api.kelostrada.pl/ai/pond-jam/">
+<meta property="og:description" content="Play eight singing frogs and record your own moonlit concert.">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/pond-jam/cover.jpg">
+<!--/web-->
+<style>
+<!--styles-->
+<!--web-->
+.pond-extras{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;border-top:1px solid #ffffff26;margin-top:12px;padding-top:5px;font-size:14px}
+.pond-extras a{display:inline-flex;align-items:center;min-height:42px;text-decoration:underline;text-underline-offset:4px;color:var(--sea)}
+<!--/web-->
+</style>
+</head>
+<body>
+<main id="box" aria-label="Pond Jam">
+  <div id="pond">
+    <canvas id="scene"></canvas><canvas id="band"></canvas><canvas id="frame"></canvas><canvas id="grain"></canvas>
+    <div id="targets" role="group" aria-label="The choir"></div>
+    <div id="utilities">
+      <button id="mute" class="round" data-icon="sound" title="Mute sound (M)" aria-label="Mute sound"></button>
+      <button id="save" class="round" data-icon="down" title="Save a WAV loop" aria-label="Save a WAV loop"></button>
+      <button id="help" class="round" data-icon="help" title="How to play (?)" aria-label="How to play"></button>
+    </div>
+    <div id="toast" role="status"></div>
+  </div>
+  <div id="deck">
+    <div id="transport" role="group" aria-label="Playback controls">
+      <button id="play" class="pill" data-icon="play" title="Play or pause (Space)"><span>Play</span></button>
+      <button id="rec" class="pill" title="Record the frogs you play into the loop" aria-label="Record into the loop" aria-pressed="false"><i class="record-dot"></i><span>Rec</span></button>
+    </div>
+    <div id="tunes">
+      <button id="prev" class="skip" data-icon="left" title="Previous tune" aria-label="Previous tune"></button>
+      <div id="tracks">
+        <button id="track" aria-label="Choose a tune" aria-expanded="false" aria-controls="songlist"><span id="title"></span><i data-icon="caret"></i></button>
+        <div id="progress" aria-hidden="true"></div>
+      </div>
+      <button id="next" class="skip" data-icon="right" title="Next tune" aria-label="Next tune"></button>
+    </div>
+    <div id="bpmwrap">
+      <button id="bpm" data-icon="tempo" title="Adjust tempo" aria-expanded="false" aria-controls="tempobox"><b id="rate">98</b><span>BPM</span></button>
+    </div>
+    <button id="edit" class="pill" data-icon="grid" aria-controls="editor" aria-expanded="false" title="Edit the notes and drums"><span>Edit</span></button>
+    <div id="songlist" class="bubble" hidden>
+      <div id="choices" aria-label="Songs"></div>
+      <button id="make" class="make" data-icon="dice">Surprise me</button>
+    </div>
+    <div id="tempobox" class="bubble" hidden>
+      <div class="topline"><b>Tempo</b><strong id="speed">98 BPM</strong></div>
+      <div class="slider"><button id="slower" data-icon="minus" aria-label="Slower"></button>
+      <input id="tempo" aria-label="Tempo in beats per minute" type="range" min="55" max="160" step="1" value="98">
+      <button id="faster" data-icon="plus" aria-label="Faster"></button></div>
+    </div>
+  </div>
+  <section id="editor" hidden aria-label="Loop editor">
+    <div id="editstrip">
+      <button data-icon="dice" id="dice" title="Make a new tune">Surprise me</button>
+      <button data-icon="drum" id="drums" aria-pressed="true" title="Switch percussion on or off">Drums</button>
+      <i class="spacer"></i>
+      <button data-icon="undo" id="undo" title="Undo the last change" disabled>Undo</button>
+      <button data-icon="clear" id="clear" title="Clear the notes">Clear</button>
+    </div>
+    <div id="barswitch" hidden>
+      <button id="barA" aria-pressed="true">Bars 1–2</button><button id="barB" aria-pressed="false">Bars 3–4</button>
+    </div>
+    <div id="editor-grid" role="group" aria-label="Sequence of notes"></div>
+    <p id="editor-hint">Tap or drag to draw notes. Tap a letter to mute its row.</p>
+  </section>
+</main>
+<dialog id="guide" aria-labelledby="guidetitle">
+  <button id="close" class="round" data-icon="x" aria-label="Close help"></button>
+  <h2 id="guidetitle">How to play</h2>
+  <div id="audiohelp"><span>No sound?</span><button id="route">Try media output</button></div>
+  <div class="help-row"><i data-icon="sound"></i><p><strong>Tap a frog</strong> or slide across the pond. On a keyboard, play <kbd>Q W E R</kbd> and <kbd>A S D F</kbd>. Try a chord!</p></div>
+  <div class="help-row"><i data-icon="play"></i><p><strong>Play</strong> starts the loop. Use the arrows to change songs, or choose <b>My Loop</b> for a blank score. Press Space to pause.</p></div>
+  <div class="help-row"><i data-icon="record"></i><p><strong>Rec</strong> adds what you play to the nearest beat. Tap it again to finish. You can layer parts over as many passes as you like.</p></div>
+  <div class="help-row"><i data-icon="grid"></i><p><strong>Edit</strong> lets you draw notes, switch drums on or off, undo a change or roll a new tune. Tap the BPM to change speed.</p></div>
+  <div class="help-row"><i data-icon="down"></i><p><strong>Download</strong> your loop as a WAV before closing the page. Your edits stay here for this session.</p></div>
+<!--web-->
+  <nav class="pond-extras" aria-label="More to explore">
+    <a href="../">All projects</a>
+    <a href="moonlit-hop.mp4" target="_blank" rel="noopener">Watch the concert ↗</a>
+  </nav>
+<!--/web-->
+  <button id="gotit" class="pill">Back to the pond</button>
+</dialog>
+<script>
+'use strict';
+<!--art-->
+<!--frogs-->
+<!--sound-->
+<!--songs-->
+<!--controls-->
+<!--app-->
+</script>
+</body>
+</html>
