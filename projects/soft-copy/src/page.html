@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soft Copy</title>
+<meta name="claude:search" content="Soft Copy is a loom you type on: a playful 3D weaving toy and textile typewriter. Each letter is one throw of the shuttle, so whatever you type becomes patterned cloth with sound. You can hang the cloth on a washing line, play it like a music box, let moths eat it, save a picture and have the loom read the words back out of the threads. It looks like a still life of a small painted loom on coloured paper.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aleo:wght@400;600;800&display=swap">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="A small loom weaving your text into patterned cloth" role="img"></canvas>
+
+<header>
+  <h1>Soft Copy</h1>
+  <p id="tag">A loom you type on.</p>
+</header>
+<nav aria-label="Page">
+  <button id="how" class="quiet" type="button">How it works</button>
+  <button id="sound" class="quiet" type="button" aria-pressed="true">Sound on</button>
+  <claude-share class="wide" hidden><button class="quiet" type="button">Share</button></claude-share>
+</nav>
+
+<p id="sorry" role="alert" hidden></p>
+<div id="lamp" aria-hidden="true"></div>
+<div id="bands" aria-hidden="true"></div>
+<div id="bits" aria-hidden="true"><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<section id="bench" aria-label="Loom">
+  <label class="sr" for="text">Text to weave</label>
+  <textarea id="text" rows="1" placeholder="Type something to weave" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+  <p id="hint" aria-live="polite">Each letter is one throw of the shuttle.</p>
+  <div class="row">
+    <fieldset id="yarns"><legend class="sr">Yarn</legend></fieldset>
+    <button id="cut" class="label" type="button">Cut it off the loom</button>
+    <input id="file" class="sr" type="file" accept="image/*"><label for="file" class="quiet">Copy a cloth from a picture</label>
+  </div>
+</section>
+
+<section id="rail" aria-label="Finished cloth" hidden>
+  <p id="reading" lang=""></p>
+  <p id="facts" aria-live="polite"></p>
+  <div class="row">
+    <button id="play" class="label" type="button">Play it</button>
+    <button id="moths" class="label" type="button">Let the moths in</button>
+    <button id="darn" class="label" type="button" hidden>Darn it</button>
+    <button id="save" class="label" type="button">Save a picture</button>
+    <button id="wif" class="label" type="button">File for a real loom</button>
+    <button id="back" class="label" type="button">Back to the loom</button>
+  </div>
+</section>
+
+<dialog id="picture" aria-labelledby="picture-title">
+  <button class="quiet close" type="button">Close</button>
+  <h2 id="picture-title">Your cloth, laid flat</h2>
+  <div class="sheet"><img id="shot" alt=""></div>
+  <p>There is no hidden text in this file. The words are in the threads. Drop the picture on the loom and it weaves them again, even after the moths have been.</p>
+  <button id="keep" class="label" type="button">Save the picture</button>
+  <p id="kept" aria-live="polite"></p>
+</dialog>
+
+<dialog id="about" aria-labelledby="about-title">
+  <button class="quiet close" type="button">Close</button>
+  <h2 id="about-title">How it works</h2>
+  <h3>One letter, one throw</h3>
+  <p>A loom like this lifts its warp threads in eight groups, called shafts. A computer keeps a letter as eight bits. So a letter is one throw of the shuttle: where a bit is 1 the shaft goes up and the wool slips underneath, and where it is 0 the wool stays on top, where you can see it. (An é takes two throws, an emoji four.)</p>
+  <figure><svg id="draft" role="img"></svg><figcaption id="draft-says"></figcaption></figure>
+  <h3>Out and back</h3>
+  <p>Each word is woven forwards and then backwards. That gives it a pattern of its own and puts every letter in the cloth twice. The first letter picks the colour.</p>
+  <h3>The diamonds are the key</h3>
+  <p>The border lifts the shafts one at a time, first to last and back again. It is there to look pretty, and to tell whoever reads the cloth which thread hangs on which shaft.</p>
+  <h3>Moths</h3>
+  <p>Each shaft holds between nine and eighteen threads, spread right across the cloth, and a hole seldom takes them all. So the loom can usually read a cloth that is half gone, and darn it, or copy it from nothing but a picture. (Real clothes moths avoid the light and leave the eating to their young. These ones are in a hurry.)</p>
+  <h3>You could weave it</h3>
+  <p>The file for a real loom is a WIF, the plain-text format weaving programs have shared since the 1990s. You would need eight shafts, two thicknesses of yarn and an evening or two.</p>
+  <h3>Weavers got here first</h3>
+  <p>They hide names in cloth too, and call them name drafts. Anni Albers made studies for textiles on a typewriter. In 1843 Ada Lovelace wrote that the Analytical Engine “weaves algebraical patterns just as the Jacquard-loom weaves flowers and leaves”. And <i>text</i> and <i>textile</i> both come from the Latin <i>texere</i>, to weave.</p>
+  <claude-share class="narrow" hidden><button class="label" type="button">Share the loom</button></claude-share>
+</dialog>
+
+<div id="drop" aria-hidden="true"><p>Drop it on the loom</p></div>
+
+<script>
+{
+'use strict';
+/*SCRIPT*/
+}
+</script>
+</body>
+</html>

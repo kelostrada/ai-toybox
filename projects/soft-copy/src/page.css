@@ -1,0 +1,97 @@
+:root{--paper:#c9b9d9;--ink:#2a2350;--warp:#e4d9c2;--accent:#c4243f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:#27357d;--ink:#eef0ff}}
+:root[data-theme=dark]{--paper:#27357d;--ink:#eef0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font:400 17px/1.45 Aleo,Rockwell,"Roboto Slab",Georgia,serif;-webkit-font-smoothing:antialiased;transition:background-color .6s,color .6s}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+
+header{position:fixed;left:28px;top:calc(24px + env(safe-area-inset-top,0px));pointer-events:none;max-width:240px}
+h1{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.012em;margin:0}
+#tag{margin:7px 0 0;font-size:17px}
+nav{position:fixed;right:20px;top:calc(18px + env(safe-area-inset-top,0px));display:flex;gap:4px}
+.quiet{background:none;border:0;min-height:44px;padding:0 10px;font-size:16px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent)}
+.quiet:hover{text-decoration-color:var(--ink)}
+
+/* words beside the bands they became */
+#bands span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:600;font-size:20px;line-height:1;transform-origin:100% 50%;will-change:transform;pointer-events:none}
+#bits{position:fixed;left:0;top:0;pointer-events:none;transition:opacity .5s}
+#bits>*{position:absolute;left:0;top:0;font-style:normal;line-height:1;will-change:transform}
+#bits i{font-size:15px;font-weight:400;opacity:.62}
+#bits i.up{font-weight:800;opacity:1}
+#bits b{font-size:84px;font-weight:800;letter-spacing:-.02em;white-space:pre}
+
+#sorry{position:fixed;inset:0;margin:auto;width:min(34em,calc(100vw - 40px));height:fit-content;font-size:20px;font-weight:600;text-align:center}
+.broken #bench,.broken #rail,.broken #stage,.broken #bands,.broken #bits{display:none}
+#lamp{position:fixed;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;opacity:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle,#fff6dc 0 5%,rgba(255,196,110,.55) 9%,rgba(255,150,60,.18) 28%,transparent 68%)}
+.night #stage{cursor:none}
+section{position:fixed;left:0;right:0;bottom:0;padding:0 20px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;pointer-events:none;transition:opacity .4s}
+section>*{pointer-events:auto}
+/* looking closer: the cloth has the page, the words get a strip of paper to stand on */
+header,nav{transition:opacity .3s}
+.near header,.near nav{opacity:0;pointer-events:none}
+section::before{content:"";position:absolute;inset:-56px 0 0;z-index:-1;opacity:0;transition:opacity .3s;pointer-events:none;background:linear-gradient(to top,var(--wall) calc(100% - 64px),transparent)}
+.near section::before{opacity:.94}
+#text{width:min(780px,100%);resize:none;border:0;outline:0;border-radius:0;background:repeating-linear-gradient(90deg,var(--ink) 0 11px,transparent 11px 18px) 0 100%/100% 2.5px no-repeat;text-align:center;font-size:clamp(20px,2.1vw,28px);line-height:1.3;font-weight:600;padding:4px 8px 9px;caret-color:var(--accent);overflow:hidden;field-sizing:content;max-height:calc(3.9em + 13px)}
+#text::placeholder{color:var(--ink);opacity:1;font-weight:400}
+#hint{margin:7px 0 10px;font-size:15px;min-height:1.45em;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center}
+
+/* buttons are cloth labels, sewn down at both ends */
+.label{position:relative;border:0;border-radius:2px;background:var(--warp);color:var(--label-ink,#2a2350);font-weight:600;font-size:16px;min-height:44px;padding:0 26px;box-shadow:0 1px 0 rgba(0,0,0,.12),0 3px 8px -3px rgba(20,10,50,.45);transition:transform .12s,box-shadow .12s}
+.label::before,.label::after{content:"";position:absolute;top:7px;bottom:7px;width:2px;background:repeating-linear-gradient(180deg,var(--accent) 0 5px,transparent 5px 8px)}
+.label::before{left:9px}.label::after{right:9px}
+.label:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(0,0,0,.12),0 6px 12px -4px rgba(20,10,50,.5)}
+.label:active{transform:translateY(1px);box-shadow:0 1px 3px -1px rgba(20,10,50,.5)}
+.label:disabled{opacity:.55;cursor:default;transform:none}
+#yarns{border:0;margin:0;padding:0;display:flex;gap:2px}
+#yarns label{width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+#yarns input{position:absolute;opacity:0;width:1px;height:1px}
+#yarns span{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px var(--paper),0 0 0 2px var(--ink) inset;overflow:hidden;transition:box-shadow .15s}
+#yarns input:checked+span{box-shadow:0 0 0 3px var(--paper),0 0 0 5.5px var(--ink)}
+#yarns input:focus-visible+span{outline:3px solid var(--ink);outline-offset:7px}
+
+#reading{max-width:min(980px,100%);margin:0 0 4px;font-size:clamp(18px,1.9vw,25px);line-height:1.38;font-weight:600;text-align:center;text-wrap:balance;max-height:4.2em;overflow-y:auto}
+#reading i{font-style:normal;transition:opacity .6s}
+#reading i.gone{opacity:0}
+#reading span{border-radius:3px;cursor:default;transition:background-color .15s}
+#reading span.on{background:color-mix(in srgb,var(--ink) 16%,transparent)}
+#facts{margin:0 0 12px;font-size:15px;text-align:center;min-height:1.45em}
+/* sheets of the same paper, laid over the page */
+dialog{border:0;padding:30px 34px 34px;color:var(--ink);background:var(--sheet,var(--paper));width:min(1060px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow-y:auto;border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.10),0 30px 80px -20px rgba(15,8,40,.6)}
+dialog::backdrop{background:color-mix(in srgb,var(--ink) 52%,transparent)}
+dialog[open]{animation:lay .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes lay{from{transform:translateY(18px) rotate(.4deg);opacity:0}}
+dialog h2{font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.08;letter-spacing:-.01em;margin:0 90px 14px 0;text-wrap:balance}
+dialog h3{font-size:19px;font-weight:800;line-height:1.25;margin:26px 0 5px}
+dialog p{margin:0;max-width:66ch}
+.close{float:right;margin:-8px -10px 0 0}
+.sheet{overflow-x:auto;margin:0 -34px 20px}
+.sheet img{display:block;margin:0 auto}
+#picture .label{margin-top:18px}
+#kept{margin-top:12px;font-size:15px}#kept:empty{display:none}
+#about{width:min(760px,calc(100vw - 32px))}
+figure{margin:20px 0 0}
+#draft{display:block;width:100%;height:auto}
+#draft text{fill:var(--ink);font-family:inherit}
+figcaption{font-size:15px;margin-top:10px;max-width:66ch}
+/* claude.ai shows these only where sharing is on offer; a phone has no room for it in the title bar */
+#about claude-share:not([hidden]){display:block;width:fit-content;margin-top:26px}@media (min-width:481px){.narrow{display:none!important}}@media (max-width:480px){.wide{display:none!important}}
+label.quiet{display:inline-flex;align-items:center;cursor:pointer}
+input:focus-visible+label.quiet{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+#drop{position:fixed;inset:14px;display:none;place-items:center;border:3px dashed var(--ink);border-radius:6px;background:color-mix(in srgb,var(--paper) 82%,transparent);font-size:clamp(28px,5vw,54px);font-weight:800;pointer-events:none}
+#drop p{margin:0}.dropping #drop{display:grid}
+:root.night{--ink:#f6e3c4!important;--paper:#120d1f!important}
+#text,#reading,#facts,#hint,#tag{text-shadow:0 0 6px var(--wall),0 0 14px var(--wall),0 0 14px var(--wall)}
+@media (max-width:760px){
+  dialog{padding:22px 20px 26px;width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.sheet{margin:0 -20px 16px}#about{width:calc(100vw - 20px)}
+  header{left:18px;top:calc(14px + env(safe-area-inset-top,0px));max-width:none}h1{font-size:30px}#tag{display:none}nav{right:8px;top:calc(6px + env(safe-area-inset-top,0px))}.quiet{font-size:15px;padding:0 8px}
+  #bands span{font-size:16px}
+}
+@media (max-width:480px){.row{gap:8px}.label{font-size:15px;padding:0 19px}.label::before{left:7px}.label::after{right:7px}#yarns{gap:0}#yarns label{width:38px}#facts{margin-bottom:10px}}
+@media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
