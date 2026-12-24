@@ -3,8 +3,8 @@
    Where there is air the ride has a sea, a wind and a small dance band. Where there is none, all that is left is
    what comes up through the bicycle: ticks, thumps, and the same tune, slowly, as if hummed to oneself. */
 const Sound = (() => {
-  const S = { on: false, ctx: null }; let C, G, noise, tap, beat = 0, next = 0, ticks = 0, boards = 0, gullAt = 1.5, band = 0, turn = 0;
-  const now = () => S.clock ? S.clock() : C.currentTime, hz = n => 440 * pow(2, (n - 69) / 12);
+  const S = { on: false, ctx: null }; let C, G, noise, tap, beat = 0, next = 0, ticks = 0, boards = 0, gullAt = 1.5, band = 0, turn = 0, asked = -1e9, lost = false;
+  const now = () => S.clock ? S.clock() : C.currentTime, running = () => S.clock || C.state === 'running', hz = n => 440 * pow(2, (n - 69) / 12);
   const midi = s => 12 * (+s.slice(-1) + 1) + 'C D EF G A B'.indexOf(s[0]) + (s[1] === '#' ? 1 : 0);
   /* the tune: a waltz in A minor. note:beats, one bar between strokes */
   const BARS = `E5:1.5 F5:.5 E5:1|C5:2 A4:1|F5:1.5 G5:.5 F5:1|D5:2 A4:1|G#4:1 B4:1 D5:1|F5:2 E5:1|C5:1 B4:1 C5:1|A4:2 -:1
@@ -51,7 +51,7 @@ const Sound = (() => {
   /* ── things that happen ── */
   const NOTES = [69, 71, 73, 76, 78, 81, 83, 85, 88, 90, 93];
   listeners.push((what, x) => {
-    if (!S.on || !C) return; const t = now() + .005, air = WORLDS[App.leg].air;
+    if (!S.on || !C || !(running() || performance.now() - asked < 400)) return; const t = now() + .005, air = WORLDS[App.leg].air;
     if (what === 'bell') { if (x > .1) for (let i = 0; i < 9; i++) { const at = t + i * .046 + (i > 4 ? .10 : 0), v = .085 * x * (i % 5 ? .6 : 1); for (const [f, a, l] of [[2140, 1, .5], [2162, .8, .5], [4390, .5, .28], [6870, .3, .14]]) tone(G.air, f, at, [[.002, v * a], [l, 0]]); } else { click(G.fx, t, 700, 2, 1.1); click(G.fx, t + .07, 640, 2, .7); } }
     else if (what === 'catch') { tone(G.fx, 330, t, [[.02, .34], [.10, .20], [.20, 0]], { glide: [[.06, 170], [.12, 420], [.20, 120]] }); burst(G.fx, t, .12, 'lowpass', 900, 200, 1, .25); if (air < .2) chime(G.toy, 81 + 2 * (x % 3), t + .05, .05); }
     else if (what === 'land') { tone(G.fx, 105, t, [[.006, min(.5, x * .3)], [.18, 0]], { glide: [[.15, 46]] }); click(G.fx, t, 1500, 1.2, min(1, x * .5)); }
@@ -64,7 +64,7 @@ const Sound = (() => {
 
   /* ── once a frame ── */
   S.tick = dt => {
-    if (!S.on || !C || dt <= 0) return; const t = now(), W = WORLDS[App.leg], end = App.leg === LAST, sea = App.page || App.leg ? 0 : 1, done = App.fin > FIN.first + 11 * FIN.gap + FIN.fly - .1, page = App.page, v = App.v, coast = App.A.s.drive ? 1 - clamp(App.A.s.drive[0]) : 0;
+    if (!S.on || !C || dt <= 0 || !running()) return; const t = now(), W = WORLDS[App.leg], end = App.leg === LAST, sea = App.page || App.leg ? 0 : 1, done = App.fin > FIN.first + 11 * FIN.gap + FIN.fly - .1, page = App.page, v = App.v, coast = App.A.s.drive ? 1 - clamp(App.A.s.drive[0]) : 0;
     const air = page ? .5 : W.air, was = band; band = App.fin >= 0 ? (done ? 1 : 0) : end ? 0 : 1; if (band && !was) { beat = 0; next = max(next, t + .06); }
     const full = done ? 1 : page ? .7 : smooth(.12, .85, W.air), play = band && !App.paused ? 1 : 0;
     if (!(turn = (turn + 1) % 3)) {                       // the faders move twenty times a second, which is plenty
@@ -78,8 +78,34 @@ const Sound = (() => {
     if (sea && t > gullAt) { gull(t + .05); gullAt = t + 3 + 5 * Math.random(); }
     if (next < t - .3) next = t + .05; while (band && next < t + .16) { const spb = 60 / mix(76, 170, full); playBeat(beat, next, spb); beat = (beat + 1) % (BARS.length * 3); next += spb; } if (!band) next = max(next, t + .05);
   };
-  const settle = () => { if (!C || S.clock) return; const go = S.on && !App.paused && !document.hidden; if (go) { C.resume(); next = max(next, C.currentTime + .08); slide(G.main.gain, 1.25, .15); } else if (!S.on) { slide(G.main.gain, 0, .05); setTimeout(() => S.on || C.suspend(), 300); } else C.suspend(); };
-  S.toggle = () => { S.on = !S.on; if (S.on && !C) { const A = window.AudioContext || window.webkitAudioContext; if (!A) { S.on = false; return false; } open(new A({ latencyHint: 'interactive' })); } settle(); return S.on; };
+
+  /* ── the loudspeaker ──
+     An iPhone in silent mode mutes the sounds a page makes by itself, but not the media it plays, so the ride asks to count as media.
+     Inside another site's frame the phone ignores that, and a player looping silence does the same job. Media also stops the music of
+     other apps and plays on behind a locked screen, so the phone gets its speaker back whenever the ride goes quiet. */
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let quiet;       // an iPad calls itself a Mac
+  /* a second of nothing, as a WAV file: a header of eleven numbers, then n samples of 8 bits, at the desk's own rate */
+  const silence = n => new Blob([Uint32Array.of(0x46464952, n + 36, 0x45564157, 0x20746d66, 16, 0x10001, n, n, 0x80001, 0x61746164, n), new Uint8Array(n).fill(128)], { type: 'audio/wav' });
+  function claim(on) {
+    if (!IOS) return; const phone = navigator.audioSession, type = on ? 'playback' : 'auto'; try { if (phone && phone.type !== type) phone.type = type; } catch { }
+    if (!on) { if (quiet) { quiet.pause(); quiet.muted = true; } return; }       // paused is not enough: the phone lets go only of a player that is muted too
+    if (navigator.mediaSession) navigator.mediaSession.metadata = new MediaMetadata({ title: document.title });       // what Control Centre calls it
+    if (!C || (phone && phone.type === type)) return; if (!quiet) { quiet = new Audio(URL.createObjectURL(silence(C.sampleRate))); quiet.loop = quiet.disableRemotePlayback = true; }
+    quiet.muted = false; if (quiet.paused) quiet.play().catch(() => { });
+  }
+  const going = () => S.on && !App.paused && !document.hidden;
+  const settle = () => {
+    if (!C || S.clock) return;
+    if (going()) { claim(true); asked = performance.now(); C.resume(); next = max(next, C.currentTime + .08); slide(G.main.gain, 1.25, .15); }
+    else if (S.on || document.hidden) { C.suspend(); claim(false); }
+    else { slide(G.main.gain, 0, .05); setTimeout(() => { if (!S.on) { C.suspend(); claim(false); } }, 300); }
+  };
+  /* A call, another app or a pulled plug can stop the sound without asking. The next tap or key brings it back, and so does the Sound button. */
+  const wake = e => { if (C && !S.clock && going() && C.state !== 'running' && !e.target.closest?.('#sound')) settle(); }; addEventListener('pointerup', wake, true); addEventListener('keydown', wake, true);
+  S.toggle = () => {
+    if (lost && going()) { lost = false; settle(); return true; }
+    S.on = !S.on; if (S.on && !C) { const A = window.AudioContext || window.webkitAudioContext; if (!A) { S.on = false; return false; } claim(true); open(new A({ latencyHint: 'interactive' })); C.onstatechange = () => { lost = C.state !== 'running' && going(); }; } settle(); return S.on;
+  };
   /* for rendering a film: same desk, no loudspeaker */
   S.record = (ctx, clock) => { S.clock = clock; S.on = true; open(ctx); G.main.gain.value = 1.25; };
   listeners.push(what => { if (what === 'pause') settle(); }); document.addEventListener('visibilitychange', settle);

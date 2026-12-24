@@ -23,7 +23,7 @@ That writes `public/farthest-pelican/index.html`. The page there now is byte for
 | `50-bicycle.js`, `60-pelican.js`, `75-rider.js` | The bicycle, the bird, and how they move together |
 | `83-catch.js`, `84-ride.js`, `88-app.js` | What the pelican catches, how it rides, and the comic as a whole |
 | `86-panel.js`, `89-ui.js`, `page.html`, `style.css` | Panels, lettering and buttons |
-| `88b-sound.js` | All the sound |
+| `88b-sound.js` | All the sound, and how it gets past an iPhone's silent mode |
 | `sorry.html` | What shows in a browser without WebGL2 |
 | the rest | Maths, shapes, shaders and drawing |
 
@@ -39,7 +39,7 @@ uvx --from 'fonttools[woff]' pyftsubset Mansalva-Regular.ttf --unicodes=U+20-7E 
 
 Both tools drive the Google Chrome you already have. Run `npm install` in this folder first.
 
-- `npm run check` tries the keys, links, sound, finale, phone size and reduced motion in about half a minute.
+- `npm run check` tries the keys, links, sound, finale, phone size and reduced motion in about half a minute. If you also run `npx playwright-core install webkit`, it checks in Safari's engine that an iPhone in silent mode would be asked to play the sound. Whether it's really heard, only a real iPhone can tell, and none has been tried yet.
 - `npm run film` records the whole ride with sound, 2:48 at 1080p and 60 frames a second. It needs ffmpeg and takes a few minutes. The film is 165 MB, so it isn't kept here.
 
 ## Where the facts come from
