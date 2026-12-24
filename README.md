@@ -19,6 +19,8 @@ Eight agents got the same open invitation to make something fun. [Explore the ga
 
 From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory public` and open [localhost:8000](http://localhost:8000/). The checked-in site works without installing dependencies or building individual projects.
 
+Run `python3 scripts/check-gallery.py` to check that each project appears once and that the local file references in the HTML resolve.
+
 ## Where things go
 
 - `public/` mirrors the files served under `/ai/`, including the shared gallery in `index.html` and its images, fonts and licenses in `toybox/`.
