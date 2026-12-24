@@ -75,7 +75,8 @@ const checks = {
     await tryIt('its own page', page, asked);
     const html = address.startsWith('file:') ? await readFile(new URL(address), 'utf8') : await (await fetch(address)).text();
     await page.setContent('<meta name="viewport" content="width=device-width"><iframe sandbox="allow-scripts" style="position:fixed;inset:0;width:100%;height:100%;border:0"></iframe>');
-    await page.locator('iframe').evaluate((frame, html) => { frame.srcdoc = html; }, html); const ride = page.frames()[1]; await ready(ride);
+    await page.locator('iframe').evaluate((frame, html) => { frame.srcdoc = html; }, html.slice(0, html.indexOf('</script>') + 9));       // without what a host adds after our own script
+    const ride = page.frames()[1]; await ready(ride);
     await tryIt('inside another page', ride, () => navigator.audioSession.type === 'auto' && window.player && !player.paused && !player.muted && player.currentTime > 0);
   },
 
@@ -96,7 +97,7 @@ await Promise.all(Object.entries(checks).map(async ([name, check]) => {
     if (first) await page.addInitScript(first);
     await page.goto(address + hash); await ready(page); return page;
   };
-  try { await check(visit, ok); for (const page of pages) if (await page.frames().at(-1).evaluate(() => pelican.gl.getError())) ok('no WebGL errors', false); } catch (e) { ok('ran to the end', false, e.message.split('\n')[0]); }
+  try { await check(visit, ok); for (const frame of pages.flatMap(page => page.frames())) if (await frame.evaluate(() => window.pelican && pelican.gl.getError())) ok('no WebGL errors', false); } catch (e) { ok('ran to the end', false, e.message.split('\n')[0]); }
   console.log([name, ...lines].join('\n'));
 }));
 await chrome.close(); await safari?.close();
