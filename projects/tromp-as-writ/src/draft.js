@@ -34,9 +34,9 @@ function thread(text, hand){
   }
   if(!ends.length) [0,1,2,3].forEach(s=>raw(s,-1,false));
   if(ends.length===1) raw((ends[0].s+1)&3, ends[0].k, true);
-  // a turn doubles the last float: tie the turning points too
+  // a turn doubles the last float: tie the turning points too. A float as long as the whole text meets itself there and would never end
   const tail = arr => { const r=[0,0,0,0]; const done=[0,0,0,0]; for(const x of arr) for(let b=0;b<4;b++) if(!done[b]) inBlock(x.s,b)? r[b]++ : done[b]=1; return r; };
-  const fix = (arr,push)=>{ const r=tail(arr); const b=r.findIndex(n=>2*n-1>MAX_FLOAT); if(b>=0){ const p=arr[0].s; push({s: p===b ? (b+3)&3 : (b+2)&3, k:arr[0].k, inc:true}); } };
+  const fix = (arr,push)=>{ const r=tail(arr); const b=r.findIndex(n=>2*n-1>MAX_FLOAT||n===arr.length); if(b>=0){ const p=arr[0].s; push({s: p===b ? (b+3)&3 : (b+2)&3, k:arr[0].k, inc:true}); } };
   fix([...ends].reverse(), x=>ends.push(x));
   fix(ends.slice(), x=>ends.unshift(x));
   const once = ends.length;
@@ -45,7 +45,8 @@ function thread(text, hand){
 }
 function blockOf(a,b){ return ((a+1)&3)===b ? a : b; }            // two neighbouring shafts -> block 0..3
 function treadle(t){ const L=t.loop,n=L.length; return L.map((x,j)=>({b:blockOf(x.s,L[(j+1)%n].s), k:x.k, inc:x.inc})); }
-function longestFloat(loop){ let m=0; const n=loop.length; for(let b=0;b<4;b++){ let r=0; for(let i=0;i<2*n;i++){ const s=loop[i%n].s; if(s===b||s===((b+1)&3)){ r++; m=Math.max(m,Math.min(r,n)); } else r=0; } } return m; }
+/* a float as long as the whole repeat runs on into the next one, so it has no end */
+function longestFloat(loop){ let m=0; const n=loop.length; for(let b=0;b<4;b++){ let r=0; for(let i=0;i<2*n;i++){ const s=loop[i%n].s; if(s===b||s===((b+1)&3)){ r++; m=Math.max(m,r<n?r:Infinity); } else r=0; } } return m; }
 /* the whole job: warp text, weft text (itself, unless another is given), and how many ends and rows to weave */
 function makeDraft(text, cross, hand){
   const a=thread(text,hand), b=cross? thread(cross,hand) : a, P=a.loop.length, Q=b.loop.length;

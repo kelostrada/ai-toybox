@@ -34,10 +34,6 @@ The scripts in `src/` share one scope and are joined in the order listed in `bui
 | `app.js` | Controls, clock and startup. |
 | `head.html`, `body.html`, `style.css`, `fonts/` | The page around it. |
 
-## Known issue
-
-A text of five threads or fewer that only uses two neighbouring shafts, such as "babe" at one thread to a letter, gets no tie-down threads. The dyed yarn then lies loose across the whole cloth, so that pattern can't be woven. The automatic number of threads never causes this.
-
 ## Fonts
 
 Jacquard 24, Jacquard 12 and IM FELL English come from [Google Fonts](https://github.com/google/fonts/tree/main/ofl) and are cut down to Latin letters by `tools/subset-fonts.sh`. All are under the SIL Open Font License 1.1, kept in [`FONT-LICENSE.txt`](../../public/tromp-as-writ/FONT-LICENSE.txt). "IM FELL English" is a reserved name, so rename the two cut-down files if you ever pass them on as fonts of their own.
