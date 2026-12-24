@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- The people, animals and gear from js/art.js on one sheet, for working on the drawings. Open it in a browser. -->
+<meta charset="utf-8"><title>Strickle: figures</title>
+<style>body { margin: 0; background: #86b5a7 } canvas { width: 1300px; height: 640px }</style>
+<canvas id="c" width="2600" height="1280"></canvas>
+<script src="../../../public/strickle/js/chalk.js"></script>
+<script src="../../../public/strickle/js/art.js"></script>
+<script>
+Chalk.init(2);
+const x = document.getElementById('c').getContext('2d'); x.scale(2, 2);
+Art.wheel(x, 170, 170, 140, .1); Art.beam(x, 20, 420, 1280, 420, 26, { seed: 4 });
+Art.cat(x, 140, 407, 200, { ear: 0, t: .5 }); Art.cat(x, 330, 407, 200, { ear: 1, t: 2, look: 1 }); Art.mouse(x, 520, 407, 90, { t: 1 });
+Art.rope(x, [[620, 20], [620, 120], [622, 220], [626, 300], [620, 400]], 5, 120, 130, 2);
+Art.bat(x, 480, 40, 70, 1, 0); Art.bat(x, 440, 150, 70, 0, .6); Art.bat(x, 540, 230, 70, 0, -.5, .2);
+const coats = [
+  { coat: 'red', scarf: 'blue', hat: 'blue', pom: 1, hair: [90, 60, 40] }, { coat: [60, 92, 84], hair: [60, 44, 30], bun: 1, skirt: 1, scarf: 'red' }, { coat: 'blue', hair: [190, 186, 176] },
+  { coat: [120, 84, 52], hat: 'red', hair: 'ink', scarf: 'chalk' }, { coat: 'ink', hair: [150, 82, 40], skirt: 1, scarf: 'gold' }, { coat: [214, 204, 178], hair: [40, 32, 28], hat: 'ink' },
+];
+[.55, .7, .85, 1.0, 1.12, 1.22].forEach((hands, i) => { // the six ringers, each with their hands at a different height
+  const at = 700 + i * 100, up = Math.max(0, (hands - .55) / .7);
+  x.fillStyle = '#e2d6b4'; x.fillRect(at + 14, 60, 3, 346);
+  Art.ringer(x, at + 15 - (i < 3 ? 1 : -1) * 190 * (.215 - .085 * up), 407, 190, hands, at + 15, coats[i], { face: i < 3 ? 1 : -1 });
+});
+Art.cat(x, 60, 600, 60, { t: 0 }); Art.ringer(x, 150, 600, 120, .9, 160, coats[0]); Art.ringer(x, 220, 600, 60, .6, 226, coats[1]); Art.mouse(x, 330, 600, 40, { t: 0 });
+</script>

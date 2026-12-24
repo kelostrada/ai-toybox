@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!-- One bell on its own, for working on js/bellgl.js. Open it in a browser and steer it from the address:
+     ?shape=bonsho&open=0&yaw=-0.3&pitch=-0.13&rot=0.6   (shapes are the names in js/shapes.js, angles are in radians) -->
+<meta charset="utf-8"><title>Strickle: one bell</title>
+<style>body { margin: 0; background: #86b5a7 } canvas { position: absolute; left: 0; top: 0; width: 1100px; height: 760px }</style>
+<canvas id="g"></canvas>
+<script src="../../../public/strickle/js/fem.js"></script>
+<script src="../../../public/strickle/js/profile.js"></script>
+<script src="../../../public/strickle/js/shapes.js"></script>
+<script src="../../../public/strickle/js/chalk.js"></script>
+<script src="../../../public/strickle/js/bellgl.js"></script>
+<script>
+const ask = new URLSearchParams(location.search), say = (k, v) => +(ask.get(k) ?? v), C = Chalk.C, S = SHAPES[ask.get('shape')] || SHAPES.church;
+const tall = Math.max(...S.z), size = Math.min(560, 520 / tall);
+Chalk.init(2); document.body.style.background = `#86b5a7 url(${Chalk.paper(360)}) 0 0 / 360px`;
+const g = BellGL(document.getElementById('g'), { keep: true }); g.setTooth(Chalk.tooth(), Chalk.SIZE);
+g.setShape({ r: Float64Array.from(S.r), z: Float64Array.from(S.z), t: Float64Array.from(S.t) });
+g.camera(1100, 760, size, 560, 120, say('yaw', -.3), say('pitch', -.13), 7); g.begin(2);
+g.bell({ pivot: tall + .07, open: say('open', 1), rot: say('rot', 0), pitch: .0135, ink: C.ink, chalk: C.chalk, body: [116, 164, 151], metal: [246, 206, 124], red: C.red, clapper: say('rot', 0) * .6, clapTop: tall * .89, clapLen: tall * 1.26 });
+</script>
