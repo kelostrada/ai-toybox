@@ -4,15 +4,38 @@
    five that change: those five get a pentatonic scale, so any word is in tune.
    The two bits every small letter has in common are the root and the fifth.   */
 
+const POCKET = /iP(hone|ad|od)/.test(navigator.userAgent) || (/^Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1); // an iPad calls itself a Mac
+
+function silence(rate) { // one second of it, as a WAV file
+  const b = new Uint8Array(44 + rate).fill(128), v = new DataView(b.buffer), word = (at, s) => { for (let i = 0; i < 4; i++) b[at + i] = s.charCodeAt(i); };
+  word(0, 'RIFF'); v.setUint32(4, 36 + rate, true); word(8, 'WAVE');
+  word(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  word(36, 'data'); v.setUint32(40, rate, true);
+  return new Blob([b], { type: 'audio/wav' });
+}
+
 class Sound {
   constructor() { this.on = true; this.ctx = null; this.notes = [71, 69, 66, 64, 62, 57, 50, 45]; this.last = 0; this.seed = 1843; }
   dice() { return (this.seed = this.seed * 16807 % 2147483647) / 2147483647; } // the night has its own, so muting it never changes what the moths do
   wake() {
-    if (!this.on) return;
+    if (!this.on) return; const heard = this.ask('playback');
     if (!this.ctx) { try { this.build(); } catch { this.on = false; return; } }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume()?.catch(() => { }); // suspended, or interrupted by a phone call
+    if (POCKET && !heard) this.loop();
   }
-  mute(m) { this.on = !m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .85, this.ctx.currentTime, .03); if (!m) this.wake(); }
+  mute(m) {
+    this.on = !m; clearTimeout(this.nap); if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .85, this.ctx.currentTime, .03);
+    if (!m) return this.wake(); this.rest(); this.nap = setTimeout(() => this.ctx?.suspend(), 3000); // when the last string has died away
+  }
+  rest() { this.ask('auto'); this.quiet?.pause(); } // other apps may have the phone's speaker back
+  /* In silent mode an iPhone mutes the sounds a page makes by itself, but not the
+     media it plays, so the page asks to count as media. Inside another site's frame
+     the phone ignores that; there, a player looping silence does the same job.   */
+  ask(type) { const phone = navigator.audioSession; try { if (phone && phone.type !== type) phone.type = type; } catch { } return phone?.type === type; }
+  loop() {
+    if (!this.quiet) { this.quiet = new Audio(URL.createObjectURL(silence(this.ctx.sampleRate))); this.quiet.loop = this.quiet.disableRemotePlayback = true; }
+    if (this.quiet.paused) this.quiet.play().catch(() => { });
+  }
   build() {
     const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     const squash = c.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 4; squash.connect(c.destination);

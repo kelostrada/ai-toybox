@@ -49,8 +49,10 @@ test('no wool floats over more than 13 threads', () => {
   }
 });
 
+const WOOL = { warp: '#e6dcc6', yarns: ['#c4243f', '#1f6a94', '#e8871a', '#4f7a34', '#efb91f', '#6b3a72'], line: '#2a2350' };
+
 test('the loom file says the same as the cloth', () => {
-  const cloth = weaveText(ADA), file = weaveFile(cloth, ADA, { warp: '#e6dcc6', yarns: ['#c4243f', '#1f6a94', '#e8871a', '#4f7a34', '#efb91f', '#6b3a72'], line: '#2a2350' });
+  const cloth = weaveText(ADA), file = weaveFile(cloth, ADA, WOOL);
   const wif = {};
   let section;
   for (const line of file.split('\r\n').filter(Boolean)) {
@@ -65,4 +67,10 @@ test('the loom file says the same as the cloth', () => {
   const picks = [...wif.LIFTPLAN].map(([n, shafts]) => ({ byte: shafts.split(',').reduce((sum, s) => sum | 1 << s - 1, 0), wool: wif['WEFT COLORS'].get(n) !== '1' }));
   assert.deepEqual(picks.filter(p => p.wool).map(p => p.byte), cloth.rows.filter(r => r.kind === PICK).map(r => r.byte));
   for (let i = 1; i < picks.length; i++) assert.ok(!(picks[i].wool && picks[i - 1].wool), 'two rows of wool with no plain weave between them');
+});
+
+test('the loom file spells its title in letters a loom from 1997 knows', () => {
+  for (const [text, title] of [['Zażółć gęślą\njaźń', 'Zazolc gesla jazn'], ['Ærø – “½ Straße”', 'AEro - "1/2 Strasse"'], ['🧵 to 🧶', '? to ?']]) {
+    assert.equal(weaveFile(weaveText(text), text, WOOL).match(/^Title=(.*)$/m)[1], title);
+  }
 });

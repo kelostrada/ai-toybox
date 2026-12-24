@@ -140,6 +140,10 @@ function findKey(cell, nRows) {
   return { shaftOf, start: only ? 26 : keyAt[0] + 19, stop: last === null ? nRows : last - 3 };
 }
 
+// letters as a file name, or a file format from the nineties, can hold them: ż as z, ł as l
+const PLAIN = { ł: 'l', Ł: 'L', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D', ß: 'ss', æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE', ı: 'i', '‘': "'", '’': "'", '“': '"', '”': '"', '„': '"', '–': '-', '—': '-', '⁄': '/' };
+const unaccent = text => text.normalize('NFKD').replace(/\p{M}+/gu, '').replace(/[łŁøØđĐßæÆœŒı‘’“”„–—⁄]/g, c => PLAIN[c]);
+
 /* ── A file for real looms ──────────────────────────────────────────────────
    WIF 1.1 is the plain-text format weaving software has shared since the 1990s.
    Between every row of wool goes a row of plain weave; without it the long
@@ -154,7 +158,7 @@ function weaveFile(cloth, title, palette) {
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
   const colours = [palette.warp, ...palette.yarns, palette.line];
   const list = (name, arr) => [`[${name}]`, ...arr.map((v, i) => `${i + 1}=${v}`), ''];
-  const ascii = s => s.normalize('NFKD').replace(/[^\x20-\x7e]/g, '?').slice(0, 120);
+  const ascii = s => unaccent(s).replace(/\s+/g, ' ').replace(/[^\x20-\x7e]+/g, '?').slice(0, 120);
   const sections = ['COLOR PALETTE', 'TEXT', 'WEAVING', 'WARP', 'WEFT', 'NOTES', 'COLOR TABLE', 'THREADING', 'LIFTPLAN', 'WEFT COLORS'];
   return [
     '[WIF]', 'Version=1.1', 'Date=April 20, 1997', 'Developers=wif@mhsoft.com', 'Source Program=Soft Copy', 'Source Version=1.0', '',

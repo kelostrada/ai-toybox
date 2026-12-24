@@ -43,9 +43,9 @@ node tests/browser.mjs    # the whole page in a real browser; setup is at the to
 
 ## Known gaps
 
-- It hasn't been tried on a real phone. An iPhone in silent mode will probably mute it, because the page doesn't ask for playback mode (`navigator.audioSession`).
+- It hasn't been tried on a real phone. The page asks an iPhone to treat its sound as media, so silent mode shouldn't mute it, but that has only been checked in WebKit on a Mac. The price is that an iPhone will probably pause other apps' music until the page's sound is turned off.
 - Short texts can be read from pictures down to about 800 px wide, long ones only at full size. A tilt of 1° is already too much.
-- The loom file opens in PyWeaving but hasn't been tried in a weaver's own software. Accented letters in its title come out as question marks.
+- The loom file opens in PyWeaving but hasn't been tried in a weaver's own software. Its title loses its accents, and scripts other than Latin come out as question marks; the cloth itself keeps every letter.
 
 ## Sources
 

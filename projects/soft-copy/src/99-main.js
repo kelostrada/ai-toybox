@@ -141,6 +141,8 @@ function takeText() {
   if (!CSS.supports('field-sizing', 'content')) { field.style.height = 'auto'; field.style.height = field.scrollHeight + 'px'; }
 }
 field.addEventListener('input', () => { state.copy = null; takeText(); retext(); sound.wake(); });
+for (const tap of ['touchend', 'click']) addEventListener(tap, e => { if (e.target !== $('sound')) sound.wake(); }, { capture: true, passive: true }); // a phone only lets sound start during a tap
+document.addEventListener('visibilitychange', () => { if (document.hidden) sound.rest(); else if (sound.ctx) sound.wake(); });
 addEventListener('keydown', e => {
   sound.wake(); if (document.querySelector('dialog[open]')) return;
   if (state.mode === 'line') { if (e.key === 'Escape') toLoom(); return; }
@@ -190,6 +192,7 @@ function play(from = 0, to = state.made.rows.length) {
 function stopPlay() { if (!state.playing) return; state.playing = null; line.mark = null; state.hover = -2; point(-1); buttons(); }
 function playTick(dt) {
   const p = state.playing; if (!p) return; const live = sound.ready, clock = live ? sound.ctx.currentTime : state.now;
+  if (p.live !== live || clock - p.clock > .5) Object.assign(p, { live, t0: null, wait: 0 }); p.clock = clock; // the sound came or went, or its clock ran on while nobody was looking: carry on from the same row
   if (p.t0 === null) { if (!live && sound.on && (p.wait += dt) < .5) return; p.t0 = clock + .08 - p.r / TEMPO; }
   while (p.r < p.to && p.t0 + p.r / TEMPO < clock + .13) {
     const row = state.made.rows[p.r]; if (row.kind === PICK && rowAlive(p.r)) { sound.strum(row.byte, { gain: row.part === 'back' ? .72 : 1, before: p.before, down: row.part === 'back', when: Math.max(0, p.t0 + p.r / TEMPO - clock) }); p.before = row.byte; } else p.before = 0; p.r++;
@@ -247,8 +250,7 @@ async function showPicture() {
 // On claude.ai the page may only hand files over through the viewer's own prompt; opened from disk it can save by itself.
 const inFrame = !!window.claude?.use, vault = inFrame ? window.claude.use('downloads').catch(() => null) : Promise.resolve({ async save({ filename, data }) { const a = document.createElement('a'), u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/plain' })); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9e3); return { status: 'saved' }; } });
 let tip = '', asked = false; vault.then(v => { asked = true; if (!v) { $('keep').hidden = $('wif').hidden = true; tip = 'To keep it, right-click the picture, or press and hold it.'; $('kept').textContent = tip; } });
-const PLAIN = { ł: 'l', ø: 'o', đ: 'd', ß: 'ss', æ: 'ae', œ: 'oe', ı: 'i' }; // letters with no accent to take off
-const fileName = () => state.made.chars.join('').toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/[łøđßæœı]/g, c => PLAIN[c]).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 5).join('-').slice(0, 48).replace(/-$/, '') || 'cloth';
+const fileName = () => unaccent(state.made.chars.join('').toLowerCase()).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 5).join('-').slice(0, 48).replace(/-$/, '') || 'cloth';
 async function save(filename, data, tell, done) {
   if (!asked) tell('One moment.');
   try { const v = await vault; if (!v) throw 0; await v.save({ filename, data }); tell(done); }
