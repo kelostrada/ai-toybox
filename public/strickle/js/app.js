@@ -136,7 +136,7 @@
   function address(c) { mine = c; try { location.replace(location.href.split('#')[0] + '#' + c); } catch (e) { /* some frames refuse */ } } // whole, in case the page has a base somewhere else
 
   let touched = false; function firstTouch() { touched = true; }
-  for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { if (touched && app.sound.ctx && !app.sound.running) app.sound.start(); }, { capture: true, passive: true }); // phones only let sound begin as a finger lifts
+  for (const t of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { if (touched && app.sound.ctx) app.sound.start(); }, { capture: true, passive: true }); // phones only let sound begin as a finger lifts
   Object.assign(app, { address, setShape, setSize, settle, retuneTo, nudge, pushUndo, firstTouch, say, pick, cast, chase, undoNow: undo, strikeAt: (u) => app.voice && Voice.struckAt(app.voice, u), energyOf: (i) => Tuner.strain(app.mesh, app.matNow.nu, app.five[i].x.length === app.mesh.R.length * 3 ? app.five[i] : app.voice.five[i]), anyLevel() { for (const p of app.shownParts) if (app.sound.level(p.n, p.i) > .004) return true; return false; }, encode, decode });
 
   /* ---------- go ---------- */
@@ -156,10 +156,15 @@
   room.layout(); (document.fonts ? Promise.all([document.fonts.load('40px "Uncial Antiqua"'), document.fonts.load('600 16px Texturina')]) : Promise.resolve()).then(() => { inscribe(); room.redraw(); }).catch(() => inscribe());
 
   const extras = []; app.each = (f) => extras.push(f); let last = performance.now();
-  let quiet = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!(tower && tower.ringing)) app.sound.suspend(); } else if (app.sound.ctx && touched) app.sound.start(); });
+  let quiet = 0; const sounding = () => app.anyLevel() || tower && tower.ringing || field && field.tolling;
+  document.addEventListener('visibilitychange', () => {
+    const phone = app.sound.iphone;
+    if (document.hidden) { if (phone || !(tower && tower.ringing)) app.sound.suspend(); } // a tab can ring on behind the others, but not a phone in a pocket
+    else if (app.sound.ctx && touched && (!phone || sounding())) app.sound.start(); // you may have put other music on meanwhile
+  });
   const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
   setInterval(() => { // let the sound card rest when nothing is sounding; keep the claim about speed honest
-    if (app.sound.running && !app.anyLevel() && !(tower && tower.ringing) && !(field && field.tolling)) { if (++quiet > 20) app.sound.suspend(); } else quiet = 0;
+    if (app.sound.running && !sounding()) { if (++quiet > 20) app.sound.suspend(); } else quiet = 0;
     if (cost.length > 12) { cost.sort((a, b) => a - b); const m = Math.max(1, Math.round(cost[cost.length >> 1])); cost.length = 0; $('#ms').textContent = words[m] || m; } }, 2000);
   function loop(now) { const dt = Math.min(.1, (now - last) / 1000); last = now; animate(now); room.frame(now, dt); for (const f of extras) f(now, dt); putHash(); requestAnimationFrame(loop); }
   /* downstairs */

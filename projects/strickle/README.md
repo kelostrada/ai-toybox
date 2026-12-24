@@ -34,11 +34,13 @@ The scripts here were run with Node 24.
 
 - `shapes/` is where `js/shapes.js` comes from: a tracing of the published drawing, a fit to the measured notes, and the shapes drafted by hand. `node shapes/3-draft.mjs` checks that it still makes the same file.
 - `tools/icon.mjs` draws the tab icon. `tools/figures.html` and `tools/bell.html` show the drawings on their own, for working on them.
-- `test/` runs with `node --test`. It checks the solver against known formulas, the accuracy the page claims, and that no ringing method repeats a row. After `npm install --no-save playwright-core` it also tries the page in Google Chrome.
+- `test/` runs with `node --test`. It checks the solver against known formulas, the accuracy the page claims, and that no ringing method repeats a row. After `npm install --no-save playwright-core` it also tries the page in Google Chrome, both as a computer and as an iPhone.
 
-## Known gap
+## On an iPhone
 
-An iPhone in silent mode may play nothing. The page doesn’t set `navigator.audioSession.type` to `'playback'` yet, and it hasn’t been tried on a real phone.
+In silent mode an iPhone mutes the sounds a page makes for itself, so the page asks to count as media, as a video does. Framed by another site it isn’t allowed to ask, and there a player looping silence does the same job. When you leave the page everything stops, and the ringers carry on from the same blow when you come back.
+
+This was tested in WebKit on a Mac, but not yet on a real phone.
 
 ## Sources and licences
 

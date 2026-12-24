@@ -35,6 +35,12 @@
     return b;
   }
 
+  /* In silent mode an iPhone mutes the sounds a page makes for itself, but not its media. So the page asks to
+   * count as media. Framed by another site it may not ask, and there a player looping silence does the same.
+   */
+  const iphone = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1; // an iPad says it is a Mac
+  function asMedia() { const s = navigator.audioSession; if (s && s.type !== 'playback') s.type = 'playback'; return !!s && s.type === 'playback'; }
+
   /* oscillator bank on any (live or offline) context */
   function bank(ctx, out, luck) {
     const V = new Map(); let norm = 1;
@@ -58,13 +64,21 @@
   }
 
   function Engine() {
-    let ctx = null, B = null, bus, master, roomLP, roomHP, dry, wetRoom, wetVale, out, noise, wind, ringBus, place = 0, voice = null, holding = 0, solo = null, lastLoud = 0;
+    let ctx = null, B = null, bus, master, roomLP, roomHP, dry, wetRoom, wetVale, out, noise, wind, ringBus, place = 0, voice = null, holding = 0, solo = null, lastLoud = 0, hush = null;
+    function wake() {
+      if (!asMedia() && iphone) {
+        if (!hush) { hush = new Audio(URL.createObjectURL(wav(ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate)))); hush.loop = hush.disableRemotePlayback = true; }
+        if (hush.paused) hush.play().catch(() => {}); // refused until a finger lifts, and so is the sound
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    }
     const E = {
+      iphone,
       get ctx() { return ctx; }, get running() { return !!ctx && ctx.state === 'running'; },
       start() {
-        if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
+        if (ctx) { wake(); return; }
         const AC = root.AudioContext || root.webkitAudioContext; if (!AC) return;
-        ctx = new AC({ latencyHint: 'interactive' });
+        asMedia(); ctx = new AC({ latencyHint: 'interactive' });
         bus = ctx.createGain(); bus.gain.value = 0.34; ringBus = ctx.createGain(); ringBus.gain.value = 0.30;
         master = ctx.createGain(); master.channelCount = 2; master.channelCountMode = 'explicit'; roomLP = ctx.createBiquadFilter(); roomLP.type = 'lowpass'; roomLP.frequency.value = 15000; roomLP.Q.value = 0.3;
         dry = ctx.createGain(); wetRoom = ctx.createGain(); wetVale = ctx.createGain();
@@ -76,7 +90,7 @@
         roomLP.connect(dry).connect(out); roomLP.connect(cRoom).connect(wetRoom).connect(out); roomLP.connect(cVale).connect(wetVale).connect(out); out.connect(ctx.destination);
         noise = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2), ctx.sampleRate); { const d = noise.getChannelData(0); let s = 5; for (let i = 0; i < d.length; i++) { s = (s * 16807) % 2147483647; d[i] = s / 1073741823.5 - 1; } }
         { const n = ctx.createBufferSource(); n.buffer = noise; n.loop = true; const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = 0.5; const l = ctx.createOscillator(), lg = ctx.createGain(); l.frequency.value = 0.07; lg.gain.value = 170; l.connect(lg).connect(f.frequency); l.start(); wind = ctx.createGain(); wind.gain.value = 0; n.connect(f).connect(wind).connect(ctx.destination); n.start(); }
-        B = bank(ctx, bus, E.luck); if (voice) { const v = voice; voice = null; E.setVoice(v); } E.setPlace(place, true); ctx.resume();
+        B = bank(ctx, bus, E.luck); if (voice) { const v = voice; voice = null; E.setVoice(v); } E.setPlace(place, true); wake();
       },
       luck: 4,
       /* new physics: glide whatever is sounding to where it now belongs */
@@ -91,7 +105,7 @@
         for (const x of B.V.values()) if (!seen.has(x.k) && B.level(x, t) > 1e-4) B.env(x, t, 0, 0, 0.05);
       },
       strike(vel, only, amps) {
-        if (!ctx || !voice) return; if (ctx.state !== 'running') ctx.resume();
+        if (!ctx || !voice) return; if (ctx.state !== 'running') wake();
         const t = ctx.currentTime + 0.004, src = amps || voice.parts; solo = only || null;
         const N = only ? 1 : loud(src);
         for (const p of src) {
@@ -137,7 +151,7 @@
         if (!ctx || ctx.state !== 'running') return; const t = ctx.currentTime + .1, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), h = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(170, t); f.frequency.exponentialRampToValueAtTime(900, t + secs); h.type = 'lowpass'; h.frequency.value = 1500;
         g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.8, t + .25); g.gain.setValueAtTime(.8, t + secs * .8); g.gain.exponentialRampToValueAtTime(1e-3, t + secs + .5); s.connect(f).connect(h).connect(g).connect(bus); s.start(t); s.stop(t + secs + .6);
       },
-      suspend() { if (ctx && ctx.state === 'running') ctx.suspend(); },
+      suspend() { if (hush) hush.pause(); if (ctx && ctx.state !== 'suspended') ctx.suspend().catch(() => {}); }, // a phone call leaves it 'interrupted'
     };
     function hold(x, t) { const p = x.p, main = p.n >= 2 && p.i === 0 || p.n < 4 && p.i < 2; const a = holding * Math.min(0.5, Math.pow(p.amp * B.norm, 0.75) * (main ? 0.5 : 0.10) + (main && p.n < 5 ? 0.05 : 0)); B.env(x, t, 0, a, 0.09); }
     return E;

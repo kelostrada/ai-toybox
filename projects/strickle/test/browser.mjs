@@ -1,31 +1,11 @@
 // The page in a real browser: does it ring, does the metal follow a note, can you take your bell home, do the ringers ring?
-//
-// Uses the Google Chrome on this computer through Playwright. Without it, this test is skipped:
-//   npm install --no-save playwright-core
-//
-// It serves public/ by itself. To try the live page instead, set STRICKLE_URL=https://api.kelostrada.pl/ai/strickle/
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { stat } from 'node:fs/promises';
 import test from 'node:test';
+import { open, skip } from '../chrome.mjs';
 
-const TYPES = { html: 'text/html', css: 'text/css', js: 'text/javascript', woff2: 'font/woff2', svg: 'image/svg+xml', jpg: 'image/jpeg' };
-const playwright = await import('playwright-core').catch(() => null);
-
-test('the page works in Chrome', { skip: !playwright && 'playwright-core is not installed', timeout: 90000 }, async (t) => {
-  let url = process.env.STRICKLE_URL;
-  if (!url) {
-    const root = new URL('../../../public/', import.meta.url);
-    const server = createServer(async (ask, answer) => {
-      const path = new URL(ask.url, 'http://x').pathname, file = new URL('.' + (path.endsWith('/') ? path + 'index.html' : path), root);
-      try { const body = await readFile(file); answer.writeHead(200, { 'content-type': TYPES[file.pathname.split('.').pop()] || 'application/octet-stream' }).end(body); } catch { answer.writeHead(404).end(); }
-    });
-    await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
-    t.after(() => { server.closeAllConnections(); server.close(); });
-    url = `http://localhost:${server.address().port}/strickle/`;
-  }
-  const chrome = await playwright.chromium.launch({ channel: 'chrome' });
-  t.after(() => chrome.close());
+test('the page works in Chrome', { skip, timeout: 90000 }, async (t) => {
+  const { chrome, url } = await open(t);
   const visitor = await chrome.newContext({ viewport: { width: 1280, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await visitor.newPage(), wrong = [];
   page.on('pageerror', (e) => wrong.push(e.message));

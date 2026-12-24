@@ -260,7 +260,7 @@
       for (const p of sparks) p.t += dt * 3; sparks = sparks.filter((p) => p.t < 1); for (const b of bells) { b.lit = Math.max(0, b.lit - dt * 2.4); b.tap = Math.max(0, b.tap - dt * 5); } cat.ear = Math.max(0, cat.ear - dt * .6); cat.next -= dt; cat.blink -= dt; cat.flick = Math.max(0, cat.flick - dt * 1.4); if (cat.next < 0) { cat.next = 1.5 + Math.random() * 3.5; if (Math.random() < .6) cat.blink = .14; else cat.flick = 1; }
       const busy = mode !== 'down' || pour >= 0 || bells.some((b) => n - b.wob < 4 || b.lit > 0) || spoken || idleX != null && Math.abs(idleX - L.x - 6) > .5; if (!busy && _ - lastDraw < 66) return; lastDraw = _; draw(n);
     }
-    setInterval(() => { if (document.hidden && mode === 'ringing') schedule(clock()); }, 500);
+    setInterval(() => { if (document.hidden && snd.running && mode === 'ringing') schedule(clock()); }, 500);
     preview(); ui(); shape(); if (app.inscription) G.setText(app.inscription); changed();
     return { frame, layout, changed, start, stop, key, chime, press, L, bells, choose, get mode() { return mode; }, get visible() { return visible; }, set visible(v) { visible = v; lastDraw = 0; }, get ringing() { return mode === 'ringing' || mode === 'raising'; }, get state() { return { method, follow, mine, faults, good, rows, T0, I, plan, endRow, rung, buffer }; }, G };
   }
