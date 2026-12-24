@@ -1,0 +1,72 @@
+/* Lettering: Mansalva by Carolina Short, SIL Open Font License 1.1, cut down to the letters used here */
+@font-face { font-family: Mansalva; src: url(data:font/woff2;base64,/*FONT*/) format('woff2'); }
+:root { --paper: #f6f0e2; --ink: #1d2136; --caption: #ffefad; --brass: #ffd046; --sea: #2f5fc4; color-scheme: light; }
+html, body { margin: 0; height: 100%; background: var(--paper); color: var(--ink); overflow: hidden; }
+body, button { font: 400 18px/1.28 Mansalva, "Comic Neue", "Comic Sans MS", cursive; }
+#book { position: relative; width: 100%; height: 100%; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#page { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#page:active { cursor: grabbing; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#ink { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+
+/* not quite opaque on purpose: without a GPU, Chromium cuts the hole behind an opaque layer out of the wrong end of the canvas */
+.caption { position: absolute; left: 0; top: 0; margin: 0; box-sizing: border-box; width: max-content; max-width: min(var(--measure, 25em), var(--room)); font-size: var(--size, 1em); padding: .42em .78em .56em; background: rgb(255 239 173 / .995); border: 2px solid var(--ink); text-wrap: pretty; will-change: transform; transition: opacity .3s; }
+.caption b { display: block; font-weight: 400; font-size: 1.42em; line-height: 1.12; margin-bottom: .1em; }
+.caption.title { font-size: calc(var(--size, 1em) * 1.5); max-width: min(12em, var(--room)); line-height: 1.14; }
+.caption.end { font-size: calc(var(--size, 1em) * 2.1); line-height: 1.1; }
+.quiet .caption { opacity: 0; }
+
+.shout { position: absolute; left: 0; top: 0; font-size: clamp(34px, 5.2vmin, 62px); line-height: 1; color: var(--brass); -webkit-text-stroke: .17em var(--ink); paint-order: stroke fill; white-space: nowrap; animation: shout var(--life, .95s) cubic-bezier(.2, .9, .3, 1) both; }
+.shout.wet { color: #8fd3e8; }
+.shout svg { display: block; width: 1.9em; height: 1.5em; overflow: visible; }
+@keyframes shout { 0% { opacity: 0; scale: .3; rotate: -16deg; } 14% { opacity: 1; scale: 1.12; rotate: -5deg; } 26% { scale: 1; rotate: -9deg; } 40% { rotate: -6deg; } 74% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: 1.05; rotate: -8deg; } }
+
+#cells button { position: absolute; padding: 0; margin: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+#cells span { position: absolute; left: 7px; top: 7px; max-width: calc(100% - 14px); box-sizing: border-box; padding: .16em .5em .26em; background: var(--caption); border: 1.5px solid var(--ink); font-size: 15px; line-height: 1.2; transition: opacity .35s; }
+/* panels not drawn yet: laid out in blue pencil */
+#cells button::before { content: ''; position: absolute; inset: 0; border: 1.5px solid #9dc3de; opacity: 0; transition: opacity .35s; }
+#cells .blank::before { opacity: 1; } #cells .hide::before { opacity: 0; }
+#cells .blank span { background: none; border-color: transparent; color: #35658f; }
+#cells .last span { font-size: var(--end, 24px); }
+#cells .hide span { opacity: 0; }
+#cells button:hover span, #cells button:focus-visible span { background: var(--brass); border-color: var(--ink); color: var(--ink); opacity: 1; }
+
+#strip[hidden] { display: none !important; }
+#strip { position: absolute; display: flex; align-items: center; gap: 28px; }
+#dial { margin: 0; flex: none; display: flex; flex-direction: column; min-width: 13.4em; }
+#far { font-size: 1.86em; line-height: 1.24; white-space: nowrap; }
+#pace { font-size: .92em; line-height: 1.2; white-space: nowrap; opacity: .85; }
+#route { flex: 1; min-width: 0; height: 44px; position: relative; display: flex; }
+#route::before { content: ''; position: absolute; left: 4.1667%; right: 4.1667%; top: 21px; height: 2px; background: var(--ink); }
+#route button { flex: 1; position: relative; padding: 0; border: 0; background: none; cursor: pointer; color: inherit; }
+#route button::before { content: ''; position: absolute; left: 50%; top: 22px; width: 9px; height: 9px; box-sizing: border-box; translate: -50% -50%; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); transition: background .3s, width .15s, height .15s; }
+#route button.seen::before { background: var(--ink); }
+#route button:hover::before, #route button:focus-visible::before { width: 17px; height: 17px; background: var(--brass); }
+#route button span { position: absolute; left: 50%; bottom: 37px; translate: -50% 0; white-space: nowrap; font-size: 16px; padding: .12em .5em .22em; background: var(--caption); border: 1.5px solid var(--ink); opacity: 0; pointer-events: none; }
+#route button:first-child span { left: 0; translate: 0 0; } #route button:last-child span { left: auto; right: 0; translate: 0 0; }
+#route button:hover span, #route button:focus-visible span { opacity: 1; }
+#here { position: absolute; top: 22px; left: 4.1667%; width: 34px; height: 24px; translate: -50% -50%; pointer-events: none; }
+#keys { flex: none; display: flex; gap: 8px; }
+#keys button { min-width: 44px; height: 44px; padding: 0 .8em .12em; border: 2px solid var(--ink); background: var(--paper); color: inherit; cursor: pointer; white-space: nowrap; }
+#keys button:hover { background: var(--caption); } #keys button:active { background: var(--brass); translate: 0 1px; }
+#keys button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+button:focus-visible { outline: 3px solid var(--sea); outline-offset: 2px; }
+#route button:focus-visible { outline-offset: -4px; }
+
+@media (max-width: 1080px) { #route { display: none; } #strip { justify-content: space-between; } }
+@media (max-width: 800px) and (min-height: 481px), (max-width: 599px) {
+  #strip { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 7px; }
+  #dial { min-width: 0; } #far { font-size: 1.62em; }
+  #keys { gap: 6px; } #keys button { flex: 1 1 auto; padding: 0 .3em .12em; }
+}
+@media (max-width: 640px) {
+  body, button { font-size: 17px; }
+  .caption.title { font-size: 1.36em; } .caption.end { font-size: 2.1em; }
+  #cells span { left: 4px; top: 4px; font-size: 13px; padding: .08em .4em .18em; } #cells .last span { font-size: var(--end, 18px); }
+}
+@media (max-height: 480px) and (min-width: 600px) { body, button { font-size: 16px; } #far { font-size: 1.5em; } }
+@media (prefers-reduced-motion: reduce) { .shout { animation: none; } .caption, #cells span, #cells button::before { transition: none; } }
+
+/* no WebGL 2: the drawing and the story still arrive */
+#sorry:not(.unseen) { position: absolute; inset: 0; overflow: auto; box-sizing: border-box; padding: 24px max(20px, 50% - 19em) 40px; background: var(--paper); -webkit-user-select: text; user-select: text; }
+#sorry svg { display: block; width: min(400px, 74vw); height: auto; margin: 0 auto 14px; } #sorry p { margin: 0 0 1em; } #sorry ol { margin: 0; padding: 0; list-style: none; } #sorry li { margin: 0 0 .7em; } #sorry b { display: block; font-weight: 400; font-size: 1.24em; }
