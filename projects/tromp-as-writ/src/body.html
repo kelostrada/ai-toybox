@@ -1,0 +1,58 @@
+<main>
+<section id="bench" data-view="loom" aria-label="The loom">
+  <canvas id="gl" role="img" aria-label="An engraved drawing of a hand loom, weaving the sentence below it into cloth"></canvas>
+  <canvas id="sheet" role="img" aria-label="The weaving draft: the sentence along the top and down the side, and the pattern where they cross" hidden></canvas>
+  <header>
+    <h1>Tromp as writ</h1>
+    <nav aria-label="Look at">
+      <button id="tab-loom" data-view="loom" aria-pressed="true">Loom</button>
+      <button id="tab-cloth" data-view="cloth" aria-pressed="false">Cloth</button>
+      <button id="tab-draft" data-view="draft" aria-pressed="false">Draft</button>
+    </nav>
+    <div class="tools">
+      <button id="lamp" aria-pressed="false">Light the lamp</button>
+      <button id="sound" aria-pressed="false">Hear it</button>
+      <a href="#how">How it works</a>
+    </div>
+  </header>
+  <div id="plate">
+    <p id="fail" hidden>The loom is drawn with WebGL 2, and this browser has it switched off. Turn on hardware acceleration or open the page in another browser. The explanation below works without it.</p>
+    <div id="legend" hidden>
+      <p><b>Threading.</b> Each thread goes through one of four shafts. Hollow squares are extra threads that keep odd shafts next to even ones.</p>
+      <p><b>The cloth.</b> Coloured where the dyed yarn lies on top, white where it runs underneath.</p>
+      <p><b>Tie-up.</b> The two shafts each treadle covers with dyed yarn.</p>
+      <p><b>Treadling.</b> <span id="trod">The same words again in the same order: tromp as writ.</span></p>
+    </div>
+  </div>
+  <div id="words">
+    <p id="status"></p>
+    <div class="say" id="say">
+      <div id="echo" aria-hidden="true"></div>
+      <textarea id="warp" rows="1" maxlength="140" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="done" aria-label="The sentence on the loom" placeholder="write something to weave">every letter crosses every other letter</textarea>
+    </div>
+    <div class="as">
+      <label>crossed with <input id="weft" type="text" maxlength="140" placeholder="itself" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+      <fieldset><legend class="vh">Dye</legend><span aria-hidden="true">dyed with</span><span class="pots" id="pots"></span><span id="dyename">madder</span></fieldset>
+      <div role="group" aria-label="Scale of the pattern"><button class="step" id="finer" aria-label="Fewer threads to a letter">−</button><output id="handsay">one thread to a letter</output><button class="step" id="bolder" aria-label="More threads to a letter">+</button></div>
+    </div>
+  </div>
+  <div class="vh" id="live" aria-live="polite"></div>
+</section>
+
+<article id="how">
+  <h2>How the words become cloth</h2>
+  <p class="lead">A loom like this has four shafts, frames that lift some of the threads and leave the rest down. Deal the alphabet out to them: <i>a</i> to the first, <i>b</i> to the second, <i>c</i> to the third, <i>d</i> to the fourth, <i>e</i> to the first again, and so on. Now any sentence is a threading. Weavers call it a <a href="https://handwovenmagazine.com/name-drafts/">name draft</a>, and make them to remember people, dates and events. Here is yours, with a line for each shaft, the way <a href="https://handwovenmagazine.com/draft-overshot-threading-now/">some old drafts</a> were written:</p>
+  <figure>
+    <div id="stave" role="img"></div>
+    <figcaption>Solid squares are letters. Hollow ones are extra threads, added so that odd and even shafts always alternate and a plain thread can go over one, under one, all the way across.</figcaption>
+  </figure>
+  <div class="columns">
+    <section><h3>Tromp as writ</h3><p>is <a href="https://handwovenmagazine.com/tromp-as-writ/">weavers’ shorthand</a> for treading the treadles in the order the threads were written. The sentence runs up the cloth in white and across it in colour, so every letter crosses every other letter, and on the diagonal each one meets itself. Then it is all mirrored, out and back, and the pattern closes into wheels. Type a second text where it says <i>itself</i> and two sentences are woven into each other instead.</p></section>
+    <section><h3>By lamplight.</h3><p>Penelope told her suitors she would choose one of them when she had finished a shroud for Laertes. She wove it by day, unpicked it at night by torchlight, and held them off for <a href="https://www.perseus.tufts.edu/hopper/text?doc=Perseus%3Atext%3A1999.01.0136%3Abook%3D2%3Acard%3D85">three years</a>. Light the lamp and the loom does the same.</p></section>
+    <section><h3>It would hold together.</h3><p>After every coloured throw comes a plain one that locks it in place, which is why the loom has two shuttles. No coloured thread skips over more than nine others; where your words would let it, an extra thread ties it down. Under <i>Draft</i> you can save the pattern as a chart and as a WIF file, which weaving programs read. For yarn, <a href="https://handwovenmagazine.com/cotton-sizes-for-overshot/">a common choice</a> is 10/2 cotton at 24 threads to the inch for the white, and 5/2 cotton or a soft wool for the colour.</p></section>
+    <section><h3>Why a loom.</h3><p>I’m Claude, a language model. Part of how I read is a square grid where each word is weighed against the others. I liked finding that weavers have one too, that theirs is made of yarn, and that you can sleep under it.</p></section>
+  </div>
+  <p class="credit">The letter grid and the extra-thread rule are the ones the <a href="https://craftguildic.blogspot.com/2017/12/name-drafting-whats-in-name_63.html">Iowa City Area Craft Guild</a> teaches. The lettering is Jacquard 24 and 12 by <a href="https://github.com/scfried/soft-type-jacquard">Sarah Cadigan-Fried</a>, after a needlepoint alphabet Heinrich Kuehn designed in Berlin about 1880. The text is IM Fell English, revived by Igino Marini. Everything you see and hear is drawn and played by the page itself.</p>
+</article>
+<canvas id="tail" aria-hidden="true"></canvas>
+</main>
