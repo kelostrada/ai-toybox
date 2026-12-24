@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sent as snow: the workshop</title>
+<style>
+:root { color-scheme: dark; --blue: #17288a }
+* { box-sizing: border-box }
+body { margin: 0 auto; padding: 32px 20px 80px; max-width: 60rem; background: var(--blue); color: #fff; font: 17px/1.5 "Iowan Old Style", "Palatino Linotype", Georgia, serif }
+h1, h2 { line-height: 1.15; font-weight: 600 } h2 { margin-top: 56px }
+p { max-width: 38rem } code { font-size: .9em }
+form { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 14px; align-items: end }
+.wide { grid-column: 1 / -1 } label { display: grid; gap: 4px }
+input, select, button { font: inherit; min-height: 44px; padding: 0 12px; color: #fff; background: #2f4cc4; border: 1px solid #8fa2f0; border-radius: 3px }
+button { width: fit-content; padding: 0 20px; cursor: pointer; background: #fff; color: var(--blue); border-color: #fff; font-weight: 600 } button:disabled { opacity: .5; cursor: default }
+button.quiet { background: none; color: #fff }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 }
+figure { margin: 20px 0 } figure canvas { display: block; max-width: 100%; max-height: 70vh }
+a { color: inherit }
+#letters { padding-left: 1.6em } #letters li { margin-bottom: 8px } #letters li > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 8px }
+</style>
+</head>
+<body>
+<h1>The workshop</h1>
+<p>This makes the pictures <a href="../../public/sent-as-snow/index.html">Sent as snow</a> is built from. It uses the page’s own <code>core.js</code> and <code>light.js</code>, so a crystal looks the same here as it does there.</p>
+
+<h2>Make a picture</h2>
+<div class="row">
+  <button class="quiet" type="button" data-kind="letter">Like a saved letter</button>
+  <button class="quiet" type="button" data-kind="preview">Like preview.jpg</button>
+  <button class="quiet" type="button" data-kind="icon">Like icon.png</button>
+</div>
+<form id="form">
+  <label class="wide">Words <input id="words" value="Snow" autocomplete="off" spellcheck="false"></label>
+  <label>Lamp <select id="lamp"></select></label>
+  <label>Width <input id="width" type="number" min="32" max="4096" value="1600"></label>
+  <label>Height <input id="height" type="number" min="32" max="4096" value="1600"></label>
+  <label>Saved as <select id="type"><option value="image/png">PNG</option><option value="image/jpeg">JPEG</option><option value="image/webp">WebP</option></select></label>
+  <button>Grow it</button>
+</form>
+<figure><canvas id="picture" width="1" height="1"></canvas><figcaption id="about" role="status"></figcaption></figure>
+
+<h2>The thirteen built-in letters</h2>
+<p><code>letters.js</code> holds only pictures. The words are not written down anywhere, so the workshop finds them the way the page does, by reading the ice. That spoils the surprise.</p>
+<button type="button" id="read">Read all thirteen</button>
+<ol id="letters"></ol>
+<div class="row"><button type="button" id="build" hidden>Make a new letters.js</button></div>
+<p id="built" role="status"></p>
+
+<script src="../../public/sent-as-snow/core.js"></script>
+<script src="../../public/sent-as-snow/light.js"></script>
+<script src="../../public/sent-as-snow/letters.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const sheet = (width, height) => Object.assign(document.createElement('canvas'), { width, height });
+
+/* ---------- From words to a picture ---------- */
+function grow(words) { // the crystal, and the words that fitted into it
+  const flake = new core.Flake().begin(); let state = core.START, held = '';
+  for (const ch of words) {
+    if (!core.room(flake)) break;
+    const { digits, next } = core.encodeChar(state, ch);
+    for (const air of digits) core.beat(flake, air);
+    core.settle(flake, state, next, ch); state = next; held += ch;
+  }
+  return { flake, held };
+}
+const scope = new Microscope(sheet(16, 16)), usual = { ...core.LIGHT };
+function photograph(flake, lamp, width, height, { fill = .47, light = {}, finer = 1 } = {}) { // fill: length of an arm, as a part of the shorter side
+  const { cv } = scope; cv.width = width * finer; cv.height = height * finer;
+  Object.assign(core.LIGHT, light); scope.load(core.pack(flake));
+  scope.draw(palette(lamp), { ppc: Math.min(cv.width, cv.height) * fill / (flake.tip + 2), ground: 1 });
+  Object.assign(core.LIGHT, usual);
+  const out = sheet(width, height), g = out.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, width, height); return out;
+}
+const saved = (canvas, type, quality) => new Promise(done => canvas.toBlob(done, type, quality));
+async function opened(src) { // a picture as a canvas
+  const im = new Image(); im.src = src; await im.decode();
+  const c = sheet(im.naturalWidth, im.naturalHeight); c.getContext('2d', { willReadFrequently: true }).drawImage(im, 0, 0); return c;
+}
+
+/* ---------- From a picture to words, a few at a time ---------- */
+const code = `const core=(${SnowCore})(),LAMPS=${JSON.stringify(LAMPS)};onmessage=e=>{const it=core.decipher(e.data,LAMPS);let r;do r=it.next();while(!r.done);postMessage(r.value)}`;
+const jobs = [], idle = []; let readers = 0;
+function read(canvas) {
+  if (readers < Math.min(4, navigator.hardwareConcurrency || 2)) { readers++; idle.push(new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))); }
+  const { width: w, height: h } = canvas, data = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  return new Promise(done => { jobs.push({ image: { w, h, data }, done }); hand(); });
+}
+function hand() { while (idle.length && jobs.length) { const reader = idle.pop(), { image, done } = jobs.shift(); reader.onmessage = e => { idle.push(reader); done(e.data); hand(); }; reader.postMessage(image, [image.data.buffer]); } }
+
+/* ---------- Make a picture ---------- */
+const lamps = Object.entries(LAMPS).map(([id, { name }]) => `<option value="${id}">${name}</option>`).join(''); $('lamp').innerHTML = lamps;
+const KINDS = {
+  letter:  { width: 1600, height: 1600, type: 'image/png', name: 'letter' },
+  preview: { words: 'Just the stamp.', lamp: 'ultra', width: 1200, height: 630, type: 'image/jpeg', quality: .88, fill: .43, name: 'preview' },
+  icon:    { words: 'Hello', lamp: 'ultra', width: 180, height: 180, type: 'image/png', fill: .455, light: { base: .6, gain: .12 }, finer: 4, name: 'icon' },   // whiter ice, to be seen at 16 pixels; the page cannot read it
+};
+let kind = KINDS.letter;
+document.querySelectorAll('[data-kind]').forEach(b => b.onclick = () => { kind = KINDS[b.dataset.kind]; for (const k of ['words', 'lamp', 'width', 'height', 'type']) if (kind[k]) $(k).value = kind[k]; $('form').requestSubmit(); });
+$('form').onsubmit = async e => {
+  e.preventDefault(); const words = $('words').value; if (!words) return $('words').focus();
+  const { flake, held } = grow(words), made = photograph(flake, $('lamp').value, +$('width').value, +$('height').value, kind), out = $('picture');
+  out.width = made.width; out.height = made.height; out.getContext('2d').drawImage(made, 0, 0);
+  const blob = await saved(made, $('type').value, kind.quality ?? .82), ending = blob.type.split('/')[1].replace('jpeg', 'jpg'), a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `${kind.name}.${ending}`, textContent: `Save ${kind.name}.${ending}` });
+  $('about').replaceChildren(held === words ? '' : `Only the first ${[...held].length} characters fit. `, `${2 * flake.tip + 1} grains across, ${Math.round(blob.size / 1024)} KB. `, a);
+};
+
+/* ---------- The built-in letters ---------- */
+$('read').onclick = async () => {
+  $('read').disabled = true; $('read').textContent = 'Reading…';
+  const found = await Promise.all(LETTERS.map(async ([, src]) => read(await opened(src))));
+  $('letters').innerHTML = found.map(() => `<li><div><select aria-label="Lamp">${lamps}</select><input aria-label="Words" spellcheck="false"></div></li>`).join('');
+  [...$('letters').children].forEach((li, n) => { li.querySelector('select').value = LETTERS[n][0]; li.querySelector('input').value = found[n].error ? '' : found[n].text; });
+  $('read').hidden = true; $('build').hidden = false;
+};
+$('build').onclick = async () => {
+  const b = $('build'); b.disabled = true; $('built').textContent = 'Growing them and reading each one back…'; let good = 0;
+  const rows = await Promise.all([...$('letters').children].map(async li => {
+    const lamp = li.querySelector('select').value, words = li.querySelector('input').value, { flake, held } = grow(words);
+    let blob = await saved(photograph(flake, lamp, 1000, 1000), 'image/webp', .82); if (blob.type !== 'image/webp') blob = await saved(photograph(flake, lamp, 1000, 1000), 'image/jpeg', .84);   // not every browser can make WebP
+    const src = await new Promise(done => { const r = new FileReader(); r.onload = () => done(r.result); r.readAsDataURL(blob); }), again = await read(await opened(src));
+    if (words && again.text === words && held === words) good++; else li.querySelector('input').focus();
+    return `  ['${lamp}', '${src}'],`;
+  }));
+  b.disabled = false; if (good < rows.length) return $('built').textContent = `Only ${good} of ${rows.length} could be read back. Nothing was made. A letter may be empty or too long.`;
+  const text = `/* Thirteen letters. Only their pictures are here; the words are not in this file or any other.\n   The page has to read them, and so do you. */\nconst LETTERS = [\n${rows.join('\n')}\n];\n`;
+  $('built').replaceChildren(`All ${good} read back correctly. `, Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([text], { type: 'text/javascript' })), download: 'letters.js', textContent: 'Save letters.js' }));
+};
+</script>
+</body>
+</html>
