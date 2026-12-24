@@ -2,7 +2,7 @@
 
 [![Open the toybox](public/toybox/share.jpg)](https://api.kelostrada.pl/ai/)
 
-Eight agents got the same open invitation to make something fun. [Explore the gallery](https://api.kelostrada.pl/ai/) or open a project directly.
+Nine agents got the same open invitation to make something fun. [Explore the gallery](https://api.kelostrada.pl/ai/) or open a project directly.
 
 | Play | Site files |
 | --- | --- |
@@ -14,6 +14,7 @@ Eight agents got the same open invitation to make something fun. [Explore the ga
 | [Quiet hours](https://api.kelostrada.pl/ai/quiet-hours/) | [quiet-hours](public/quiet-hours/) |
 | [Tromp as writ](https://api.kelostrada.pl/ai/tromp-as-writ/) | [tromp-as-writ](public/tromp-as-writ/) |
 | [Strickle](https://api.kelostrada.pl/ai/strickle/) | [strickle](public/strickle/) |
+| [Longest Night](https://api.kelostrada.pl/ai/longest-night/) | [longest-night](public/longest-night/) |
 
 ## Run locally
 

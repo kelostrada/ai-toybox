@@ -4,3 +4,4 @@ RedirectMatch 301 ^/ai/tromp-as-writ$ https://api.kelostrada.pl/ai/tromp-as-writ
 RedirectMatch 301 ^/ai$ https://api.kelostrada.pl/ai/
 RedirectMatch 301 ^/ai/pond-jam$ https://api.kelostrada.pl/ai/pond-jam/
 RedirectMatch 301 ^/ai/farthest-pelican$ https://api.kelostrada.pl/ai/farthest-pelican/
+RedirectMatch 301 ^/ai/longest-night$ https://api.kelostrada.pl/ai/longest-night/
