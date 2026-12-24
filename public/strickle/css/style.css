@@ -1,0 +1,115 @@
+@font-face { font-family: "Uncial Antiqua"; src: url(../fonts/UncialAntiqua-normal-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Texturina"; src: url(../fonts/Texturina-normal-latin.woff2) format("woff2"); font-weight: 400 700; font-display: swap; }
+/* accents for names from further afield, fetched only when somebody types one */
+@font-face { font-family: "Uncial Antiqua"; src: url(../fonts/UncialAntiqua-normal-latin-ext.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Texturina"; src: url(../fonts/Texturina-normal-latin-ext.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+:root {
+  color-scheme: light;
+  --patina: #86b5a7; --ink: #10221f; --chalk: #faf8ee; --red: #b23426; --gold: #f4ce80; --blue: #264280;
+  --gut: max(20px, calc((100vw - 1380px) / 2));
+}
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--patina); }
+body { margin: 0; background: var(--patina) var(--paper, none) 0 0 / 340px; color: var(--ink); font: 17px/1.45 Texturina, Georgia, serif; overflow-x: clip; -webkit-text-size-adjust: 100%; }
+h2 { font-size: clamp(34px, 3.2vw, 46px) !important; }
+h1, h2 { font: 400 clamp(38px, 4.4vw, 54px)/1 "Uncial Antiqua", Georgia, serif; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 46ch; text-wrap: pretty; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; border-radius: 3px; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ---- the bell chamber ---- */
+#room { position: relative; height: clamp(690px, 100svh, 1020px); overflow: hidden; padding: 0 var(--gut); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(236px, 300px) minmax(0, 1fr) minmax(320px, 440px); column-gap: 8px; }
+#back, #gl { pointer-events: none; }
+#head { grid-area: 1 / 1; position: relative; padding-top: clamp(44px, 8vh, 84px); display: grid; gap: 18px; pointer-events: none; }
+#casting { grid-area: 2 / 1; position: relative; padding-top: 20px; display: grid; gap: 18px; align-content: start; pointer-events: none; }
+#head > *, #casting > * { pointer-events: auto; }
+#stage { grid-area: 1 / 2 / 3 / 3; pointer-events: none; }
+#ladder { grid-area: 1 / 3 / 3 / 4; position: relative; padding-top: clamp(40px, 7vh, 72px); display: flex; flex-direction: column; pointer-events: none; }
+#ladder > * { pointer-events: auto; }
+.ink { display: inline-flex; align-items: center; min-height: 44px; padding: 5px 17px 7px; background: var(--ink); color: var(--chalk); border-radius: 5px; font-weight: 600; transition: background .15s, color .15s; }
+.ink:hover { background: var(--red); }
+.line { display: inline-flex; align-items: center; min-height: 44px; padding: 5px 15px 7px; border: 2px solid var(--ink); border-radius: 5px; font-weight: 600; }
+.line:hover { background: var(--ink); color: var(--chalk); }
+.line:disabled { opacity: .38; pointer-events: none; }
+
+label { font-weight: 600; display: grid; gap: 6px; } .lab { font-weight: 600; margin-bottom: 2px; }
+input[type=text] { width: 100%; min-height: 46px; border: 0; border-bottom: 2px solid var(--ink); background: rgba(250, 248, 238, .20); padding: 6px 10px; font: 400 16px/1.2 "Uncial Antiqua", serif; border-radius: 4px 4px 0 0; }
+input[type=text]:focus { background: rgba(250, 248, 238, .5); outline-offset: 0; }
+
+#heard { display: flex; gap: 14px; align-items: center; height: 88px; }
+.acc { height: .92em; width: auto; vertical-align: -.10em; margin: 0 .04em 0 .06em; fill: none; stroke: currentColor; stroke-width: 1.5; } .acc .b { stroke-width: 2.6; }
+#note { font: 400 62px/.9 "Uncial Antiqua", serif; flex: 0 0 auto; min-width: 88px; white-space: nowrap; } #note .acc { height: .62em; vertical-align: .26em; }
+#note sub { font-size: .42em; vertical-align: -.12em; margin-left: .08em; }
+#heard strong { display: block; font-weight: 600; }
+#heard p { font-size: 15.5px; line-height: 1.35; }
+#strings { flex: 1; min-height: 250px; margin: 14px 0 10px; position: relative; pointer-events: none; }
+.string { position: absolute; left: 0; right: 0; top: 0; height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: ns-resize; touch-action: pan-y; pointer-events: auto; font-weight: 600; border-radius: 4px; user-select: none; -webkit-user-select: none; }
+.string:focus-visible { outline-offset: -8px; }
+.string span { width: 84px; } .string em { font-style: normal; display: flex; gap: 6px; width: 84px; justify-content: flex-end; align-items: baseline; font-variant-numeric: tabular-nums; }
+.string b { font-weight: 700; } .string sub { font-size: .78em; vertical-align: -.16em; line-height: 0; } .string i { font-style: normal; font-weight: 400; min-width: 2.1em; text-align: right; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+#say { min-height: 24px; font-size: 15.5px; margin-top: 8px; }
+
+#grip { position: absolute; left: 0; top: 0; width: 64px; height: 150px; cursor: grab; touch-action: none; border-radius: 30px; }
+#grip:active { cursor: grabbing; }
+#size { position: absolute; left: 0; top: 0; width: 44px; height: 44px; cursor: ew-resize; touch-action: none; border-radius: 50%; }
+#front { touch-action: pan-y; }
+
+#bench { grid-area: 3 / 1 / 4 / 4; position: relative; padding: 25px 0 16px; }
+#shapes { display: flex; justify-content: space-between; margin: 0 -10px; }
+#shapes button { flex: 0 1 112px; display: grid; justify-items: center; gap: 1px; padding: 0 2px 6px; font-size: 14px; line-height: 1.15; border-radius: 6px; transform-origin: 50% 0; }
+#shapes svg { overflow: visible; transform-origin: 50% 0; transition: transform .5s cubic-bezier(.3, 2.2, .5, .8); }
+#shapes button:hover svg { transform: rotate(5deg); }
+#shapes .hook { stroke: var(--ink); stroke-width: 1.4; fill: none; }
+#shapes .skin { fill: rgba(16, 34, 31, .30); stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; }
+#shapes .cut { fill: rgba(250, 248, 238, .55); stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round; }
+#shapes [aria-pressed=true] { font-weight: 700; } #shapes [aria-pressed=true] .cut { fill: var(--gold); } #shapes [aria-pressed=true] .skin { fill: rgba(16, 34, 31, .72); }
+#metals { display: flex; flex-wrap: wrap; margin-left: -6px; }
+#metals button { min-height: 40px; padding: 4px 8px 6px 6px; display: inline-flex; align-items: center; gap: 6px; border-radius: 5px; font-size: 16px; }
+#metals button::before { content: ""; width: 15px; height: 15px; border-radius: 50%; background: var(--m); border: 1.6px solid var(--ink); }
+#metals button:hover { background: rgba(250, 248, 238, .28); } #metals [aria-pressed=true] { font-weight: 700; background: rgba(250, 248, 238, .42); }
+
+/* ---- the ringing room ---- */
+#tower { position: relative; overflow: hidden; padding: 0 var(--gut) 34px; display: grid; grid-template-columns: minmax(250px, 310px) minmax(0, 1fr); column-gap: 62px; align-items: start; background: linear-gradient(rgba(16, 34, 31, 0), rgba(16, 34, 31, .20) 26%, rgba(16, 34, 31, .25)); }
+#t-back, #t-gl { pointer-events: none; } #t-front { touch-action: pan-y; }
+#t-head { position: relative; padding: 46px 0 20px; display: grid; gap: 14px; pointer-events: none; } #t-head > * { pointer-events: auto; }
+#t-main { pointer-events: none; }
+#methods { display: grid; margin: 2px 0 0 -10px; }
+#methods button { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; padding: 2px 10px 4px; text-align: left; border-radius: 5px; }
+#methods button:hover { background: rgba(250, 248, 238, .16); }
+#methods [aria-checked=true] { background: var(--ink); color: var(--chalk); font-weight: 600; }
+#methods svg { flex: none; } #methods path { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: .5; } #methods .a { opacity: 1; stroke-width: 1.7; }
+#methods [aria-checked=true] .a { stroke: #ff9c86; } #methods [aria-checked=true] .b { stroke: #a9c2ff; opacity: 1; }
+#blurb { min-height: 3em; } #count { min-height: 1.5em; font-weight: 600; font-variant-numeric: tabular-nums; }
+#take[aria-pressed=true] { background: var(--blue); border-color: var(--blue); color: var(--chalk); }
+#rules { position: relative; margin: 6px 0 0; display: flex; align-items: center; gap: 22px; } #rules blockquote { flex: none; margin: 0; padding: 14px 20px 16px; background: var(--ink); color: var(--gold); font: 400 17px/1.4 "Uncial Antiqua", serif; border-radius: 3px; outline: 1.5px solid rgba(244, 206, 128, .5); outline-offset: -7px; } #rules figcaption { font-size: 16px; line-height: 1.4; max-width: 27ch; }
+
+/* ---- outside ---- */
+#field { position: relative; background: rgba(16, 34, 31, .25); }
+#f-scene { position: relative; height: clamp(660px, 104svh, 960px); overflow: hidden; } #f-front { touch-action: pan-y; }
+#f-head { position: relative; margin-left: var(--gut); padding-top: clamp(130px, 19svh, 180px); width: min(430px, 100% - 2 * var(--gut)); display: grid; gap: 16px; color: var(--chalk); pointer-events: none; } #f-head > .row { pointer-events: auto; }
+#f-head .ink { background: var(--gold); color: var(--ink); } #f-head .ink:hover { background: var(--chalk); } #f-head .ink:disabled { opacity: .6; } #f-head .line { border-color: var(--chalk); } #f-head .line:hover { background: var(--chalk); color: var(--ink); } #f-head :focus-visible { outline-color: var(--gold); }
+#kept { min-height: 1.45em; font-size: 16px; } #hour { min-height: 2.9em; font-size: 16px; color: var(--gold); }
+#notes { background: rgb(222, 231, 230); padding: 22px var(--gut) 60px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px 48px; } #notes h3 { font: 400 25px/1.15 "Uncial Antiqua", serif; margin: 0 0 8px; } #src { grid-column: 1 / -1; max-width: none; font-size: 15px; line-height: 1.6; } #src a { color: inherit; text-underline-offset: 3px; } #src a:hover { color: var(--red); }
+
+/* ---- a narrower pane: bell and strings side by side, words above ---- */
+@media (max-width: 1100px) {
+  #room { height: auto; grid-template: auto 580px auto / minmax(0, 1fr) 322px; column-gap: 14px; }
+  #head { padding-top: 44px; gap: 12px; align-content: start; } #casting { grid-area: 1 / 2; padding-top: 38px; gap: 12px; } #stage { grid-area: 2 / 1; margin-left: -20px; } #ladder { grid-area: 2 / 2; padding-top: 30px; } #bench { grid-area: 3 / 1 / 4 / 3; }
+  #note { font-size: 50px; min-width: 70px; } #heard { gap: 10px; } #heard p { font-size: 15px; } #shapes { margin: 0 -8px; } #shapes button { font-size: 13px; } #metals button { min-height: 36px; } #ladder .row { gap: 8px; } #ladder .ink, #ladder .line { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 900px) {
+  #tower { display: block; padding: 0 20px 26px; } #t-head { padding-top: 40px; } #t-stage { margin: 0 -12px; }
+  #notes { display: block; padding: 10px 20px 44px; } #notes > div { margin-bottom: 26px; }
+}
+@media (max-width: 680px) {
+  #room { display: block; padding: 0 18px; } #tower { padding: 0 18px 26px; } #notes { padding: 10px 18px 44px; }
+  #head { padding-top: 46px; } #stage { height: min(134vw, 600px); margin: 0 -18px; } #ladder { padding-top: 76px; } #strings { height: 330px; flex: none; } #casting { padding-top: 34px; }
+  .string span, .string em { width: 72px; } #bench { padding: 30px 0 22px; } #shapes { margin: 0 -6px; flex-wrap: wrap; } #shapes button { flex: 0 0 33%; padding-bottom: 14px; font-size: 14px; } #metals button { min-height: 44px; }
+  #rules { display: block; } #rules blockquote { font-size: 16px; padding: 14px 14px 16px; } #rules figcaption { margin-top: 10px; max-width: none; }
+  #f-scene { height: 840px; } #f-head { margin: 0 18px; width: auto; padding-top: 96px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

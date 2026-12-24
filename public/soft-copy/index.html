@@ -1,0 +1,2129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Soft Copy</title>
+<meta name="description" content="A loom you type on. Each letter is one throw of the shuttle, so whatever you write becomes patterned cloth.">
+<link rel="canonical" href="https://api.kelostrada.pl/ai/soft-copy/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://api.kelostrada.pl/ai/soft-copy/">
+<meta property="og:title" content="Soft Copy">
+<meta property="og:description" content="A loom you type on. Each letter is one throw of the shuttle, so whatever you write becomes patterned cloth.">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/soft-copy/cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A small loom on lilac paper. The words typed under it, this sentence is a blanket, are woven into its cloth.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="fonts/aleo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Aleo;font-weight:400 800;font-display:swap;src:url(fonts/aleo-vietnamese.woff2) format('woff2');unicode-range:U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB}
+@font-face{font-family:Aleo;font-weight:400 800;font-display:swap;src:url(fonts/aleo-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:Aleo;font-weight:400 800;font-display:swap;src:url(fonts/aleo-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--paper:#c9b9d9;--ink:#2a2350;--warp:#e4d9c2;--accent:#c4243f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:#27357d;--ink:#eef0ff}}
+:root[data-theme=dark]{--paper:#27357d;--ink:#eef0ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--paper);color:var(--ink);font:400 17px/1.45 Aleo,Rockwell,"Roboto Slab",Georgia,serif;-webkit-font-smoothing:antialiased;transition:background-color .6s,color .6s}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+button,textarea,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+
+header{position:fixed;left:28px;top:calc(24px + env(safe-area-inset-top,0px));pointer-events:none;max-width:240px}
+h1{font-size:40px;font-weight:800;line-height:1;letter-spacing:-.012em;margin:0}
+#tag{margin:7px 0 0;font-size:17px}
+nav{position:fixed;right:20px;top:calc(18px + env(safe-area-inset-top,0px));display:flex;gap:4px}
+.quiet{background:none;border:0;min-height:44px;padding:0 10px;font-size:16px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent)}
+.quiet:hover{text-decoration-color:var(--ink)}
+
+/* words beside the bands they became */
+#bands span{position:absolute;left:0;top:0;white-space:nowrap;font-weight:600;font-size:20px;line-height:1;transform-origin:100% 50%;will-change:transform;pointer-events:none}
+#bits{position:fixed;left:0;top:0;pointer-events:none;transition:opacity .5s}
+#bits>*{position:absolute;left:0;top:0;font-style:normal;line-height:1;will-change:transform}
+#bits i{font-size:15px;font-weight:400;opacity:.62}
+#bits i.up{font-weight:800;opacity:1}
+#bits b{font-size:84px;font-weight:800;letter-spacing:-.02em;white-space:pre}
+
+#sorry{position:fixed;inset:0;margin:auto;width:min(34em,calc(100vw - 40px));height:fit-content;font-size:20px;font-weight:600;text-align:center}
+.broken #bench,.broken #rail,.broken #stage,.broken #bands,.broken #bits{display:none}
+#lamp{position:fixed;left:-90px;top:-90px;width:180px;height:180px;border-radius:50%;opacity:0;pointer-events:none;mix-blend-mode:screen;background:radial-gradient(circle,#fff6dc 0 5%,rgba(255,196,110,.55) 9%,rgba(255,150,60,.18) 28%,transparent 68%)}
+.night #stage{cursor:none}
+section{position:fixed;left:0;right:0;bottom:0;padding:0 20px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;pointer-events:none;transition:opacity .4s}
+section>*{pointer-events:auto}
+/* looking closer: the cloth has the page, the words get a strip of paper to stand on */
+header,nav{transition:opacity .3s}
+.near header,.near nav{opacity:0;pointer-events:none}
+section::before{content:"";position:absolute;inset:-56px 0 0;z-index:-1;opacity:0;transition:opacity .3s;pointer-events:none;background:linear-gradient(to top,var(--wall) calc(100% - 64px),transparent)}
+.near section::before{opacity:.94}
+#text{width:min(780px,100%);resize:none;border:0;outline:0;border-radius:0;background:repeating-linear-gradient(90deg,var(--ink) 0 11px,transparent 11px 18px) 0 100%/100% 2.5px no-repeat;text-align:center;font-size:clamp(20px,2.1vw,28px);line-height:1.3;font-weight:600;padding:4px 8px 9px;caret-color:var(--accent);overflow:hidden;field-sizing:content;max-height:calc(3.9em + 13px)}
+#text::placeholder{color:var(--ink);opacity:1;font-weight:400}
+#hint{margin:7px 0 10px;font-size:15px;min-height:1.45em;text-align:center}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center}
+
+/* buttons are cloth labels, sewn down at both ends */
+.label{position:relative;border:0;border-radius:2px;background:var(--warp);color:var(--label-ink,#2a2350);font-weight:600;font-size:16px;min-height:44px;padding:0 26px;box-shadow:0 1px 0 rgba(0,0,0,.12),0 3px 8px -3px rgba(20,10,50,.45);transition:transform .12s,box-shadow .12s}
+.label::before,.label::after{content:"";position:absolute;top:7px;bottom:7px;width:2px;background:repeating-linear-gradient(180deg,var(--accent) 0 5px,transparent 5px 8px)}
+.label::before{left:9px}.label::after{right:9px}
+.label:hover{transform:translateY(-1px);box-shadow:0 1px 0 rgba(0,0,0,.12),0 6px 12px -4px rgba(20,10,50,.5)}
+.label:active{transform:translateY(1px);box-shadow:0 1px 3px -1px rgba(20,10,50,.5)}
+.label:disabled{opacity:.55;cursor:default;transform:none}
+#yarns{border:0;margin:0;padding:0;display:flex;gap:2px}
+#yarns label{width:44px;height:44px;display:grid;place-items:center;cursor:pointer}
+#yarns input{position:absolute;opacity:0;width:1px;height:1px}
+#yarns span{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 2px var(--paper),0 0 0 2px var(--ink) inset;overflow:hidden;transition:box-shadow .15s}
+#yarns input:checked+span{box-shadow:0 0 0 3px var(--paper),0 0 0 5.5px var(--ink)}
+#yarns input:focus-visible+span{outline:3px solid var(--ink);outline-offset:7px}
+
+#reading{max-width:min(980px,100%);margin:0 0 4px;font-size:clamp(18px,1.9vw,25px);line-height:1.38;font-weight:600;text-align:center;text-wrap:balance;max-height:4.2em;overflow-y:auto}
+#reading i{font-style:normal;transition:opacity .6s}
+#reading i.gone{opacity:0}
+#reading span{border-radius:3px;cursor:default;transition:background-color .15s}
+#reading span.on{background:color-mix(in srgb,var(--ink) 16%,transparent)}
+#facts{margin:0 0 12px;font-size:15px;text-align:center;min-height:1.45em}
+/* sheets of the same paper, laid over the page */
+dialog{border:0;padding:30px 34px 34px;color:var(--ink);background:var(--sheet,var(--paper));width:min(1060px,calc(100vw - 32px));max-width:none;max-height:calc(100dvh - 32px);overflow-y:auto;border-radius:3px;box-shadow:0 2px 0 rgba(0,0,0,.10),0 30px 80px -20px rgba(15,8,40,.6)}
+dialog::backdrop{background:color-mix(in srgb,var(--ink) 52%,transparent)}
+dialog[open]{animation:lay .28s cubic-bezier(.2,.8,.3,1)}
+@keyframes lay{from{transform:translateY(18px) rotate(.4deg);opacity:0}}
+dialog h2{font-size:clamp(26px,3vw,34px);font-weight:800;line-height:1.08;letter-spacing:-.01em;margin:0 90px 14px 0;text-wrap:balance}
+dialog h3{font-size:19px;font-weight:800;line-height:1.25;margin:26px 0 5px}
+dialog p{margin:0;max-width:66ch}
+.close{float:right;margin:-8px -10px 0 0}
+.sheet{overflow-x:auto;margin:0 -34px 20px}
+.sheet img{display:block;margin:0 auto}
+#picture .label{margin-top:18px}
+#kept{margin-top:12px;font-size:15px}#kept:empty{display:none}
+#about{width:min(760px,calc(100vw - 32px))}
+figure{margin:20px 0 0}
+#draft{display:block;width:100%;height:auto}
+#draft text{fill:var(--ink);font-family:inherit}
+figcaption{font-size:15px;margin-top:10px;max-width:66ch}
+/* claude.ai shows these only where sharing is on offer; a phone has no room for it in the title bar */
+#about claude-share:not([hidden]){display:block;width:fit-content;margin-top:26px}@media (min-width:481px){.narrow{display:none!important}}@media (max-width:480px){.wide{display:none!important}}
+label.quiet{display:inline-flex;align-items:center;cursor:pointer}
+input:focus-visible+label.quiet{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+#drop{position:fixed;inset:14px;display:none;place-items:center;border:3px dashed var(--ink);border-radius:6px;background:color-mix(in srgb,var(--paper) 82%,transparent);font-size:clamp(28px,5vw,54px);font-weight:800;pointer-events:none}
+#drop p{margin:0}.dropping #drop{display:grid}
+:root.night{--ink:#f6e3c4!important;--paper:#120d1f!important}
+#text,#reading,#facts,#hint,#tag{text-shadow:0 0 6px var(--wall),0 0 14px var(--wall),0 0 14px var(--wall)}
+@media (max-width:760px){
+  dialog{padding:22px 20px 26px;width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.sheet{margin:0 -20px 16px}#about{width:calc(100vw - 20px)}
+  header{left:18px;top:calc(14px + env(safe-area-inset-top,0px));max-width:none}h1{font-size:30px}#tag{display:none}nav{right:8px;top:calc(6px + env(safe-area-inset-top,0px))}.quiet{font-size:15px;padding:0 8px}
+  #bands span{font-size:16px}
+}
+@media (max-width:480px){.row{gap:8px}.label{font-size:15px;padding:0 19px}.label::before{left:7px}.label::after{right:7px}#yarns{gap:0}#yarns label{width:38px}#facts{margin-bottom:10px}}
+@media (prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="A small loom weaving your text into patterned cloth" role="img"></canvas>
+
+<header>
+  <h1>Soft Copy</h1>
+  <p id="tag">A loom you type on.</p>
+</header>
+<nav aria-label="Page">
+  <button id="how" class="quiet" type="button">How it works</button>
+  <button id="sound" class="quiet" type="button" aria-pressed="true">Sound on</button>
+  <claude-share class="wide" hidden><button class="quiet" type="button">Share</button></claude-share>
+</nav>
+
+<p id="sorry" role="alert" hidden></p>
+<div id="lamp" aria-hidden="true"></div>
+<div id="bands" aria-hidden="true"></div>
+<div id="bits" aria-hidden="true"><b></b><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<section id="bench" aria-label="Loom">
+  <label class="sr" for="text">Text to weave</label>
+  <textarea id="text" rows="1" placeholder="Type something to weave" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+  <p id="hint" aria-live="polite">Each letter is one throw of the shuttle.</p>
+  <div class="row">
+    <fieldset id="yarns"><legend class="sr">Yarn</legend></fieldset>
+    <button id="cut" class="label" type="button">Cut it off the loom</button>
+    <input id="file" class="sr" type="file" accept="image/*"><label for="file" class="quiet">Copy a cloth from a picture</label>
+  </div>
+</section>
+
+<section id="rail" aria-label="Finished cloth" hidden>
+  <p id="reading" lang=""></p>
+  <p id="facts" aria-live="polite"></p>
+  <div class="row">
+    <button id="play" class="label" type="button">Play it</button>
+    <button id="moths" class="label" type="button">Let the moths in</button>
+    <button id="darn" class="label" type="button" hidden>Darn it</button>
+    <button id="save" class="label" type="button">Save a picture</button>
+    <button id="wif" class="label" type="button">File for a real loom</button>
+    <button id="back" class="label" type="button">Back to the loom</button>
+  </div>
+</section>
+
+<dialog id="picture" aria-labelledby="picture-title">
+  <button class="quiet close" type="button">Close</button>
+  <h2 id="picture-title">Your cloth, laid flat</h2>
+  <div class="sheet"><img id="shot" alt=""></div>
+  <p>There is no hidden text in this file. The words are in the threads. Drop the picture on the loom and it weaves them again, even after the moths have been.</p>
+  <button id="keep" class="label" type="button">Save the picture</button>
+  <p id="kept" aria-live="polite"></p>
+</dialog>
+
+<dialog id="about" aria-labelledby="about-title">
+  <button class="quiet close" type="button">Close</button>
+  <h2 id="about-title">How it works</h2>
+  <h3>One letter, one throw</h3>
+  <p>A loom like this lifts its warp threads in eight groups, called shafts. A computer keeps a letter as eight bits. So a letter is one throw of the shuttle: where a bit is 1 the shaft goes up and the wool slips underneath, and where it is 0 the wool stays on top, where you can see it. (An é takes two throws, an emoji four.)</p>
+  <figure><svg id="draft" role="img"></svg><figcaption id="draft-says"></figcaption></figure>
+  <h3>Out and back</h3>
+  <p>Each word is woven forwards and then backwards. That gives it a pattern of its own and puts every letter in the cloth twice. The first letter picks the colour.</p>
+  <h3>The diamonds are the key</h3>
+  <p>The border lifts the shafts one at a time, first to last and back again. It is there to look pretty, and to tell whoever reads the cloth which thread hangs on which shaft.</p>
+  <h3>Moths</h3>
+  <p>Each shaft holds between nine and eighteen threads, spread right across the cloth, and a hole seldom takes them all. So the loom can usually read a cloth that is half gone, and darn it, or copy it from nothing but a picture. (Real clothes moths avoid the light and leave the eating to their young. These ones are in a hurry.)</p>
+  <h3>You could weave it</h3>
+  <p>The file for a real loom is a WIF, the plain-text format weaving programs have shared since the 1990s. You would need eight shafts, two thicknesses of yarn and an evening or two.</p>
+  <h3>Weavers got here first</h3>
+  <p>They hide names in cloth too, and call them name drafts. Anni Albers made studies for textiles on a typewriter. In 1843 Ada Lovelace wrote that the Analytical Engine “weaves algebraical patterns just as the Jacquard-loom weaves flowers and leaves”. And <i>text</i> and <i>textile</i> both come from the Latin <i>texere</i>, to weave.</p>
+  <claude-share class="narrow" hidden><button class="label" type="button">Share the loom</button></claude-share>
+</dialog>
+
+<div id="drop" aria-hidden="true"><p>Drop it on the loom</p></div>
+
+<script>
+{
+'use strict';
+/* ═══ 1. The weave ═══════════════════════════════════════════════════════════
+   An eight-shaft loom raises some of its eight shafts for every throw of the
+   shuttle. A byte is eight bits. So one byte of text is exactly one throw:
+   where a bit is 1 the shaft goes up and the wool passes underneath; where it
+   is 0 the wool lies on top, where you can see it.                           */
+
+const SHAFTS = 8;
+const ENDS = 127;                       // warp threads across the cloth
+const ASPECT = 1.5;                     // one row of wool is 1.5 warp threads tall
+const BARE = 0, HEM = 1, PICK = 2;      // bare warp, plain weave only, plain weave + wool
+const LINE = 6;                         // index of the dark "line" yarn; 0..5 are the colours
+const FRINGE = 10, BORDER = 15;         // in a picture: the fringe, and the paper around it, both in warp threads
+const SPACE = 0x20, NEWLINE = 0x0A;
+
+// Which shaft each warp thread hangs on: 7 6 5 4 3 2 1 0 1 2 3 4 5 6 7 6 …
+// Weavers call this a point threading. It is what makes every row a mirror image.
+const THREADING = Uint8Array.from({ length: ENDS }, (_, i) => {
+  const k = (i + 7) % 14;
+  return k < 8 ? k : 14 - k;
+});
+
+// The first letter of a word picks its yarn, so the same word is always the
+// same colour and alliteration shows. Grouped so English spreads out evenly.
+const YARN_GROUPS = ['tjqkg', 'avxu', 'iozn', 'swyl', 'cmfed', 'hbpr'];
+function yarnFor(word) {
+  const c = [...word.normalize('NFD').toLowerCase()].find(ch => /[\p{L}\p{N}]/u.test(ch)) || word[0] || 'a';
+  const g = YARN_GROUPS.findIndex(s => s.includes(c));
+  return g >= 0 ? g : c.codePointAt(0) % 6;
+}
+
+const utf8 = new TextEncoder();
+
+/* Turn text into a list of rows.
+   Each word is woven out and then back again (l-o-v-e-v-o-l), which is how
+   weavers make a pattern whole, and which leaves every letter in there twice.
+   With `open` set the last word is still being typed: no return, no border.  */
+function weaveText(text, { open = false, head = 4 } = {}) {
+  const rows = [], words = [];
+  const hem = n => { while (n-- > 0) rows.push({ kind: HEM, byte: 255, yarn: -1, word: -1, ch: -1 }); };
+  const pick = (byte, yarn, word = -1, ch = -1, part = 'line', nth = 0, of = 1) =>
+    rows.push({ kind: PICK, byte, yarn, word, ch, part, nth, of });
+  // The border raises each shaft once, there and back. That draws the diamonds,
+  // and it is also the key: it tells a reader which shaft every thread hangs on.
+  const border = () => {
+    pick(0x55, LINE); pick(0xAA, LINE); hem(1);
+    for (let k = 0; k < 8; k++) pick(1 << k, LINE, -1, -1, 'key');
+    for (let k = 6; k >= 0; k--) pick(1 << k, LINE, -1, -1, 'key');
+    hem(1); pick(0xAA, LINE); pick(0x55, LINE);
+  };
+
+  hem(head); border(); hem(1);
+  const chars = [...(open ? text : text.replace(/\s+$/u, ''))];
+  for (let i = 0; i < chars.length;) {
+    if (/\s/u.test(chars[i])) {
+      pick(chars[i] === '\n' ? NEWLINE : SPACE, LINE, -1, i, 'space'); hem(1); i++;
+      continue;
+    }
+    let j = i; while (j < chars.length && !/\s/u.test(chars[j])) j++;
+    const word = chars.slice(i, j).join(''), yarn = yarnFor(word), id = words.length, r0 = rows.length;
+    const out = [];
+    for (let c = i; c < j; c++) { const b = utf8.encode(chars[c]); b.forEach((byte, n) => out.push([byte, c, n, b.length])); }
+    for (const [b, c, n, of] of out) pick(b, yarn, id, c, 'out', n, of);
+    const done = !open || j < chars.length;
+    if (done) for (const [b, c, n, of] of out.slice(0, -1).reverse()) pick(b, yarn, id, c, 'back', n, of);
+    words.push({ text: word, yarn, r0, r1: rows.length - 1, done, ch0: i, ch1: j - 1 });
+    if (done) hem(1);
+    i = j;
+  }
+  if (!open) { border(); hem(head); }
+  return { rows, words, chars };
+}
+
+const lifted = (row, end) => row.kind !== PICK || (row.byte >> THREADING[end]) & 1; // warp on top?
+
+/* ── Reading cloth ──────────────────────────────────────────────────────────
+   `cell(r, e)` says what can be seen where thread e crosses row r: above zero
+   for warp, below zero for wool, zero when nothing is left. The further from
+   zero, the surer. Returns the text, with '\uFFFD' for letters really gone.   */
+function readCloth(cell, nRows, key = findKey(cell, nRows)) {
+  if (!key) return null; const { shaftOf, start, stop } = key;
+
+  // every row is a vote: all the threads on one shaft must agree
+  const votes = r => {
+    const v = new Float32Array(8);
+    for (let e = 0; e < ENDS; e++) if (shaftOf[e] >= 0) v[shaftOf[e]] += cell(r, e);
+    return v;
+  };
+  const bands = []; let band = null;
+  for (let r = start; r < stop; r++) {
+    if (glance(cell, r).blank) { band = null; continue; }
+    if (!band) bands.push(band = []);
+    band.push(votes(r));
+  }
+  const bytes = [], known = [];
+  const settle = (...vs) => {
+    let b = 0, ok = true;
+    for (let s = 0; s < 8; s++) { let t = 0; for (const v of vs) t += v[s]; if (t === 0) ok = false; else if (t > 0) b |= 1 << s; }
+    bytes.push(b); known.push(ok);
+  };
+  for (const b of bands) {
+    if (b.length === 1) settle(b[0]);
+    else for (let i = 0, n = b.length; i < Math.ceil(n / 2); i++) i === n - 1 - i ? settle(b[i]) : settle(b[i], b[n - 1 - i]);
+  }
+
+  // bytes back into letters
+  let text = '';
+  for (let i = 0; i < bytes.length;) {
+    const b = bytes[i], n = !known[i] ? 1 : b < 0x80 ? 1 : b >= 0xF0 ? 4 : b >= 0xE0 ? 3 : b >= 0xC0 ? 2 : 1;
+    const part = bytes.slice(i, i + n), ok = known.slice(i, i + n).every(Boolean) && part.length === n;
+    if (!ok) { text += '\uFFFD'; i += n; continue; }
+    try { text += new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(part)); }
+    catch { text += '\uFFFD'; }
+    i += n;
+  }
+  return { text, shaftOf };
+}
+function glance(cell, r) { // how much wool and warp can be seen along one row
+  let wool = 0, warp = 0; for (let e = 0; e < ENDS; e++) { const c = cell(r, e); if (c < 0) wool++; else if (c > 0) warp++; }
+  return { wool, warp, blank: wool + warp > 0 && wool <= (wool + warp) * .04, lost: wool + warp === 0 };
+}
+// The key is fifteen rows that each lift a single shaft, with a plain row either side.
+function findKey(cell, nRows) {
+  const seen = Array.from({ length: nRows }, (_, r) => glance(cell, r)), edge = r => !seen[r] || seen[r].blank || seen[r].lost, keyAt = [];
+  const like = r => { const s = seen[r]; return !s.lost && !s.blank && s.warp <= (s.wool + s.warp) * .34; };
+  for (let r = 0; r + 15 <= nRows; r++) {
+    let hit = 0; for (let k = 0; k < 15; k++) if (seen[r + k].lost || like(r + k)) hit++;
+    if (hit >= 13 && edge(r - 1) && edge(r + 15)) keyAt.push(r);
+  }
+  if (!keyAt.length) return null;
+  const shaftOf = new Int8Array(ENDS).fill(-1); // which shaft does every warp thread hang on?
+  for (let e = 0; e < ENDS; e++) {
+    const up = new Float32Array(8), down = new Float32Array(8); let best = -1, most = 0;
+    for (const r of keyAt) for (let k = 0; k < 15; k++) { const c = cell(r + k, e), s = k < 8 ? k : 14 - k; if (c > 0) up[s] += c; else down[s] -= c; }
+    for (let s = 0; s < 8; s++) if (up[s] && up[s] - down[s] > most) { most = up[s] - down[s]; best = s; }
+    if (best < 0) { const open = [...down.keys()].filter(s => !down[s]); if (open.length === 1) best = open[0]; }
+    shaftOf[e] = best;
+  }
+  // one key left: it may be the one at the far end
+  const only = keyAt.length < 2 && keyAt[0] > nRows / 2, last = only ? keyAt[0] : keyAt.length > 1 ? keyAt[keyAt.length - 1] : null;
+  return { shaftOf, start: only ? 26 : keyAt[0] + 19, stop: last === null ? nRows : last - 3 };
+}
+
+/* ── A file for real looms ──────────────────────────────────────────────────
+   WIF 1.1 is the plain-text format weaving software has shared since the 1990s.
+   Between every row of wool goes a row of plain weave; without it the long
+   threads would hang loose and this would not be cloth.                      */
+function weaveFile(cloth, title, palette) {
+  const picks = []; let t = 0;
+  const TABBY = [[1, 3, 5, 7], [2, 4, 6, 8]];
+  for (const r of cloth.rows) {
+    if (r.kind === PICK) picks.push([[...Array(8).keys()].filter(s => r.byte >> s & 1).map(s => s + 1), r.yarn + 2]);
+    picks.push([TABBY[t ^= 1], 1]);
+  }
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',');
+  const colours = [palette.warp, ...palette.yarns, palette.line];
+  const list = (name, arr) => [`[${name}]`, ...arr.map((v, i) => `${i + 1}=${v}`), ''];
+  const ascii = s => s.normalize('NFKD').replace(/[^\x20-\x7e]/g, '?').slice(0, 120);
+  const sections = ['COLOR PALETTE', 'TEXT', 'WEAVING', 'WARP', 'WEFT', 'NOTES', 'COLOR TABLE', 'THREADING', 'LIFTPLAN', 'WEFT COLORS'];
+  return [
+    '[WIF]', 'Version=1.1', 'Date=April 20, 1997', 'Developers=wif@mhsoft.com', 'Source Program=Soft Copy', 'Source Version=1.0', '',
+    '[CONTENTS]', ...sections.map(s => s + '=true'), '',
+    '[COLOR PALETTE]', `Entries=${colours.length}`, 'Range=0,255', '',
+    '[TEXT]', 'Title=' + ascii(title), '',
+    '[WEAVING]', 'Shafts=8', 'Treadles=0', 'Rising Shed=true', '',
+    '[WARP]', `Threads=${ENDS}`, 'Color=1', 'Units=centimeters', 'Spacing=0.106', 'Thickness=0.08', '',
+    '[WEFT]', `Threads=${picks.length}`, 'Color=1', 'Units=centimeters', 'Spacing=0.08', 'Thickness=0.08', '',
+    '[NOTES]', '1=Woven from text. Each pattern pick is one byte of UTF-8: a raised shaft is a 1.',
+    '2=Shaft 1 is the lowest bit. Every word is woven forwards and then backwards.',
+    '3=Colour 1 is warp and tabby. Use a wool about twice as thick for the pattern picks.', '',
+    ...list('COLOR TABLE', colours.map(rgb)),
+    ...list('THREADING', [...THREADING].map(s => s + 1)),
+    ...list('LIFTPLAN', picks.map(p => p[0].join(','))),
+    ...list('WEFT COLORS', picks.map(p => p[1])),
+  ].join('\r\n');
+}
+
+/* ═══ 1½. Reading a picture ═══════════════════════════════════════════════════
+   Nothing is hidden in the file. The loom looks at a picture of cloth the way a
+   weaver would: find the cloth, find the diamonds, then follow every thread.  */
+
+// A picture this loom took always has the same margins, which say where every row is, however little
+// is left of the cloth. Failing that, look for the cloth; perhaps the picture was cropped, or turned.
+const readPicture = img => readFlat(img, true) || readFlat(img) || readFlat(quarter(img));
+function readFlat(img, ours) { // {data, width, height}, RGBA. Returns null when there is no cloth it can read.
+  // Cloth is busy and paper is calm, so the busiest stretch each way is the cloth.
+  const busy = (im, along, a0, a1, b0, b1) => { // how much brightness jumps about, per line
+    const { data: d, width: w } = im, out = new Float32Array(b1 - b0), step = Math.max(1, Math.floor((a1 - a0) / 900)), da = along ? 4 : w * 4;
+    for (let b = b0; b < b1; b++) { let s = 0, n = 0; for (let a = a0; a < a1 - 1; a += step) { const i = along ? (b * w + a) * 4 : (a * w + b) * 4; s += Math.abs(d[i] - d[i + da]) + Math.abs(d[i + 1] - d[i + da + 1]) + Math.abs(d[i + 2] - d[i + da + 2]); n++; } out[b - b0] = s / n; }
+    return out;
+  };
+  const stretch = (e, gap) => { // longest run that stays busy, forgiving short calm gaps
+    const sorted = [...e].sort((a, b) => a - b), top = sorted[Math.floor(sorted.length * .92)], lim = Math.min(top * .32, Math.max(top * .07, sorted[Math.floor(sorted.length * .05)] * 3)); let best = null, from = -1, seen = -1;
+    for (let i = 0; i <= e.length; i++) { if (i < e.length && e[i] > lim) { if (from < 0) from = i; seen = i; } else if (from >= 0 && (i - seen > gap || i === e.length)) { if (!best || seen - from > best[1] - best[0]) best = [from, seen + 1]; from = -1; } }
+    return best;
+  };
+  const extent = im => { const { width: w, height: h } = im, ys = stretch(busy(im, true, 0, w, 0, h), h * .02); if (!ys || ys[1] - ys[0] < 90) return null; const xs = stretch(busy(im, false, ys[0], ys[1], 0, w), (ys[1] - ys[0]) * .03); return xs && { x0: xs[0], x1: xs[1], y0: ys[0], y1: ys[1] }; };
+  let im = img, box = null; const size = () => ours ? im.height / (ENDS + 2 * BORDER + 2) : (box = extent(im)) ? (box.y1 - box.y0) / (ENDS + 2) : 0; // one warp thread, in pixels
+  let p0 = size(); if (p0 > 5.5) { im = shrink(im, 4.6 / p0); p0 = size(); } if (!p0) return null;
+  const { data: D, width: W, height: H } = im, lum = new Float32Array(W * H); for (let i = 0; i < W * H; i++) lum[i] = D[i * 4] * .3 + D[i * 4 + 1] * .59 + D[i * 4 + 2] * .11;
+  const at = (x, y) => { x -= .5; y -= .5; const i = x < 0 ? 0 : x >= W - 1 ? W - 2 : x | 0, j = y < 0 ? 0 : y >= H - 1 ? H - 2 : y | 0, a = clamp01(x - i), b = clamp01(y - j), q = j * W + i; return (lum[q] * (1 - a) + lum[q + 1] * a) * (1 - b) + (lum[q + W] * (1 - a) + lum[q + W + 1] * a) * b; };
+
+  const median = a => { a.sort((x, y) => x - y); const m = a.length >> 1; return a.length & 1 ? a[m] : (a[m - 1] + a[m]) / 2; }, away = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const ycc = i => { const Y = D[i] * .3 + D[i + 1] * .59 + D[i + 2] * .11; return [Y, (D[i + 2] - Y) * .85, (D[i] - Y) * 1.05]; };
+  const paper = (() => { const px = []; for (let k = 0; k < 400; k++) px.push(ycc(((k & 1 ? 2 : H - 3) * W + Math.floor(k / 400 * (W - 1))) * 4)); return [0, 1, 2].map(k => median(px.map(v => v[k]))); })();
+  const hole = new Uint8Array(W * H), bare = new Uint8Array(W * H); // smooth, and the colour of the paper: a hole, or no cloth at all. `bare` adds its chewed edge
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const q = y * W + x; let lo = lum[q], hi = lo; for (const o of [-W - 1, -W + 1, W - 1, W + 1, -1, 1, -W, W]) { const v = lum[q + o]; if (v < lo) lo = v; else if (v > hi) hi = v; } if (hi - lo < 9 && Math.abs(lum[q] - paper[0]) < 42 && Math.hypot(lum[q] - paper[0], (D[q * 4 + 2] - lum[q]) * .85 - paper[1], (D[q * 4] - lum[q]) * 1.05 - paper[2]) < 42) hole[q] = 1; }
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const q = y * W + x; if (hole[q] && hole[q - 1] + hole[q + 1] + hole[q - W] + hole[q + W] > 2) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) bare[q + a * W + b] = 1; }
+
+  // The border is always the same 21 rows, so it can be recognised anywhere, whatever its colours.
+  const mark = weaveText('', { open: true, head: 0 }).rows.slice(0, 21), sign = mark.map(r => Array.from({ length: ENDS }, (_, e) => lifted(r, e) ? 1 : -1));
+  const match = (x, y, p, rp, skip) => { // how sure we are that the border lies here, going only by the threads still in it
+    let all = 0, n = 0, a = 0, b = 0, aa = 0, ab = 0;
+    for (let r = 0; r < 21; r++) for (let e = r % skip; e < ENDS; e += skip) { const u = x + (r + .5) * rp, w = y + (e + .5) * p, i = u | 0, j = w | 0; all++; if (i < 1 || j < 1 || i >= W - 1 || j >= H - 1 || bare[j * W + i]) continue; const v = at(u, w), t = sign[r][e]; n++; a += v; b += t; aa += v * v; ab += v * t; }
+    if (n < all * .02) return 0; const va = aa / n - (a / n) ** 2, vb = 1 - (b / n) ** 2; if (va < 1 || vb < .01) return 0;
+    return Math.atanh(Math.min(.999, Math.abs(ab / n - a / n * b / n) / Math.sqrt(va * vb))) ** 2 * Math.sqrt(n / all); // a close match on a scrap beats a loose one on a whole word
+  };
+  const find = (xa, xb, like = null) => { // `like`: the other border, once found, says how big the threads are and how high they sit
+    const top = [], ps = like ? [like.p] : Array.from({ length: 13 }, (_, k) => p0 * (.94 + k * .0075));
+    for (const p of ps) for (let y = like ? like.y - p * 7 : box.y0 - p; y < (like ? like.y + p * 7 : box.y0 + p * 6); y += p * .45) for (let x = xa; x <= xb; x += p * .5) {
+      const s = match(x, y, p, p * ASPECT, 5); if (!s || (top.length > 4 && s <= top[4].s)) continue;
+      const k = top.findIndex(b => Math.abs(b.x - x) < p && Math.abs(b.y - y) < p); if (k >= 0) { if (s <= top[k].s) continue; top.splice(k, 1); }
+      top.push({ s, x, y, p }); top.sort((a, b) => b.s - a.s); top.length = Math.min(top.length, 5);
+    }
+    return top.filter(b => b.s > top[0].s * .3).map(polish).reduce((a, b) => b.s > a.s ? b : a, { s: 0 });
+  };
+  const polish = b => { let { x, y, p } = b, s = match(x, y, p, p * ASPECT, 1), dx = p * .3, dp = p * .004; while (dx > .01) { let moved = false; for (const [a, c, d] of [[dx, 0, 0], [-dx, 0, 0], [0, dx, 0], [0, -dx, 0], [0, -dp * 64, dp], [0, dp * 64, -dp], [0, 0, dp], [0, 0, -dp]]) { const q = match(x + a, y + c, p + d, (p + d) * ASPECT, 1); if (q > s) { s = q; x += a; y += c; p += d; moved = true; } } if (!moved) { dx *= .5; dp *= .5; } } return { s, x, y, p }; };
+  const B = p0 * 21 * ASPECT; let left, right, okL = true, okR = true, rowsApart = 0;
+  if (ours) {
+    const blankEnd = a => { let c = 0, t = 0; for (let y = 3; y < H - 3; y += 2) for (let x = a + 3; x < a + p0 * BORDER * .6; x += 2) { t++; c += hole[y * W + (x | 0)]; } return c > t * .9; }; if (!blankEnd(0) || !blankEnd(W - p0 * BORDER * .6 - 3)) return null; // cropped
+    const x = p0 * (BORDER + FRINGE + 4 * ASPECT), y = p0 * (BORDER + 1); rowsApart = Math.round((W / p0 - 2 * (BORDER + FRINGE)) / ASPECT) - 29; if (rowsApart < 23) return null;
+    left = polish({ x, y, p: p0 }); right = polish({ x: W - x - B, y, p: p0 }); const a = left.s > right.s ? left : right, far = rowsApart * a.p * ASPECT;
+    if (a.s < .6 || Math.abs(a.p / p0 - 1) > .015 || Math.abs(a.x - (a === left ? x : W - x - B)) > p0 * 3) return null; // not one of ours
+    if (left.s < .4) left = { ...right, x: right.x - far }; if (right.s < .4) right = { ...left, x: left.x + far };
+  } else {
+    const from = box.x0 - p0 * 2, to = box.x1 + p0 * 2 - B, room = p0 * 22, none = { s: 0 };
+    left = find(from, Math.min(from + room, to)); right = find(Math.max(to - room, from), to);
+    if (left.s && right.s && Math.abs(left.x - right.x) < p0 * 20) { // a short cloth with one border left. Whose end is it? There is wool on the side with the words, and only plain hem on the other
+      const a = left.s > right.s ? left : right, tone = r => { const c = [0, 0, 0], x = a.x + (r + .5) * a.p * ASPECT | 0; let n = 0; for (let e = 0; e < ENDS; e++) { const y = a.y + (e + .5) * a.p | 0; if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1 || bare[y * W + x]) continue; ycc((y * W + x) * 4).forEach((v, k) => c[k] += v); n++; } return n > 5 ? c.map(v => v / n) : null; };
+      const plain = tone(2) || tone(18) || paper, wool = rows => rows.map(tone).reduce((m, t) => Math.max(m, t ? away(t, plain) : 0), 0), tail = wool([-2, -3, -4]) > wool([22, 23, 24]); left = tail ? none : a; right = tail ? a : none; }
+    // knowing one border, look again for what may be left of the other, even past the edge of what looks like cloth
+    if (left.s > right.s) { const r = find(Math.max(to - room, left.x + B), to + B, left); if (r.s > right.s) right = r; } else { const l = find(from - B, Math.min(from + room, right.x - B), right); if (l.s > left.s) left = l; }
+    okL = left.s > .8; okR = right.s > .8; if (!okL && !okR) return null;
+  }
+  // rows run from one hem before the first border to one hem after the last
+  let X, n, rp, yAt, pAt;
+  const crisp = (x0, q, k) => { // with the right spacing, samples fall on the wool and not between two rows
+    let on = 0, on2 = 0, off = 0, off2 = 0, c = 0; for (let r = 0; r < k; r++) for (let s = 0; s < 8; s++) { let a = 0, b = 0; for (let e = (s + 7) % 14; e < ENDS; e += 14) { const x = x0 + (r + .5) * q; a += at(x, yAt(x) + (e + .5) * pAt(x)); b += at(x + q / 2, yAt(x) + (e + .5) * pAt(x)); } on += a; on2 += a * a; off += b; off2 += b * b; c++; }
+    return (on2 - on * on / c) - (off2 - off * off / c);
+  };
+  if (okL && okR) { const span = right.x - left.x, guess = rowsApart || Math.round(span / ((left.p + right.p) / 2 * ASPECT)); const m = (right.y - left.y) / (right.x - left.x), mp = (right.p - left.p) / (right.x - left.x); yAt = x => left.y + (x - left.x) * m; pAt = x => left.p + (x - left.x) * mp;
+    const slack = Math.min(4, Math.round(guess * (ours ? .003 : .012))); let inner = guess, top = -Infinity; if (guess > 21) for (let k = guess - slack; k <= guess + slack; k++) { const v = crisp(left.x + 21 * span / k, span / k, k - 21); if (v > top) { top = v; inner = k; } }
+    rp = span / inner; n = inner + 23; X = left.x - rp; }
+  else { const a = okL ? left : right, far = okL ? box.x1 - a.x : a.x - box.x0; rp = a.p * ASPECT; yAt = () => a.y; pAt = () => a.p;
+    const k = Math.floor(far / rp) - (okL ? 21 : 0), wide = okL ? 21 : 0; if (k > 6) { let top = -Infinity, best = rp; const step = .2 / (k + wide); for (let j = -Math.ceil(.008 / step); j * step <= .0081; j++) { const q = rp * (1 + j * step), v = crisp(okL ? a.x + 21 * q : a.x - k * q, q, k); if (v > top) { top = v; best = q; } } rp = best; }
+    if (okL) { X = a.x - rp; n = Math.round((box.x1 - X) / rp); } else { const m = Math.max(0, Math.round((a.x - box.x0) / rp)); X = a.x - m * rp; n = m + 22; } }
+
+  // colour and calmness of every crossing
+  const col = new Float32Array(n * ENDS * 3), rough = new Float32Array(n * ENDS), O = [-.27, 0, .27];
+  const dab = (x, y, out) => { x -= .5; y -= .5; const i = clampI(Math.floor(x), W - 1), j = clampI(Math.floor(y), H - 1), a = clamp01(x - i), b = clamp01(y - j), q = (j * W + i) * 4, w = W * 4, c0 = (1 - a) * (1 - b), c1 = a * (1 - b), c2 = (1 - a) * b, c3 = a * b; for (let k = 0; k < 3; k++) out[k] += D[q + k] * c0 + D[q + 4 + k] * c1 + D[q + w + k] * c2 + D[q + w + 4 + k] * c3; };
+  for (let r = 0; r < n; r++) { const x = X + (r + .5) * rp, y = yAt(x), p = pAt(x);
+    for (let e = 0; e < ENDS; e++) { const q = (r * ENDS + e) * 3, cy = y + (e + .5) * p, c = [0, 0, 0];
+      for (const a of O) for (const b of O) dab(x + a * rp, cy + b * p, c); const [R, G, B] = c.map(v => v / 9), Y = R * .3 + G * .59 + B * .11; col[q] = Y; col[q + 1] = (B - Y) * .85; col[q + 2] = (R - Y) * 1.05;
+      let lo = 999, hi = -1; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const v = at(x + a * rp * .3, cy + b * p * .38); lo = Math.min(lo, v); hi = Math.max(hi, v); } rough[r * ENDS + e] = hi - lo;
+    } }
+  const mid = list => [0, 1, 2].map(k => median(list.map(i => col[i * 3 + k])));
+  const rowOf = r => Array.from({ length: ENDS }, (_, e) => r * ENDS + e), hemsAt = [...(okL ? [1] : []), ...(okR ? [n - 22] : [])].flatMap(a => [a + 2, a + 18]), hem = hemsAt.flatMap(rowOf);
+  const lively = hem.map(i => rough[i]).sort((a, b) => b - a)[hem.length / 25 | 0] * .45, plain = hem.filter(i => rough[i] > lively), warp = mid(plain), calm = median(plain.map(i => rough[i])) * .38, close = Math.max(14, away(paper, warp) * .5), gone = new Uint8Array(n * ENDS); for (let i = 0; i < n * ENDS; i++) if (rough[i] < calm && away([col[i * 3], col[i * 3 + 1], col[i * 3 + 2]], paper) < close) gone[i] = 1;
+  const raw = gone.slice(); for (let r = 0; r < n; r++) for (let e = 0; e < ENDS; e++) { let c = 0, t = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (r + a >= 0 && r + a < n && e + b >= 0 && e + b < ENDS) { t++; c += raw[(r + a) * ENDS + e + b]; } if (gone[r * ENDS + e] && c < t * .5) gone[r * ENDS + e] = 0; }
+  const near = new Uint8Array(n * ENDS); for (let r = 0; r < n; r++) for (let e = 0; e < ENDS; e++) if (gone[r * ENDS + e]) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (r + a >= 0 && r + a < n && e + b >= 0 && e + b < ENDS) near[(r + a) * ENDS + e + b] = 1; // chewed edges mislead
+
+  // Finding the diamonds told us which shaft every thread hangs on, and threads on one shaft
+  // always move together. So ask all sixteen at once, and one moth or one smudge changes nothing.
+  const shafts = Array.from({ length: 8 }, (_, s) => [...THREADING.keys()].filter(e => THREADING[e] === s));
+  const hue = [], reach = new Float32Array(n), says = new Float32Array(n * 8);
+  for (let r = 0; r < n; r++) { hue[r] = shafts.map(es => { const l = es.map(e => r * ENDS + e).filter(i => !gone[i]), good = l.filter(i => !near[i]); return good.length ? mid(good) : l.length ? mid(l) : null; }); reach[r] = Math.max(0, ...hue[r].map(c => c ? away(c, warp) : 0)); }
+  const blank = r => r < 0 || r >= n || reach[r] < Math.max(reach[r - 1] || 0, reach[r + 1] || 0, 40) * .42;
+  for (let r = 0, end; r < n; r = end) {
+    end = r + 1; if (blank(r)) { hue[r].forEach((c, s) => says[r * 8 + s] = c ? 1 : 0); continue; }
+    while (!blank(end)) end++; unpick(r, end - r);
+  }
+  // One word at a time. In a small picture neighbouring threads run together, so a word is
+  // fitted as a whole: guess the pattern, measure the blur, improve the guess, and repeat.
+  function unpick(r0, m) {
+    let top = null; for (let r = r0; r < r0 + m; r++) for (const c of hue[r]) if (c && (!top || away(c, warp) > away(top, warp))) top = c;
+    const ax = v3sub(top, warp), len = Math.hypot(...ax) || 1, T = [], twin = r => m & 1 ? m - 1 - r : r, half = m & 1 ? m + 1 >> 1 : m; let w, q;
+    for (let r = 0; r < m; r++) T.push(hue[r0 + r].map(c => c ? (ax[0] * (c[0] - warp[0]) + ax[1] * (c[1] - warp[1]) + ax[2] * (c[2] - warp[2])) / len / len : null));
+    const first = T.map((row, r) => { // split each row at its widest gap, going by both copies of it
+      const v = row.map((x, s) => { const y = T[twin(r)][s]; return x === null ? y ?? 0 : y === null ? x : (x + y) / 2; }), o = [...v].sort((a, b) => a - b); let cut = .5, gap = 0;
+      for (let k = 1; k < 8; k++) { const g = (o[k] - o[k - 1]) * (o[k] + o[k - 1] > .4 ? 1 : .5); if (g > gap) { gap = g; cut = (o[k] + o[k - 1]) / 2; } } return v.map(x => x > cut ? 1 : 0);
+    });
+    const W = (r, s) => r < 0 || r >= m ? 0 : w[r][s < 0 ? 1 : s > 7 ? 6 : s], nextTo = (r, s) => W(r, s - 1) + W(r, s + 1), above = (r, s) => W(r - 1, s) + W(r + 1, s);
+    const off = r => { let e = 0; for (let s = 0; s < 8; s++) if (T[r][s] !== null) e += (T[r][s] - q[0] * w[r][s] - q[1] * nextTo(r, s) - q[2] * above(r, s) - q[3]) ** 2; return e; };
+    const cost = r => { let e = 0; for (const k of new Set([r - 1, r, r + 1, twin(r) - 1, twin(r), twin(r) + 1])) if (k >= 0 && k < m) e += off(k); return e; };
+    const flip = (r, s) => { w[r][s] ^= 1; if (twin(r) !== r) w[twin(r)][s] ^= 1; };
+    const settle = guess => {
+      q = guess; w = first.map(row => row.slice());
+      for (let round = 0; round < 7; round++) {
+        if (round) { // least squares: how strong is a thread, and how much of its neighbours shows
+          const A = guess.map((g, i) => guess.map((_, j) => i === j ? .8 : 0).concat(g * .8));
+          for (let r = 0; r < m; r++) for (let s = 0; s < 8; s++) if (T[r][s] !== null) { const f = [w[r][s], nextTo(r, s), above(r, s), 1]; for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) A[i][j] += f[i] * f[j]; A[i][4] += f[i] * T[r][s]; } }
+          for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) if (k !== i) { const f = A[k][i] / A[i][i]; for (let j = i; j < 5; j++) A[k][j] -= f * A[i][j]; } q = A.map((row, i) => row[4] / row[i]);
+        }
+        let moved = false; // try every byte for every row, given its neighbours as they stand
+        for (let r = 0; r < half; r++) {
+          const was = w[r].slice(), lay = v => { for (let s = 0; s < 8; s++) w[r][s] = v[s]; if (twin(r) !== r) for (let s = 0; s < 8; s++) w[twin(r)][s] = v[s]; }; let least = cost(r) - 1e-6, pick = null;
+          for (const v of BYTES) { lay(v); const c = cost(r); if (c < least) { least = c; pick = v; } } lay(pick || was); if (pick) moved = true;
+        }
+        if (!moved && round) break;
+      }
+      let e = 0; for (let r = 0; r < m; r++) e += off(r); return { e, w, q };
+    };
+    const best = [[.82, .08, .03, 0], [.42, .17, .08, .1]].map(settle).reduce((a, b) => b.e < a.e ? b : a); w = best.w; q = best.q;
+    for (let r = 0; r < m; r++) for (let s = 0; s < 8; s++) { const was = cost(r); flip(r, s); const sure = (cost(r) - was) / (q[0] * q[0] || 1); flip(r, s); says[(r0 + r) * 8 + s] = (w[r][s] ? -1 : 1) * Math.max(.02, Math.min(1, sure)); }
+  }
+  const seen = r => { let c = 0; for (let e = 0; e < ENDS; e++) c += !gone[r * ENDS + e]; return c > ENDS * .08; };
+  let start = okL ? 23 : 0, stop = okR ? n - 23 : n; if (!okL) while (start < stop && !seen(start)) start++; if (!okR) while (stop > start && !seen(stop - 1)) stop--;
+  const got = readCloth((r, e) => r < 0 || r >= n || gone[r * ENDS + e] ? 0 : says[r * 8 + THREADING[e]], n, { shaftOf: THREADING, start, stop });
+  return { text: got.text, score: Math.max(left.s, right.s), both: okL && okR, rows: n, px: rp / ASPECT, paper, warp, says, reach, gone: gone.reduce((a, b) => a + b, 0) / gone.length };
+}
+const v3sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], BYTES = Array.from({ length: 255 }, (_, b) => Array.from({ length: 8 }, (_, s) => b >> s & 1 ? 0 : 1)), clamp01 = x => x < 0 ? 0 : x > 1 ? 1 : x, clampI = (x, n) => x < 0 ? 0 : x >= n ? n - 1 : x;
+function quarter({ data, width: w, height: h }) { const from = new Uint32Array(data.buffer, data.byteOffset, w * h), to = new Uint32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) to[(w - 1 - x) * h + y] = from[y * w + x]; return { data: new Uint8ClampedArray(to.buffer), width: h, height: w }; }
+function shrink({ data, width, height }, k) { // average every source pixel into the smaller picture
+  const w = Math.max(1, Math.round(width * k)), h = Math.max(1, Math.round(height * k)), sum = new Float32Array(w * h * 3), cnt = new Float32Array(w * h), out = new Uint8ClampedArray(w * h * 4);
+  const xs = new Int32Array(width); for (let x = 0; x < width; x++) xs[x] = Math.min(w - 1, (x + .5) * w / width | 0);
+  for (let y = 0; y < height; y++) { const j = Math.min(h - 1, (y + .5) * h / height | 0) * w; for (let x = 0, i = y * width * 4; x < width; x++, i += 4) { const q = j + xs[x]; sum[q * 3] += data[i]; sum[q * 3 + 1] += data[i + 1]; sum[q * 3 + 2] += data[i + 2]; cnt[q]++; } }
+  for (let q = 0; q < w * h; q++) { out[q * 4] = sum[q * 3] / cnt[q]; out[q * 4 + 1] = sum[q * 3 + 1] / cnt[q]; out[q * 4 + 2] = sum[q * 3 + 2] / cnt[q]; out[q * 4 + 3] = 255; }
+  return { data: out, width: w, height: h };
+}
+
+/* ═══ 2. Small maths and WebGL helpers ═══════════════════════════════════════ */
+
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const mix = (a, b, t) => a + (b - a) * t;
+const ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const v3 = {
+  add: (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]],
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  mul: (a, s) => [a[0] * s, a[1] * s, a[2] * s],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  norm: a => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; },
+  mix: (a, b, t) => a.map((x, i) => mix(x, b[i], t)),
+};
+const m4 = {
+  id: () => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
+  mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++)
+      o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+    return o;
+  },
+  persp(fov, asp, n, f, sx = 0, sy = 0) { // sx, sy slide the picture like a shift lens, in NDC
+    const t = 1 / Math.tan(fov / 2);
+    return new Float32Array([t / asp, 0, 0, 0, 0, t, 0, 0, -sx, -sy, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]);
+  },
+  ortho(l, r, b, t, n, f) {
+    return new Float32Array([2 / (r - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (f - n), 0, -(r + l) / (r - l), -(t + b) / (t - b), -(f + n) / (f - n), 1]);
+  },
+  look(eye, at, up = [0, 1, 0]) {
+    const z = v3.norm(v3.sub(eye, at)), x = v3.norm(v3.cross(up, z)), y = v3.cross(z, x);
+    return new Float32Array([x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -v3.dot(x, eye), -v3.dot(y, eye), -v3.dot(z, eye), 1]);
+  },
+  move: (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]),
+  rotX(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); },
+  rotY(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+  rotZ(a) { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); },
+  scale: (x, y = x, z = x) => new Float32Array([x, 0, 0, 0, 0, y, 0, 0, 0, 0, z, 0, 0, 0, 0, 1]),
+  apply(m, p) { // point -> clip, returns [x, y, z, w]
+    return [0, 1, 2, 3].map(r => m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r]);
+  },
+  inv(m) {
+    const a = Array.from(m), o = Array.from(m4.id());
+    for (let i = 0; i < 4; i++) {
+      let p = i; for (let r = i + 1; r < 4; r++) if (Math.abs(a[i * 4 + r]) > Math.abs(a[i * 4 + p])) p = r;
+      for (let c = 0; c < 4; c++) { [a[c * 4 + i], a[c * 4 + p]] = [a[c * 4 + p], a[c * 4 + i]];[o[c * 4 + i], o[c * 4 + p]] = [o[c * 4 + p], o[c * 4 + i]]; }
+      const d = 1 / a[i * 4 + i];
+      for (let c = 0; c < 4; c++) { a[c * 4 + i] *= d; o[c * 4 + i] *= d; }
+      for (let r = 0; r < 4; r++) if (r !== i) {
+        const f = a[i * 4 + r];
+        for (let c = 0; c < 4; c++) { a[c * 4 + r] -= f * a[c * 4 + i]; o[c * 4 + r] -= f * o[c * 4 + i]; }
+      }
+    }
+    return new Float32Array(o);
+  },
+};
+const chain = (...ms) => ms.reduce(m4.mul);
+
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const toLinear = c => c.map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const linHex = h => toLinear(hexRgb(h));
+
+let gl = null;
+
+function makeProgram(name, vs, fs) {
+  const p = gl.createProgram(), kind = { [gl.VERTEX_SHADER]: vs, [gl.FRAGMENT_SHADER]: fs };
+  for (const t of [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER]) {
+    const s = gl.createShader(t);
+    gl.shaderSource(s, '#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;precision highp sampler2DShadow;\n' + kind[t]);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(name + ': ' + gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
+  const set = {};
+  for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) {
+    const u = gl.getActiveUniform(p, i), key = u.name.replace(/\[0\]$/, ''), loc = gl.getUniformLocation(p, u.name);
+    set[key] = u.type === gl.FLOAT ? (u.size > 1 ? v => gl.uniform1fv(loc, v) : v => gl.uniform1f(loc, v))
+      : u.type === gl.FLOAT_VEC2 ? v => gl.uniform2fv(loc, v)
+      : u.type === gl.FLOAT_VEC3 ? v => gl.uniform3fv(loc, v)
+      : u.type === gl.FLOAT_VEC4 ? v => gl.uniform4fv(loc, v)
+      : u.type === gl.FLOAT_MAT4 ? v => gl.uniformMatrix4fv(loc, false, v)
+      : v => gl.uniform1i(loc, v);
+  }
+  return { id: p, use(vals) { gl.useProgram(p); for (const k in vals) set[k]?.(vals[k]); return this; } };
+}
+
+// layout: [[location, size, divisor?], …], tightly packed floats
+function makeVao(buffer, layout, index) {
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  let off = 0; const stride = layout.reduce((s, l) => s + l[1], 0) * 4;
+  for (const [loc, size, div = 0] of layout) {
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, stride, off);
+    gl.vertexAttribDivisor(loc, div); off += size * 4;
+  }
+  if (index) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
+  gl.bindVertexArray(null);
+  return vao;
+}
+function makeBuffer(data, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRAW) {
+  const b = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(target, b); gl.bufferData(target, data, usage); return b;
+}
+function makeTexture(unit, w, h, internal, format, type, data, { filter = gl.LINEAR, min = filter, wrap = gl.CLAMP_TO_EDGE } = {}) {
+  const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  return t;
+}
+function makeTarget(textures, depth) {
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+  textures.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+  if (depth) gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+  gl.drawBuffers(textures.length ? textures.map((_, i) => gl.COLOR_ATTACHMENT0 + i) : [gl.NONE]);
+  if (!textures.length) gl.readBuffer(gl.NONE);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (!ok) throw new Error('framebuffer incomplete');
+  return f;
+}
+
+/* Solid shapes: rounded boxes, rollers and turned profiles, gathered into one
+   buffer per moving part. Vertex = position, normal, local position (for wood
+   grain, long axis first) and a material slot.                               */
+const PAINT = 0, WOOD = 1, METAL = 2, YARN = 3, PAPER = 4, DARK = 5;
+class Shape {
+  constructor() { this.v = []; this.i = []; }
+  vert(p, n, l, slot) { this.v.push(...p, ...n, ...l, slot); return this.v.length / 10 - 1; }
+  grid(nu, nv, fn, slot, flip = false) {
+    const base = this.v.length / 10;
+    for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) { const [p, n, l] = fn(a / nu, b / nv, a, b); this.vert(p, n, l || p, slot); }
+    for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
+      const q = base + a * (nv + 1) + b, r = q + nv + 1;
+      flip ? this.i.push(q, q + 1, r, r, q + 1, r + 1) : this.i.push(q, r, q + 1, r, r + 1, q + 1);
+    }
+    return this;
+  }
+  box(c, h, r, slot, m = null) { // centre, half sizes, corner radius
+    const s = 3, n = 2 * s + 1, long = h.indexOf(Math.max(...h));
+    const off = i => i <= s ? [-1, i / s - 1] : [1, (i - s - 1) / s];
+    for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) {
+      const u = (ax + 1) % 3, w = (ax + 2) % 3;
+      this.grid(n, n, (_, __, a, b) => {
+        const [su, ou] = off(a), [sw, ow] = off(b), o = [0, 0, 0], p = [0, 0, 0];
+        o[ax] = sg; o[u] = ou; o[w] = ow; const nn = v3.norm(o);
+        p[ax] = sg * (h[ax] - r); p[u] = su * (h[u] - r); p[w] = sw * (h[w] - r);
+        let q = v3.add(p, v3.mul(nn, r)), nr = nn; const l = [q[long], q[(long + 1) % 3], q[(long + 2) % 3]];
+        if (m) { const t = m4.apply(m, q), z = m4.apply(m, [0, 0, 0]); q = t.slice(0, 3); const e = m4.apply(m, nn); nr = v3.norm([e[0] - z[0], e[1] - z[1], e[2] - z[2]]); }
+        return [v3.add(q, c), nr, v3.add(l, [c[0] * 3.1 + c[2] * 7.7, c[1] * 5.3, c[2] * 1.9])];
+      }, slot, sg < 0);
+    }
+    return this;
+  }
+  // something turned on a lathe: profile [[x along, radius], …] about the x axis
+  turned(c, prof, slot, { seg = 28, squash = [1, 1], lift = () => 0 } = {}) {
+    const n = prof.length - 1;
+    return this.grid(n, seg, (_, t, a) => {
+      const [x, r] = prof[a], p0 = prof[Math.max(0, a - 1)], p1 = prof[Math.min(n, a + 1)], ang = t * Math.PI * 2;
+      const dx = p1[0] - p0[0], dr = p1[1] - p0[1], cs = Math.cos(ang), sn = Math.sin(ang);
+      const nr = v3.norm([-dr, dx * cs / squash[0], dx * sn / squash[1]]);
+      return [[c[0] + x, c[1] + r * cs * squash[0] + lift(x), c[2] + r * sn * squash[1]], nr, [x, r * cs, r * sn]];
+    }, slot, true);
+  }
+  roller(c, radius, half, slot) {
+    const b = Math.min(radius * .35, .02), k = Math.SQRT1_2;
+    return this.turned(c, [[-half, 0], [-half, radius - b], [-half + b * (1 - k), radius - b * (1 - k)], [-half + b, radius], [half - b, radius], [half - b * (1 - k), radius - b * (1 - k)], [half, radius - b], [half, 0]], slot);
+  }
+  done() {
+    const vb = makeBuffer(new Float32Array(this.v)), ib = makeBuffer(new Uint32Array(this.i), gl.ELEMENT_ARRAY_BUFFER);
+    return { vao: makeVao(vb, [[0, 3], [1, 3], [2, 3], [3, 1]], ib), count: this.i.length };
+  }
+}
+
+/* ═══ 3. Shaders ═════════════════════════════════════════════════════════════ */
+
+const NOISE = `
+float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h11(i),h11(i+1.),f)*2.-1.;}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y)*2.-1.;}
+float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+`;
+
+/* The yarn itself. s runs along the yarn and t across it from -1 to 1.
+   Returns how far the surface bulges and how bright it is: twisted plies with
+   dark grooves between them, and fibres running roughly along the length.     */
+const YARN_GLSL = `
+vec2 yarn(float s,float t,float freq,float slant,float seed,float fuzz){
+  float x=fract(s*freq+t*slant+seed)*2.-1.; float p=sqrt(max(0.,1.-x*x));
+  float a=n2(vec2(s*1.7+seed*7.+t*.8,t*6.5+seed*13.+p*1.3));
+  float b=n2(vec2(s*4.3+seed*3.-t*2.,t*17.+seed*5.)),c=n2(vec2(s*9.+seed*11.,t*31.+seed*23.));
+  float f=a*.5+(b*.35+c*.25)*fuzz;
+  return vec2(p+f*.35*fuzz,mix(.50,1.,smoothstep(0.,.62,p))*(1.+.34*f));
+}`;
+
+/* What is on top at one point of the cloth. U counts warp threads, V rows.
+   Three layers compete for the surface: the warp, the thin plain-weave weft
+   between rows, and the thick wool. The highest one wins.                     */
+const SURFACE_GLSL = NOISE + YARN_GLSL + `
+uniform sampler2D uCells,uRows; uniform vec2 uGrid; uniform float uAspect,uFlip;
+uniform vec3 uWarp,uYarns[7];
+struct Surf{float h;vec3 c;float a;};
+vec4 rowAt(float j){return j<0.||j>=uGrid.y?vec4(0):texelFetch(uRows,ivec2(0,int(j)),0);}
+bool wool(vec4 r){return r.a>.8;} bool bare(vec4 r){return r.a<.2;}
+vec3 dye(vec4 r){return uYarns[int(r.r*255.+.5)];}
+float over(vec4 cell){return (cell.r>.5)==(uFlip<.5)?1.:-1.;}
+void put(inout Surf r,float h,vec3 c){if(h>r.h){r.h=h;r.c=c;r.a=1.;}}
+Surf surface(vec2 uv){
+  float U=uv.x,V=uv.y,N=uGrid.x; float j0=floor(V); vec4 here=rowAt(j0);
+  Surf r; r.h=-1.; r.c=uWarp*.16; r.a=(bare(here)||U<0.||U>N)?0.:1.;
+  // warp
+  float w=floor(U);
+  if(w>=0.&&w<N){
+    float dx=U-w-.5-.05*n1(V*.35+w*17.3), rw=(bare(here)?.36:.445)+.03*n1(V*.9+w*5.1);
+    if(abs(dx)<rw){
+      float v2=V*2.,a0=floor(v2),z[2];
+      for(int q=0;q<2;q++){ float a=a0+float(q);
+        if(mod(a,2.)<.5){float j=a*.5; bool gone=bare(rowAt(j-1.))&&bare(rowAt(j)); z[q]=gone?0.:(mod(w+j,2.)<.5?1.:-1.)*.15*(uFlip<.5?1.:-1.);}
+        else{float j=(a-1.)*.5; vec4 k=rowAt(j); z[q]=!wool(k)?0.:-.36*over(texelFetch(uCells,ivec2(int(w),int(j)),0));}
+      }
+      float t=dx/rw; vec2 y=yarn(V*uAspect,t,1.35,.55,h11(w)*9.,.55);
+      put(r,mix(z[0],z[1],smoothstep(0.,1.,v2-a0))+rw*sqrt(1.-t*t)*.85+.05*y.x,uWarp*y.y*(1.+.16*(h11(w*3.1)-.5)));
+    }
+  }
+  // plain-weave weft, on the lines between rows
+  float jb=floor(V+.5);
+  if(U>=-.3&&U<=N+.3&&!(bare(rowAt(jb-1.))&&bare(rowAt(jb)))){
+    float dy=(V-jb-.05*n1(U*.3+jb*9.1))*uAspect, rt=.36+.03*n1(U*.8+jb*4.);
+    if(abs(dy)<rt){ float t=dy/rt,c0=floor(U-.5),s0=(mod(c0+jb,2.)<.5?-1.:1.)*.17*(uFlip<.5?1.:-1.);
+      vec2 y=yarn(U,t,1.45,.55,h11(jb+91.)*9.,.55);
+      put(r,mix(s0,-s0,smoothstep(0.,1.,fract(U-.5)))+rt*sqrt(1.-t*t)*.85+.05*y.x,uWarp*y.y*.96); }
+  }
+  // wool
+  for(int q=-1;q<=1;q++){ float j=j0+float(q); vec4 k=rowAt(j); if(!wool(k)||U<-.2||U>N+.2)continue;
+    float ci=clamp(w,0.,N-1.); vec4 ce=texelFetch(uCells,ivec2(int(ci),int(j)),0);
+    float dl=floor(ce.g*255.+.5),dr=floor(ce.b*255.+.5),x0=clamp(U-ci,0.,1.)+dl,L=dl+dr+1.;
+    if(dl>=ci)x0+=2.; if(dr>=N-1.-ci)L+=2.; if(dl>=ci)L+=2.; // yarn carries on round the edge
+    float e=max(x0*(L-x0)/L*1.7,0.),o=over(ce);
+    float th=1.+.09*n1(U*.5+j*31.7)+.05*n1(U*1.9+j*11.), rp=(o>0.?mix(.60,.86,smoothstep(0.,2.4,e)):.50)*th;
+    rp*=1.+.10*n2(vec2(U*7.,V*uAspect*9.+j))+.06*n2(vec2(U*19.,V*uAspect*23.+j));
+    float dy=(V-j-.5-.06*n1(U*.21+j*5.3))*uAspect; if(abs(dy)>=rp)continue;
+    float z=o>0.?.46*smoothstep(0.,.62,e)+.26*(1.-exp(-max(e-.4,0.)*.8)):-.80*smoothstep(0.,.45,e);
+    float t=dy/rp; vec2 y=yarn(U,t,.78,.50,h11(j*1.7)*9.,1.); vec3 c=dye(k);
+    c=mix(c,vec3(dot(c,vec3(.3,.5,.2)))*1.5+.02,.10*max(0.,n2(vec2(U*3.1+j*7.,t*11.+j*3.))));
+    put(r,z+rp*pow(1.-t*t,.55)*.78+.13*y.x,c*y.y*(1.+.10*n1(U*.16+j*3.3)+.10*(h11(j*7.7)-.5)));
+  }
+  // where the wool turns round the outermost thread and comes back
+  float x=U<N*.5?-U:U-N, side=U<N*.5?0.:1.;
+  if(x>-.5){
+    vec4 a=rowAt(jb-1.),b=rowAt(jb);
+    if(wool(a)&&wool(b)&&a.r==b.r&&mod(jb+side,2.)<.5){
+      float d=length(vec2(x,(V-jb)*uAspect))-uAspect*.5, t=d/.56, s=atan(V-jb,x);
+      if(abs(t)<1.&&x>=-.05){vec2 y=yarn(s,t,1.1,.5,jb,1.);put(r,.1+.5*sqrt(1.-t*t)+.12*y.x,dye(a)*y.y);}
+    }else if(wool(here)){
+      float d=length(vec2(max(x,0.)*1.1,(V-j0-.5)*uAspect))/.6;
+      if(d<1.&&x>0.)put(r,.5*sqrt(1.-d*d),dye(here)*.85);
+    }
+    float jm=j0+.5; bool on=!bare(here);
+    if(on&&mod(j0+side,2.)<.5&&x>=-.05){float d=(length(vec2(x*1.15,(V-jm)*uAspect))-uAspect*.5)/.3;if(abs(d)<1.){put(r,-.15+.3*sqrt(1.-d*d),uWarp*(.9-.25*d*d));}}
+  }
+  return r;
+}`;
+
+const FULLSCREEN_VS = `layout(location=0) in vec2 p;void main(){gl_Position=vec4(p,0,1);}`;
+
+// Cloth is painted once, row by row, into two textures: colour and shape.
+const BAKE_FS = SURFACE_GLSL + `
+uniform vec2 uCellPx; uniform float uMargin;
+layout(location=0) out vec4 oA; layout(location=1) out vec4 oB;
+void main(){
+  vec4 A=vec4(0),B=vec4(0);
+  for(int a=0;a<2;a++)for(int b=0;b<2;b++){
+    vec2 uv=(gl_FragCoord.xy+(vec2(a,b)-.5)*.5)/uCellPx; uv.x-=uMargin;
+    const float e=.06; Surf s=surface(uv),sx=surface(uv+vec2(e,0)),sy=surface(uv+vec2(0,e/uAspect));
+    if(s.a<.5)continue;
+    vec3 n=normalize(vec3(-(sx.a<.5?-.4:sx.h-s.h)/e,-(sy.a<.5?-.4:sy.h-s.h)/e,1.6));
+    float ao=mix(.32,1.,smoothstep(-.45,.55,s.h));
+    A+=vec4(s.c,1.); B+=vec4(n.xy*.5+.5,clamp((s.h+1.)/2.8,0.,1.),ao);
+  }
+  float k=max(A.a,1.); oA=vec4(A.rgb/k,A.a*.25); oB=A.a<.5?vec4(.5,.5,.2,.4):B/k;
+}`;
+
+/* Light: one sun with shadows that soften with distance, one broad sky that
+   darkens crevices, and an optional lamp for the moths.                       */
+const LIGHT_GLSL = `
+uniform vec4 uEye; uniform vec3 uSunDir,uSunCol,uSkyDir,uSkyCol,uBounce,uLampCol; uniform vec4 uLamp;
+uniform mat4 uSunVP,uSkyVP; uniform vec4 uSoft; // penumbra growth, min, max, sky radius (all in map uv)
+uniform sampler2DShadow uSunMap,uSkyMap; uniform sampler2D uSunRaw; uniform float uExposure,uByLamp; // uByLamp: the sharp shadow map belongs to the lamp, not the sun
+const vec2 PD[16]=vec2[16](vec2(-.94,-.40),vec2(.95,-.77),vec2(-.09,-.93),vec2(.34,.29),vec2(-.92,.46),vec2(-.82,-.88),vec2(-.38,.28),vec2(.97,.76),
+  vec2(.44,-.98),vec2(.54,-.47),vec2(-.26,-.42),vec2(.79,.19),vec2(-.24,1.),vec2(-.81,.91),vec2(.20,.79),vec2(.14,-.14));
+float ignL(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+float sunShade(vec3 p,vec3 n){
+  vec4 c=uSunVP*vec4(p+n*.008,1.); if(c.w<=0.)return 1.; vec3 s=c.xyz/c.w*.5+.5;
+  if(s.x<.0||s.y<.0||s.x>1.||s.y>1.||s.z>1.)return 1.;
+  float a=ignL(gl_FragCoord.xy)*6.2832,q=cos(a),w=sin(a); mat2 R=mat2(q,w,-w,q);
+  float z=s.z-.0009,sum=0.,cnt=0.;
+  if(uByLamp>.5){float l=0.;for(int i=0;i<16;i++)l+=texture(uSunMap,vec3(s.xy+R*PD[i]*.0025,z));return l/16.;}
+  for(int i=0;i<10;i++){float d=textureLod(uSunRaw,s.xy+R*PD[i]*uSoft.z,0.).r;if(d<z){sum+=d;cnt+=1.;}}
+  if(cnt<.5)return 1.;
+  float pen=clamp((z-sum/cnt)*uSoft.x,uSoft.y,uSoft.z),lit=0.;
+  for(int i=0;i<16;i++)lit+=texture(uSunMap,vec3(s.xy+R*PD[i]*pen,z));
+  return lit/16.;
+}
+float skyShade(vec3 p,vec3 n){
+  vec4 c=uSkyVP*vec4(p+n*.02,1.); vec3 s=c.xyz*.5+.5;
+  if(s.x<.0||s.y<.0||s.x>1.||s.y>1.||s.z>1.)return 1.;
+  float a=ignL(gl_FragCoord.yx+31.)*6.2832,q=cos(a),w=sin(a); mat2 R=mat2(q,w,-w,q); float lit=0.;
+  for(int i=0;i<16;i++)lit+=texture(uSkyMap,vec3(s.xy+R*PD[i]*uSoft.w*(.2+.8*float(i)/15.),s.z-.003));
+  return lit/16.;
+}
+// diffuse in rgb of d, highlight in s; wrap softens the edge of the light for wool
+void light(vec3 p,vec3 n,vec3 v,float wrap,float gloss,out vec3 d,out vec3 s){
+  float nl=dot(n,uSunDir),sk=skyShade(p,n),sh=uByLamp>.5?sk:nl>-wrap?sunShade(p,n):0.;
+  d=uSunCol*pow(clamp((nl+wrap)/(1.+wrap),0.,1.),1.12)*sh+mix(uBounce,uSkyCol,dot(n,uSkyDir)*.5+.5)*mix(.22,1.,sk);
+  vec3 h=normalize(uSunDir+v); s=uSunCol*sh*max(nl,0.)*pow(max(dot(n,h),0.),gloss)*(gloss+2.)*.04;
+  if(uLamp.w>0.){vec3 l=uLamp.xyz-p;float r=length(l);l/=r;float at=uLamp.w/(.10+r*r*(1.+r*r*.22));
+    float ls=uByLamp>.5?sunShade(p,n):1.;d+=uLampCol*at*ls*clamp((dot(n,l)+wrap)/(1.+wrap),0.,1.);s+=uLampCol*at*ls*pow(max(dot(n,normalize(l+v)),0.),gloss)*.25;}
+}
+vec3 develop(vec3 c){
+  c*=uExposure; c=c*(1.+c*.12)/(1.+c*.55)*1.18;
+  c=mix(c*12.92,1.055*pow(max(c,0.),vec3(1./2.4))-.055,step(.0031308,c));
+  return c+(ignL(gl_FragCoord.xy+7.)-.5)/255.;
+}`;
+
+const SOLID_VS = `
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aL; layout(location=3) in float aSlot;
+uniform mat4 uVP,uModel; out vec3 vP,vN,vL; flat out int vSlot;
+void main(){vec4 p=uModel*vec4(aP,1.);vP=p.xyz;vN=mat3(uModel)*aN;vL=aL;vSlot=int(aSlot+.5);gl_Position=uVP*p;}`;
+const SOLID_FS = NOISE + LIGHT_GLSL + `
+in vec3 vP,vN,vL; flat in int vSlot; uniform vec3 uSlots[6]; uniform vec4 uPool; out vec4 o;
+void main(){
+  vec3 n=normalize(vN),v=normalize(uEye.w>.5?uEye.xyz-vP:uEye.xyz),c=uSlots[vSlot],d,s; float gloss=28.,k=.35,wrap=.0;
+  if(vSlot==${WOOD}){
+    float r=n2(vec2(vL.x*1.3,vL.y*46.+vL.z*31.))*.5+n2(vec2(vL.x*4.7+9.,vL.y*120.-vL.z*90.))*.35;
+    float ring=smoothstep(.1,.9,n2(vec2(vL.x*.5+vL.z*3.,(vL.y*.8+vL.z)*17.+n2(vL.xy*2.)*1.5)));
+    c*=(1.+.20*r)*mix(vec3(1),vec3(.80,.66,.52),ring*.6); k=.3;
+  }else if(vSlot==${YARN}){
+    float x=fract(vL.x*95.+atan(vL.z,vL.y)*.32)*2.-1.; c*=.62+.5*sqrt(max(0.,1.-x*x)); n=normalize(n+vec3(x*.5,0,0)); k=0.; wrap=.25;
+  }else if(vSlot==${PAPER}){
+    c*=1.+.018*n2(vP.xz*90.+vP.y*70.)+.015*n2(vP.xz*vec2(23.,31.)+vP.y*27.); k=0.;
+    c*=mix(1.06,uPool.w,smoothstep(.2,1.,length((vP-uPool.xyz)*vec3(.21,.24,.24)))); 
+  }else if(vSlot==${METAL}){gloss=70.;k=1.4;}
+  else{c*=1.+.03*n2(vL.xy*vec2(5.,60.)+vL.z*50.);k=.30;}
+  light(vP,n,v,wrap,gloss,d,s); o=vec4(develop(c*d+s*k),1.);
+}`;
+
+/* Loose threads: warp, heddles, reed, rope, fringe. Each is a flat ribbon that
+   always faces the eye and is shaded as if it were round.                     */
+const THREAD_VS = `
+layout(location=0) in vec2 aT; layout(location=1) in vec3 aA; layout(location=2) in vec3 aB; layout(location=3) in vec3 aC; layout(location=4) in vec4 aX; // radius, wobble, phase, kind
+uniform mat4 uVP; uniform vec4 uEye; uniform float uPx; out vec3 vP,vSide,vDir,vC; out vec2 vST; flat out float vKind;
+void main(){
+  vec3 ab=aB-aA; float len=length(ab); vec3 dir=ab/max(len,1e-6); vec3 p=mix(aA,aB,aT.x);
+  p.y+=aX.y*sin(aT.x*3.14159)*sin(aX.z); 
+  vec3 e=uEye.w>.5?uEye.xyz-p:uEye.xyz; float dist=uEye.w>.5?length(e):1.; vec3 side=normalize(cross(dir,e));
+  float r=max(aX.x,uPx*dist*.5); vC=aC; vKind=aX.w;
+  p+=side*r*aT.y; vP=p; vSide=side; vDir=dir; vST=vec2(aT.x*len/aX.x,aT.y); gl_Position=uVP*vec4(p,1.);
+}`;
+const THREAD_FS = NOISE + YARN_GLSL + LIGHT_GLSL + `
+in vec3 vP,vSide,vDir,vC; in vec2 vST; flat in float vKind; out vec4 o;
+void main(){
+  vec3 v=normalize(uEye.w>.5?uEye.xyz-vP:uEye.xyz); float t=clamp(vST.y,-1.,1.); vec3 c=vC,d,s;
+  vec3 n=normalize(vSide*t+normalize(cross(vSide,vDir))*sign(dot(cross(vSide,vDir),v))*sqrt(max(.02,1.-t*t)));
+  if(vKind>.5){vec2 y=yarn(vST.x*(vKind>1.5?.45:.42),t,vKind>1.5?1.:1.35,.52,vC.g*7.,vKind>1.5?1.:.55);c*=y.y*(vKind>1.5?1.:1.02);}
+  light(vP,n,v,vKind>.5?.28:0.,vKind>.5?12.:60.,d,s); o=vec4(develop(c*d+s*(vKind>.5?.0:1.2)),1.);
+}`;
+
+// The finished cloth, on the loom or on the line
+const CLOTH_VS = `
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aT; layout(location=3) in vec2 aUV;
+uniform mat4 uVP,uMove; uniform float uSlide; out vec3 vP,vN,vT; out vec2 vUV;
+void main(){vec4 p=uMove*vec4(aP,1.);vP=p.xyz;vN=mat3(uMove)*aN;vT=mat3(uMove)*aT;vUV=aUV+vec2(0,uSlide);gl_Position=uVP*p;}`;
+const HOLES_GLSL = `
+uniform sampler2D uHoles; uniform float uHoley; uniform vec2 uHoleScale;
+// moths leave ragged edges: some threads are chewed further back than others
+bool eaten(vec2 uv,float lie){ if(uHoley<.5)return false;
+  float m=texture(uHoles,uv*uHoleScale).r; if(m<.02)return false;
+  float rag=lie>.5?h11(floor(uv.y)*3.7+1.):h11(floor(uv.x)*5.1+7.); return m>.30+.55*rag; }
+// a scrap that has come loose is the same cloth again, showing only its own crossings
+uniform sampler2D uScraps; uniform float uScrap;
+bool missing(vec2 uv,float lie){ if(uScrap<.5)return eaten(uv,lie);
+  ivec2 n=textureSize(uScraps,0); return abs(texelFetch(uScraps,clamp(ivec2(floor(uv)),ivec2(0),n-1),0).r*255.-uScrap)>.5; }`;
+const CLOTH_FS = SURFACE_GLSL + LIGHT_GLSL + HOLES_GLSL + `
+uniform sampler2D uBakeA,uBakeB; uniform vec2 uTexScale; uniform float uMargin; uniform vec4 uMark; uniform float uThin; uniform vec3 uMarkCol;
+in vec3 vP,vN,vT; in vec2 vUV; out vec4 o;
+void main(){
+  vec2 uv=vUV; uv.y=max(uv.y,.5); vec2 tc=vec2(uv.x+uMargin,uv.y)*uTexScale;
+  vec3 v=normalize(uEye.w>.5?uEye.xyz-vP:uEye.xyz),N=normalize(vN),T=normalize(vT-N*dot(N,vT)),B=cross(N,T);
+  float back=dot(N,v)<0.?1.:0.; vec4 a,b; float lie;
+  if(back<.5){a=texture(uBakeA,tc);b=texture(uBakeB,tc);}
+  else{ // the wrong side of the cloth is the same weave with over and under exchanged
+    Surf s=surface(uv); const float e=.09; float hx=surface(uv+vec2(e,0)).h,hy=surface(uv+vec2(0,e/uAspect)).h;
+    a=vec4(s.c,s.a); b=vec4(normalize(vec3((s.h-hx)/e,(s.h-hy)/e,1.6)).xy*.5+.5,(s.h+1.)/2.8,mix(.32,1.,smoothstep(-.45,.55,s.h))); }
+  vec4 cell=texelFetch(uCells,ivec2(clamp(uv.x,0.,uGrid.x-1.),clamp(uv.y,0.,uGrid.y-1.)),0); lie=cell.r;
+  if(missing(uv,lie))discard;
+  float al=a.a; al=clamp((al-.5)/max(fwidth(al),.001)+.5,0.,1.); if(al<.05)discard;
+  if(back>.5){N=-N;}
+  vec3 nt=vec3(b.xy*2.-1.,0.); nt.z=sqrt(max(.08,1.-dot(nt.xy,nt.xy)));
+  vec3 n=normalize(T*nt.x+B*nt.y+N*nt.z),d,s;
+  // threads that stand proud throw small shadows on their neighbours
+  vec2 sd=vec2(dot(uSunDir,T),dot(uSunDir,B)); float up=max(dot(uSunDir,N),.15),own=1.;
+  vec2 st=sd*uTexScale*vec2(1.,1./uAspect);
+  if(back<.5)for(int i=1;i<=4;i++){float q=float(i)*.24;own=min(own,1.-smoothstep(0.,.12,texture(uBakeB,tc+st*q).b-b.b-up*q/2.8));}
+  light(vP,n,v,.28,10.,d,s);
+  float thr=dot(-N,uSunDir); // a little sun comes through the wool from behind
+  vec3 c=a.rgb; float rim=pow(1.-clamp(dot(n,v),0.,1.),3.);
+  if(uMark.y>uMark.x&&uv.y>uMark.x&&uv.y<uMark.y)d*=1.+uMark.z; 
+  vec3 col=c*d*mix(.50,1.,own)*mix(.55,1.,b.a)+c*uSunCol*max(thr,0.)*.22*uThin+c*rim*.16*d;
+  o=vec4(develop(col),al);
+}`;
+
+const DEPTH_FS = `out vec4 o;void main(){o=vec4(1);}`;
+const CLOTH_DEPTH_FS = NOISE + HOLES_GLSL + `
+uniform sampler2D uBakeA; uniform vec2 uTexScale; uniform float uMargin; in vec2 vUV; out vec4 o;
+void main(){vec2 uv=vUV;uv.y=max(uv.y,.5);if(texture(uBakeA,vec2(uv.x+uMargin,uv.y)*uTexScale).a<.5||missing(uv,1.))discard;o=vec4(1);}`;
+
+/* ═══ 4. Cloth textures ═══════════════════════════════════════════════════════
+   Every woven row is painted once, thread by thread, into a pair of textures.
+   After that the cloth costs no more to draw than a photograph would.         */
+
+const T_SUN = 0, T_SUNRAW = 1, T_SKY = 2, T_CELLS = 3, T_ROWS = 4, T_BAKEA = 5, T_BAKEB = 6, T_HOLES = 7, T_SCRAPS = 8;
+const MARGIN = 2;                       // room at each side for the yarn to turn round
+const PITCH = 2 / ENDS;                 // the cloth is 2 units wide
+const ROW = PITCH * ASPECT;
+
+class Cloth {
+  constructor(px, maxRows) {
+    this.px = px; this.limit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 16384); this.max = maxRows = Math.min(maxRows, Math.floor(this.limit / 6)); this.cap = 0; this.rows = []; this.lo = 0; this.hi = 0;
+    this.bake = makeProgram('bake', FULLSCREEN_VS, BAKE_FS);
+    this.vao = makeVao(makeBuffer(new Float32Array([-1, -1, 3, -1, -1, 3])), [[0, 2]]); // one triangle, bigger than the page
+    this.cells = new Uint8Array(ENDS * maxRows * 4);
+    this.rowData = new Uint8Array(maxRows * 4);
+    this.cellTex = makeTexture(T_CELLS, ENDS, maxRows, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, this.cells, { filter: gl.NEAREST });
+    this.rowTex = makeTexture(T_ROWS, 1, maxRows, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, this.rowData, { filter: gl.NEAREST });
+    this.grow(256);
+  }
+  get W() { return (ENDS + MARGIN * 2) * this.px; }
+  get rowPx() { return this.px * ASPECT; }
+  get texScale() { return [1 / (ENDS + MARGIN * 2), 1 / this.cap]; }
+  grow(rows) { // textures double as the cloth gets longer
+    let cap = Math.max(this.cap, 256); while (cap < rows) cap *= 2; cap = Math.min(cap, this.max);
+    while (cap * this.rowPx > this.limit && this.px > 4) this.px -= 2;
+    if (this.fbo) { gl.deleteFramebuffer(this.fbo); gl.deleteTexture(this.a); gl.deleteTexture(this.b); }
+    this.cap = cap; this.H = cap * this.rowPx;
+    const opt = { min: gl.LINEAR_MIPMAP_LINEAR };
+    this.a = makeTexture(T_BAKEA, this.W, this.H, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, null, opt); this.sharpen();
+    this.b = makeTexture(T_BAKEB, this.W, this.H, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, null, opt); this.sharpen();
+    this.fbo = makeTarget([this.a, this.b]);
+    this.lo = 0; this.hi = this.cap;
+  }
+  sharpen() {
+    const x = gl.getExtension('EXT_texture_filter_anisotropic');
+    if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+  }
+  put(j, row) { // describe one row to the graphics card
+    if (j >= this.max) return;
+    this.rows[j] = row;
+    this.rowData.set([Math.max(row.yarn, 0), 0, 0, row.kind === PICK ? 255 : row.kind === HEM ? 128 : 0], j * 4);
+    if (row.kind === PICK) {
+      const at = j * ENDS * 4;
+      for (let i = 0; i < ENDS;) { // runs of threads that are all over, or all under
+        const o = !lifted(row, i); let k = i; while (k < ENDS && !lifted(row, k) === o) k++;
+        for (let e = i; e < k; e++) { const q = at + e * 4; this.cells[q] = o ? 255 : 0; this.cells[q + 1] = e - i; this.cells[q + 2] = k - 1 - e; }
+        i = k;
+      }
+    } else this.cells.fill(0, j * ENDS * 4, (j + 1) * ENDS * 4);
+    this.touch(j, j + 1);
+  }
+  touch(a, b) { if (this.lo >= this.hi) { this.lo = a; this.hi = b; } else { this.lo = Math.min(this.lo, a); this.hi = Math.max(this.hi, b); } }
+  push(row) { this.put(this.rows.length, row); }
+  pop() { const j = this.rows.length - 1; this.put(j, { kind: BARE, byte: 255, yarn: 0 }); this.rows.pop(); }
+  load(rows) {
+    const was = this.rows.length; this.rows = [];
+    if (rows.length > this.cap) this.grow(rows.length);
+    rows.forEach((r, j) => this.put(j, r));
+    for (let j = rows.length; j < Math.min(was, this.max); j++) { this.put(j, { kind: BARE, byte: 255, yarn: 0 }); }
+    this.rows.length = rows.length;
+  }
+  colours(c) { this.look = { uWarp: c.warp, uYarns: c.yarns }; this.touch(0, this.cap); }
+  uniforms() { return { uCells: T_CELLS, uRows: T_ROWS, uGrid: [ENDS, this.cap], uAspect: ASPECT, uMargin: MARGIN, uTexScale: this.texScale, uBakeA: T_BAKEA, uBakeB: T_BAKEB, ...this.look }; }
+  flush() {
+    if (this.lo >= this.hi || !this.look) return false;
+    if (this.rows.length > this.cap) this.grow(this.rows.length);
+    const a = Math.max(0, this.lo - 2), b = Math.min(this.cap, this.hi + 2);
+    gl.activeTexture(gl.TEXTURE0 + T_CELLS); gl.bindTexture(gl.TEXTURE_2D, this.cellTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, ENDS, b - a, gl.RGBA, gl.UNSIGNED_BYTE, this.cells, a * ENDS * 4);
+    gl.activeTexture(gl.TEXTURE0 + T_ROWS); gl.bindTexture(gl.TEXTURE_2D, this.rowTex);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, a, 1, b - a, gl.RGBA, gl.UNSIGNED_BYTE, this.rowData, a * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, this.W, this.H);
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, a * this.rowPx, this.W, (b - a) * this.rowPx);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+    this.bake.use({ ...this.uniforms(), uCellPx: [this.px, this.rowPx], uFlip: 0 });
+    gl.bindVertexArray(this.vao); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST); gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    for (const [u, t] of [[T_BAKEA, this.a], [T_BAKEB, this.b]]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.generateMipmap(gl.TEXTURE_2D); }
+    this.lo = this.hi = 0;
+    return true;
+  }
+}
+
+/* ═══ 5. The stage ════════════════════════════════════════════════════════════
+   One long sheet of coloured paper, one sun, one soft sky.                    */
+
+class Threads { // a batch of loose threads
+  constructor(max) {
+    this.data = new Float32Array(max * 13); this.n = 0; this.max = max;
+    const strip = []; for (let i = 0; i <= 12; i++) strip.push(i / 12, -1, i / 12, 1);
+    const quad = makeBuffer(new Float32Array(strip)); this.buf = makeBuffer(this.data, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW);
+    this.vao = makeVao(this.buf, [[1, 3, 1], [2, 3, 1], [3, 3, 1], [4, 4, 1]]);
+    gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+  }
+  clear() { this.n = 0; }
+  add(ax, ay, az, bx, by, bz, c, r, kind = 1, wob = 0, ph = 0) {
+    if (this.n >= this.max) return; const d = this.data; let o = this.n++ * 13;
+    d[o++] = ax; d[o++] = ay; d[o++] = az; d[o++] = bx; d[o++] = by; d[o++] = bz; d[o++] = c[0]; d[o++] = c[1]; d[o++] = c[2]; d[o++] = r; d[o++] = wob; d[o++] = ph; d[o] = kind;
+  }
+  upload() { gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, this.n * 13); }
+  draw() { if (!this.n) return; gl.bindVertexArray(this.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 26, this.n); }
+}
+
+const FLOOR = -0.46, WALL = -4.2, STILL = m4.id();
+const loose = c => ({ uMove: c.move || STILL, uScraps: T_SCRAPS, uScrap: c.scrap || 0 });
+
+class Stage {
+  constructor(canvas) {
+    gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (!gl) throw new Error('no webgl2');
+    this.canvas = canvas;
+    this.solid = makeProgram('solid', SOLID_VS, SOLID_FS);
+    this.thread = makeProgram('thread', THREAD_VS, THREAD_FS);
+    this.clothP = makeProgram('cloth', CLOTH_VS, CLOTH_FS);
+    this.solidD = makeProgram('solidD', SOLID_VS, DEPTH_FS);
+    this.threadD = makeProgram('threadD', THREAD_VS, DEPTH_FS);
+    this.clothD = makeProgram('clothD', CLOTH_VS, CLOTH_DEPTH_FS);
+    this.sun = this.shadow(2048, T_SUN, T_SUNRAW); this.sky = this.shadow(1024, T_SKY);
+    this.paper = this.makePaper();
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  }
+  shadow(size, unit, rawUnit) {
+    const t = makeTexture(unit, size, size, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null, { filter: gl.LINEAR });
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    if (rawUnit !== undefined) { // the same map again, read as plain numbers
+      gl.activeTexture(gl.TEXTURE0 + rawUnit); gl.bindTexture(gl.TEXTURE_2D, t);
+      const s = gl.createSampler(); for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.samplerParameteri(s, p, gl.NEAREST);
+      gl.samplerParameteri(s, gl.TEXTURE_COMPARE_MODE, gl.NONE); gl.samplerParameteri(s, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.samplerParameteri(s, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindSampler(rawUnit, s);
+    }
+    return { fbo: makeTarget([], t), size };
+  }
+  makePaper() { // floor, a smooth sweep, then wall
+    const s = new Shape(), prof = [[FLOOR, 7, 1, 0]], R = 1.6;
+    for (let i = 0; i <= 20; i++) { const a = i / 20 * Math.PI / 2; prof.push([FLOOR + R - R * Math.cos(a), WALL + R - R * Math.sin(a), Math.cos(a), Math.sin(a)]); }
+    prof.push([14, WALL, 0, 1]);
+    s.grid(prof.length - 1, 1, (u, v, a, b) => { const [y, z, ny, nz] = prof[a]; return [[b ? 24 : -24, y, z], [0, ny, nz]]; }, PAPER, true);
+    return s.done();
+  }
+  resize(scale) {
+    const w = Math.max(1, Math.round(this.canvas.clientWidth * scale)), h = Math.max(1, Math.round(this.canvas.clientHeight * scale));
+    if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+  }
+  /* view: {eye, at, fov, shift:[x,y]}, light: {sun, sky, ...}, scene: {solids:[[shape, matrix, slots?]], threads:[], cloth:{vao,count,slide,...}} */
+  lightMatrix(dir, centre, half, depth) {
+    const eye = v3.add(centre, v3.mul(dir, depth * .5)), up = Math.abs(dir[1]) > .9 ? [0, 0, -1] : [0, 1, 0];
+    return m4.mul(m4.ortho(-half[0], half[0], -half[1], half[1], 0, depth), m4.look(eye, centre, up));
+  }
+  casters(scene, vp, dir, cloth) {
+    this.solidD.use({ uVP: vp });
+    for (const [shape, m, , opt] of scene.solids) { if (opt?.noShadow) continue; this.solidD.use({ uModel: m }); gl.bindVertexArray(shape.vao); gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_INT, 0); }
+    this.threadD.use({ uVP: vp, uEye: [...dir, 0], uPx: 0 }); for (const t of scene.threads) if (!t.noShadow) t.draw();
+    for (const c of scene.cloths) { this.clothD.use({ ...cloth.uniforms(), uVP: vp, uSlide: c.slide || 0, uHoles: T_HOLES, uHoley: c.holes ? 1 : 0, uHoleScale: c.holeScale || [1, 1], ...loose(c) }); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0); }
+  }
+  draw(view, light, scene, cloth, target = null) {
+    cloth.flush();
+    const W = target ? target.w : this.canvas.width, H = target ? target.h : this.canvas.height;
+    const V = m4.look(view.eye, view.at, view.up), PR = view.ortho ? m4.ortho(...view.ortho) : m4.persp(view.fov, W / H, .3, 40, ...(view.shift || [0, 0]));
+    const vp = this.vp = m4.mul(PR, V), eye = view.ortho ? [...v3.norm(v3.sub(view.eye, view.at)), 0] : [...view.eye, 1];
+    const lampOn = light.byLamp, sunVP = lampOn ? m4.mul(m4.persp(2.72, 1, .07, 9), m4.look(light.lamp.slice(0, 3), v3.add(light.lamp.slice(0, 3), [0, 0, -1]))) : this.lightMatrix(light.sun, light.centre, light.half, 12), skyVP = this.lightMatrix(light.sky, light.centre, light.half, 12);
+    gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.2, 3);
+    for (const [map, m, d] of [[this.sun, sunVP, lampOn ? [0, 0, 1] : light.sun], [this.sky, skyVP, light.sky]]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, map.fbo); gl.viewport(0, 0, map.size, map.size); gl.clear(gl.DEPTH_BUFFER_BIT); this.casters(scene, m, d, cloth);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null); gl.viewport(0, 0, W, H);
+    const bg = light.paper; gl.clearColor(bg[0], bg[1], bg[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const k = 1 / (2 * light.half[0]);
+    const lit = {
+      uVP: vp, uEye: eye, uSunDir: light.sun, uSunCol: light.sunCol, uSkyDir: light.sky, uSkyCol: light.skyCol, uBounce: light.bounce, uSunVP: sunVP, uSkyVP: skyVP,
+      uSoft: [light.spread * 12 * k, .0011, .065 * k * 2, light.skySize * k], uSunMap: T_SUN, uSunRaw: T_SUNRAW, uSkyMap: T_SKY, uExposure: light.exposure, uLamp: light.lamp || [0, 0, 0, 0], uLampCol: light.lampCol || [0, 0, 0], uByLamp: lampOn ? 1 : 0,
+    };
+    this.solid.use({ ...lit, uPool: light.pool, uSlots: light.slots, uModel: m4.id() });
+    gl.bindVertexArray(this.paper.vao); gl.drawElements(gl.TRIANGLES, this.paper.count, gl.UNSIGNED_INT, 0);
+    for (const [shape, m, slots] of scene.solids) { this.solid.use({ uModel: m, uSlots: slots || light.slots }); gl.bindVertexArray(shape.vao); gl.drawElements(gl.TRIANGLES, shape.count, gl.UNSIGNED_INT, 0); }
+    this.thread.use({ ...lit, uPx: view.ortho ? 0 : 2 * Math.tan(view.fov / 2) / H * .9 }); for (const t of scene.threads) t.draw();
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    for (const c of scene.cloths) {
+      this.clothP.use({ ...lit, ...cloth.uniforms(), uFlip: 1, uSlide: c.slide || 0, uHoles: T_HOLES, uHoley: c.holes ? 1 : 0, uHoleScale: c.holeScale || [1, 1], uMark: c.mark || [0, 0, 0, 0], uThin: c.thin || 0, ...loose(c) });
+      gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_INT, 0);
+    }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.bindVertexArray(null);
+  }
+  ray(x, y) { // CSS pixel -> eye and direction, scaled so that eye + dir * w lies w in front of the camera
+    const i = m4.inv(this.vp), nx = x / this.canvas.clientWidth * 2 - 1, ny = 1 - y / this.canvas.clientHeight * 2, a = m4.apply(i, [nx, ny, -1]), b = m4.apply(i, [nx, ny, 1]);
+    const p = [0, 1, 2].map(k => a[k] / a[3]), q = [0, 1, 2].map(k => b[k] / b[3]), d = v3.sub(q, p), wp = m4.apply(this.vp, p)[3], wq = m4.apply(this.vp, q)[3], dir = v3.mul(d, 1 / (wq - wp));
+    return { eye: v3.sub(p, v3.mul(dir, wp)), dir };
+  }
+  project(p) { // world point -> CSS pixels in the canvas
+    const c = m4.apply(this.vp, p); return [(c[0] / c[3] * .5 + .5) * this.canvas.clientWidth, (.5 - c[1] / c[3] * .5) * this.canvas.clientHeight, c[3]];
+  }
+}
+
+/* ═══ 6. The loom ═════════════════════════════════════════════════════════════
+   Seen from the weaver's bench. The fell, where cloth becomes cloth, is at
+   z = 0; finished cloth comes towards you, bare warp runs away to the back.   */
+
+const LIFT = .15, REST = -.38, BEAM = 1.66, BACK = -2.05;
+const shaftZ = s => -.61 - s * .073;
+const endX = e => -1 + (e + .5) * PITCH;
+
+class Loom {
+  constructor() {
+    const frame = new Shape(), shaft = new Shape(), beater = new Shape(), shuttle = new Shape();
+    for (const s of [-1, 1]) {
+      frame.box([s * 1.235, -.15, -.19], [.045, .075, 1.99], .018, PAINT);
+      frame.box([s * 1.235, -.345, 1.46], [.052, .125, .085], .018, PAINT);
+      frame.box([s * 1.235, -.345, -1.90], [.052, .125, .085], .018, PAINT);
+      frame.box([s * 1.235, .29, -.865], [.045, .42, .335], .02, PAINT);
+    }
+    frame.box([0, .735, -1.165], [1.31, .045, .028], .014, PAINT);
+    frame.roller([0, -.055, BEAM], .055, 1.26, WOOD);
+    frame.roller([0, -.055, BACK], .055, 1.26, WOOD);
+    frame.roller([0, -.27, BEAM - .12], .085, 1.20, WOOD);
+    frame.roller([0, -.29, BACK + .17], .10, 1.20, WOOD);
+    shaft.box([0, .37, 0], [1.165, .024, .0125], .008, WOOD);
+    shaft.box([0, -.30, 0], [1.165, .020, .0125], .008, WOOD);
+    beater.box([0, .345, 0], [1.175, .036, .034], .02, WOOD);
+    beater.box([0, -.145, 0], [1.15, .040, .050], .014, WOOD);
+    for (const s of [-1, 1]) beater.box([s * 1.10, .09, -.004], [.024, .24, .020], .008, WOOD);
+    // a boat shuttle, pointed at both ends, with a bobbin of yarn in the middle
+    const hull = []; for (let i = 0; i <= 24; i++) { const x = -1 + i / 12; hull.push([x * .235, .036 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x), 2.3)), .72)]); }
+    shuttle.turned([0, 0, 0], hull, WOOD, { squash: [.72, 1.05], lift: x => x * x * .18 });
+    shuttle.turned([0, .018, 0], [[-.125, 0], [-.118, .013], [-.07, .021], [.07, .021], [.118, .013], [.125, 0]], YARN, { seg: 18 });
+    this.frame = frame.done(); this.shaft = shaft.done(); this.beater = beater.done(); this.shuttle = shuttle.done();
+    this.threads = new Threads(2400);
+    this.strip = this.makeStrip();
+    this.lift = new Float32Array(8); this.wob = new Float32Array(8); this.phase = new Float32Array(8);
+    this.swing = 0; this.slide = 0; this.shuttleAt = -1.3; this.turn = -1; this.park = 1; this.parkSide = -1; this.bare = false;
+    this.hand = new Float32Array(ENDS); this.handT = new Float32Array(ENDS); this.humming = false; // threads plucked by the pointer
+  }
+  // cloth path: flat, over the breast beam, down and round the cloth roller
+  makeStrip() {
+    const r1 = .059, r2 = .095, c1 = [-.055, BEAM], c2 = [-.27, BEAM - .12], dy = c2[0] - c1[0], dz = c2[1] - c1[1], D = Math.hypot(dy, dz);
+    const f1 = Math.atan2(-dz, -dy) + Math.acos((r2 - r1) / D), pts = [];
+    for (let i = 0; i <= 6; i++) pts.push([0.004, BEAM * i / 6, 0]);
+    for (let i = 1; i <= 14; i++) { const f = f1 * i / 14; pts.push([c1[0] + r1 * Math.cos(f), c1[1] + r1 * Math.sin(f), f]); }
+    for (let i = 0; i <= 30; i++) { const f = f1 + i / 30 * 4.6; pts.push([c2[0] + r2 * Math.cos(f), c2[1] + r2 * Math.sin(f), f]); }
+    const v = [], ix = []; let s = 0; const xm = 1 + MARGIN * PITCH;
+    pts.forEach(([y, z, f], i) => {
+      if (i) s += Math.hypot(y - pts[i - 1][0], z - pts[i - 1][1]);
+      for (const side of [-1, 1]) v.push(side * xm, y, z, 0, Math.cos(f), Math.sin(f), 1, 0, 0, side < 0 ? -MARGIN : ENDS + MARGIN, -s / ROW);
+      if (i) { const q = i * 2; ix.push(q - 2, q - 1, q, q, q - 1, q + 1); }
+    });
+    this.reach = s / ROW; // rows between the fell and the end of the roller
+    const vb = makeBuffer(new Float32Array(v)), ib = makeBuffer(new Uint32Array(ix), gl.ELEMENT_ARRAY_BUFFER);
+    return { vao: makeVao(vb, [[0, 3], [1, 3], [2, 3], [3, 2]], ib), count: ix.length };
+  }
+  fade(dt) { this.humming = false; for (let e = 0; e < ENDS; e++) if (this.hand[e] > .01) { this.hand[e] *= Math.exp(-dt * 5); this.handT[e] += dt * 130; this.humming = true; } else this.hand[e] = 0; }
+  beaterMatrix() { const a = -Math.atan2(-mix(REST, -.018, this.swing), 1.6); return chain(m4.move(0, -1.6, 0), m4.rotX(a), m4.move(0, 1.6, 0)); }
+  scene(warp, bobbin, slots) {
+    const T = this.threads, B = this.beaterMatrix(); T.clear();
+    const steel = [.62, .62, .66], wire = [.70, .70, .74];
+    for (let e = 0; e < ENDS; e++) {
+      const s = THREADING[e], x = endX(e), y = this.lift[s] * LIFT + .001, z = shaftZ(s), c = warp;
+      T.add(x, .002, .02, x, y, z, c, PITCH * .37, 1, this.wob[s] * .010 + this.hand[e] * .016, this.hand[e] > .03 ? this.handT[e] : this.phase[s] + e * .6);
+      T.add(x, y, z, x, .002, BACK, c, PITCH * .37, 1, this.wob[s] * .004, this.phase[s] + e * .6);
+      T.add(x, .002, BACK, x, -.055, BACK - .056, c, PITCH * .37); T.add(x, -.055, BACK - .056, x, -.25, BACK + .07, c, PITCH * .37);
+      T.add(x, .35 + this.lift[s] * LIFT, z, x, -.29 + this.lift[s] * LIFT, z, wire, .0020, 0);
+    }
+    for (let e = 0; e <= ENDS; e++) { const x = endX(e) - PITCH / 2, a = m4.apply(B, [x, -.11, 0]), b = m4.apply(B, [x, .315, 0]); T.add(x, a[1], a[2], x, b[1], b[2], steel, .0021, 0); }
+    // the shuttle, in the race or laid down on the side of the loom, and the yarn that follows it
+    const rz = m4.apply(B, [0, 0, 0])[2] + .07, k = this.park, toward = Math.sign(this.turn - this.shuttleAt) || 1;
+    const at = v3.mix([this.shuttleAt, .012, rz], [this.parkSide * 1.235, -.045, .30], k);
+    const tail = v3.mix([this.shuttleAt + toward * .2, .015, rz - .045], [this.parkSide * 1.235, -.015, .10], k);
+    T.add(this.turn * .995, .010, .004, tail[0], tail[1], tail[2], bobbin, PITCH * .60, 2);
+    T.upload();
+    const own = slots.slice(); own[YARN] = bobbin;
+    const solids = [[this.frame, m4.id()], [this.beater, B]];
+    for (let s = 0; s < 8; s++) solids.push([this.shaft, m4.move(0, this.lift[s] * LIFT, shaftZ(s))]);
+    solids.push([this.shuttle, m4.mul(m4.move(...at), m4.rotY(k * Math.PI / 2 * this.parkSide)), own.flat()]);
+    return { solids, threads: [T], cloths: this.bare ? [] : [{ ...this.strip, slide: this.slide }] };
+  }
+}
+
+/* ═══ 7. Sound ════════════════════════════════════════════════════════════════
+   The warp is 127 strings under tension, so the loom is also a harp. Every
+   shaft has a note. Small letters all share their top three bits, which leaves
+   five that change: those five get a pentatonic scale, so any word is in tune.
+   The two bits every small letter has in common are the root and the fifth.   */
+
+class Sound {
+  constructor() { this.on = true; this.ctx = null; this.notes = [71, 69, 66, 64, 62, 57, 50, 45]; this.last = 0; this.seed = 1843; }
+  dice() { return (this.seed = this.seed * 16807 % 2147483647) / 2147483647; } // the night has its own, so muting it never changes what the moths do
+  wake() {
+    if (!this.on) return;
+    if (!this.ctx) { try { this.build(); } catch { this.on = false; return; } }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+  mute(m) { this.on = !m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : .85, this.ctx.currentTime, .03); if (!m) this.wake(); }
+  build() {
+    const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    const squash = c.createDynamicsCompressor(); squash.threshold.value = -16; squash.ratio.value = 4; squash.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = .85; this.master.connect(squash);
+    // a small wooden room
+    const n = c.sampleRate * 1.7 | 0, ir = c.createBuffer(2, n, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); let lp = 0; for (let i = 0; i < n; i++) { const t = i / n, k = .55 - .42 * t; lp += ((Math.random() * 2 - 1) - lp) * k; d[i] = lp * Math.pow(1 - t, 3.2) * (i < 300 ? i / 300 : 1); } }
+    const room = c.createConvolver(); room.buffer = ir; this.wet = c.createGain(); this.wet.gain.value = .55; this.wet.connect(room); room.connect(this.master);
+    this.tune(this.notes);
+    this.clacks = [0, 1, 2, 3].map(k => this.wood(k));
+    const hiss = c.createBuffer(1, c.sampleRate, c.sampleRate), h = hiss.getChannelData(0); for (let i = 0; i < h.length; i++) h[i] = Math.random() * 2 - 1; this.hiss = hiss;
+    // two crickets somewhere out in the dark: four short pulses to a chirp
+    this.chirps = [4380, 4920].map(f => { const sr = c.sampleRate, b = c.createBuffer(1, sr * .19 | 0, sr), d = b.getChannelData(0), len = sr * .026 | 0; for (let p = 0; p < 4; p++) for (let i = 0, at = p * .043 * sr | 0; i < len; i++) d[at + i] = Math.sin(6.2832 * f * (1 - i / len * .012) * i / sr) * Math.sin(Math.PI * i / len) ** 1.5 * (.45 + .18 * p); return b; }); this.wait = [.6, 1.7];
+  }
+  tune(notes) { this.notes = notes; if (this.ctx) this.strings = notes.map(m => this.string(440 * 2 ** ((m - 69) / 12))); }
+  string(f) { // Karplus–Strong: a burst of noise going round a loop the length of one wave
+    const c = this.ctx, sr = c.sampleRate, D = sr / f, L = Math.floor(D - .8), dl = D - .5 - L, ap = (1 - dl) / (1 + dl);
+    const secs = 2.6, n = sr * secs | 0, buf = c.createBuffer(1, n, sr), out = buf.getChannelData(0), line = new Float32Array(L);
+    let a = 0, b = 0; const soft = clamp(f / 1500, .10, .42);
+    for (let i = 0; i < L; i++) { a += ((Math.random() * 2 - 1) - a) * soft; b += (a - b) * .7; line[i] = b; }
+    const at = L * .19 | 0, ex = line.map((v, i) => v - .8 * line[(i + at) % L]); let pk = 0; for (const v of ex) pk = Math.max(pk, Math.abs(v)); for (let i = 0; i < L; i++) line[i] = ex[i] / pk;
+    const rho = Math.pow(10, -3 * D / (sr * clamp(420 / f + .7, 1.1, 3.2))); let p = 0, prev = 0, x1 = 0, y1 = 0;
+    for (let i = 0; i < n; i++) {
+      const v = line[p], lp = (v + prev) * .5 * rho; prev = v;
+      const y = ap * lp + x1 - ap * y1; x1 = lp; y1 = y; line[p] = y; p = (p + 1) % L;
+      out[i] = v * Math.min(1, i / 40) * Math.min(1, (n - i) / 4000);
+    }
+    return buf;
+  }
+  wood(k) {
+    const c = this.ctx, sr = c.sampleRate, n = sr * .16 | 0, b = c.createBuffer(1, n, sr), d = b.getChannelData(0), s = 1 + k * .045;
+    const modes = [[196, .5, .030], [342, .8, .026], [611, .55, .018], [988, .32, .012], [1630, .18, .007]];
+    for (let i = 0; i < n; i++) { const t = i / sr; let v = (Math.random() * 2 - 1) * Math.exp(-t / .0022) * .7; for (const [f, g, q] of modes) v += g * Math.sin(6.2832 * f * s * t + k) * Math.exp(-t / q); d[i] = v * .45; }
+    return b;
+  }
+  play(buf, { gain = 1, rate = 1, pan = 0, when = 0, wet = 0, filter } = {}) {
+    const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner(), t = c.currentTime + when;
+    s.buffer = buf; s.playbackRate.value = rate; g.gain.value = gain; p.pan.value = clamp(pan, -1, 1);
+    let tail = s; if (filter) { const f = c.createBiquadFilter(); f.type = filter[0]; f.frequency.value = filter[1]; f.Q.value = filter[2] || .7; s.connect(f); tail = f; }
+    tail.connect(g); g.connect(p); p.connect(this.master); if (wet) { const w = c.createGain(); w.gain.value = wet; p.connect(w); w.connect(this.wet); }
+    s.start(t); return { s, g, p, t };
+  }
+  get ready() { return this.on && this.ctx && this.ctx.state === 'running'; }
+  /* One row of cloth as a strum. `before` is the row played last: a shaft that
+     simply stays up keeps ringing instead of being struck again.              */
+  strum(byte, { gain = 1, before = 0, down = false, pan = 0, all = false, when = 0 } = {}) {
+    if (!this.ready) return; const now = this.ctx.currentTime; if (!when && now - this.last < .024) return; this.last = now;
+    let bits = [0, 1, 2, 3, 4].filter(s => byte >> s & 1);
+    const fresh = bits.filter(s => !(before >> s & 1)); if (!all && fresh.length) bits = fresh;
+    for (const s of [5, 6, 7]) if ((byte >> s & 1) && !(before >> s & 1)) bits.push(s);
+    bits.sort((a, b) => down ? a - b : b - a);
+    bits.forEach((s, i) => this.play(this.strings[s], { gain: gain * (s > 4 ? .34 : .30) / Math.sqrt(Math.max(1, bits.length * .6)), rate: 1 + (Math.random() - .5) * .0025, when: when + i * .011, pan: pan + (s - 3.5) * -.08, wet: .5 }));
+  }
+  clack(gain = 1) { if (this.ready && this.ctx.currentTime - (this.lastClack || 0) > .03 && (this.lastClack = this.ctx.currentTime)) this.play(this.clacks[Math.random() * 4 | 0], { gain: .30 * gain, rate: .94 + Math.random() * .12, wet: .22 }); }
+  thud(gain = 1) { if (this.ready) this.play(this.clacks[3], { gain: .12 * gain, rate: .5 + Math.random() * .05, wet: .1, filter: ['lowpass', 420] }); }
+  shuttle(dir, dur) {
+    if (!this.ready) return; const c = this.ctx, v = this.play(this.hiss, { gain: 0, rate: .7, pan: -dir * .6, filter: ['bandpass', 1500, 1.1] });
+    v.g.gain.linearRampToValueAtTime(.030, v.t + dur * .4); v.g.gain.linearRampToValueAtTime(0, v.t + dur); v.p.pan.linearRampToValueAtTime(dir * .6, v.t + dur); v.s.stop(v.t + dur + .02);
+  }
+  snip() {
+    if (!this.ready) return;
+    for (const w of [0, .17]) { const v = this.play(this.hiss, { gain: 0, when: w, rate: 1, filter: ['highpass', 3800, .9], wet: .2 }); v.g.gain.linearRampToValueAtTime(.10, v.t + .075); v.g.gain.linearRampToValueAtTime(0, v.t + .09); v.s.stop(v.t + .12); this.play(this.clacks[0], { gain: .16, rate: 3.1, when: w + .085 }); }
+  }
+  flutter(pan = 0, gain = 1) {
+    if (!this.ready) return; const v = this.play(this.hiss, { gain: 0, rate: .6, pan, filter: ['bandpass', 760, .8], wet: .25 });
+    for (let i = 0; i < 9; i++) { v.g.gain.linearRampToValueAtTime(.28 * gain * (1 - i / 9), v.t + i * .034 + .008); v.g.gain.linearRampToValueAtTime(.008, v.t + i * .034 + .03); } v.s.stop(v.t + .34);
+  }
+  nibble(pan = 0) { // very small teeth
+    if (!this.ready || this.ctx.currentTime - (this.lastBite || 0) < .05) return; this.lastBite = this.ctx.currentTime;
+    for (let i = 0, w = 0; i < 3; i++, w += .045 + this.dice() * .04) { const v = this.play(this.hiss, { gain: 0, when: w, pan, rate: .8 + this.dice() * .5, filter: ['bandpass', 2300 + this.dice() * 1500, 2.2], wet: .12 }); v.g.gain.linearRampToValueAtTime(.15 + this.dice() * .10, v.t + .003); v.g.gain.linearRampToValueAtTime(0, v.t + .016); v.s.stop(v.t + .02); }
+  }
+  flop(size = 1) { // a scrap lets go
+    if (!this.ready) return; const v = this.play(this.hiss, { gain: 0, rate: .5, filter: ['lowpass', 620, .5], wet: .4 }); v.g.gain.linearRampToValueAtTime(.34 * size + .10, v.t + .05); v.g.gain.exponentialRampToValueAtTime(.001, v.t + .42); v.s.stop(v.t + .45);
+  }
+  crickets(dt, night) {
+    if (this.ready) this.wait = this.wait.map((w, k) => { if ((w -= dt) > 0) return w; this.play(this.chirps[k], { gain: [.056, .030][k] * night, pan: [-.7, .8][k], wet: [.5, 1.2][k], rate: 1 + (this.dice() - .5) * .006 }); return this.dice() < .09 ? 1.6 + this.dice() * 2.5 : [.46, .39][k] + this.dice() * .03; });
+  }
+  mended() { if (this.ready) for (let k = 0; k < 8; k++) this.play(this.strings[7 - k], { gain: .24, when: .04 + k * .075, pan: (k - 3.5) * .1, wet: .8 }); }
+}
+
+/* ═══ 8. The weaver ═══════════════════════════════════════════════════════════
+   Keeps the cloth in step with the text. Anything you do to the text, typing,
+   pasting, deleting from the middle, comes down to two moves: unpick rows that
+   are no longer right, then throw the ones that are missing.                  */
+
+const sameRow = (a, b) => a.kind === b.kind && a.byte === b.byte && a.yarn === b.yarn;
+const plain = n => Array.from({ length: n }, () => ({ kind: BARE, byte: 255, yarn: 0, word: -1, ch: -1 }));
+
+class Weaver {
+  constructor(loom, cloth, sound) {
+    Object.assign(this, { loom, cloth, sound, plan: [], good: 0, job: null, side: -1, bob: 0, tab: 0, idle: 9, park: 1, before: 0, calm: false, asleep: false });
+    this.onRow = () => { };
+  }
+  // what is already on the loom when you sit down, and what it weaves by itself before you start; neither is ever unpicked
+  dress(rows, soon = []) { this.cloth.load(rows); this.plan = [...rows, ...soon]; this.keep = this.plan.length; this.good = rows.length; this.job = null; this.loom.slide = rows.length; }
+  want(rows) {
+    this.plan = this.plan.slice(0, this.keep).concat(rows);
+    const w = this.cloth.rows; let c = Math.min(this.keep, w.length); while (c < w.length && c < this.plan.length && sameRow(w[c], this.plan[c])) { w[c] = this.plan[c]; c++; }
+    this.good = c;
+  }
+  get left() { const n = this.cloth.rows.length; return n - this.good + this.plan.length - this.good; }
+  get busy() { return !!this.job || this.left > 0; }
+  next() {
+    const w = this.cloth.rows, n = this.left; if (!n) return null;
+    const undo = w.length > this.good, row = undo ? w[w.length - 1] : this.plan[w.length];
+    let dur = n <= 2 ? .17 : n <= 16 ? .082 : n <= 48 ? .046 : n <= 90 ? .018 : .006; if (w.length < this.keep && n < 40) dur = .10; if (row.kind !== PICK) dur *= .5; if (undo) dur *= .6;
+    const job = { row, undo, t: 0, dur, beat: false, from: [...this.loom.lift], dir: -this.side };
+    const quiet = n > 60 ? .35 : n > 16 ? .6 : 1;
+    if (row.kind === PICK) {
+      this.bob = row.yarn;
+      if (undo) { this.sound.strum(row.byte, { gain: .35, down: true, all: true }); this.before = 0; }
+      else {
+        this.sound.strum(row.byte, { gain: (row.part === 'back' ? .62 : row.part === 'space' ? .8 : row.part === 'key' ? .7 : 1) * quiet, down: row.part === 'back', before: row.part === 'out' && row.nth === 0 ? this.before & 0xE0 : this.before, all: row.part === 'out' });
+        this.before = row.byte;
+        for (let s = 0; s < 8; s++) if (row.byte >> s & 1) { this.loom.wob[s] = 1; this.loom.phase[s] = 0; }
+      }
+      if (dur > .05) { this.sound.thud(quiet); this.sound.shuttle(job.dir, dur * .6); }
+    } else this.before = 0;
+    if (undo) { this.cloth.pop(); }
+    this.onRow(row, undo);
+    return job;
+  }
+  update(dt) {
+    const L = this.loom; let guard = 0, left = dt;
+    if (this.asleep) { this.job = null; left = 0; }
+    while (left > 0 && guard++ < 14) {
+      if (!this.job) { this.job = this.next(); if (!this.job) break; }
+      const j = this.job, step = Math.min(left, j.dur - j.t); j.t += step; left -= step;
+      const p = j.t / j.dur, pick = j.row.kind === PICK;
+      const up = s => pick ? j.row.byte >> s & 1 : (s + this.tab) & 1;
+      const k = ease(p / .26); for (let s = 0; s < 8; s++) L.lift[s] = mix(j.from[s], up(s), k);
+      if (pick) { const q = ease((p - .10) / .55), d = j.undo ? -j.dir : j.dir; L.shuttleAt = mix(-j.dir, j.dir, q) * 1.30; L.turn = p < .80 ? -j.dir : j.dir; }
+      L.swing = p < .55 ? 0 : p < .82 ? ease((p - .55) / .27) : 1 - ease((p - .82) / .18); if (!pick || j.undo) L.swing *= .55;
+      if (!j.beat && p >= .80) {
+        j.beat = true;
+        if (!j.undo) { // the text may have changed while the shuttle was on its way; a row nobody wants any more goes in, and is unpicked next
+          const at = this.cloth.rows.length, due = this.good === at && this.plan[at], right = due && sameRow(j.row, due);
+          this.cloth.push(right ? due : j.row); if (right) this.good++;
+        }
+        if (pick) this.side = j.dir; else this.tab ^= 1;
+        this.sound.clack((pick ? 1 : .45) * (j.undo ? .5 : 1) * (this.left > 16 ? .45 : 1));
+      }
+      if (j.t >= j.dur - 1e-6) this.job = null;
+      this.idle = 0;
+    }
+    this.idle += dt;
+    const settle = 1 - Math.exp(-dt * (this.left > 16 ? 60 : 26)); if (!this.asleep) L.slide += (this.cloth.rows.length - L.slide) * settle;
+    if (!this.job) { const f = 1 - Math.exp(-dt * 9); for (let s = 0; s < 8; s++) L.lift[s] += ((this.idle > .5 ? 0 : L.lift[s]) - L.lift[s]) * f; L.swing *= Math.exp(-dt * 14); }
+    for (let s = 0; s < 8; s++) { L.wob[s] *= Math.exp(-dt * 6.5); L.phase[s] += dt * 125; if (this.calm) L.wob[s] = 0; }
+    this.park = clamp(this.park + (this.idle > .55 ? dt / .4 : -dt / .05)); L.park = ease(this.park); L.parkSide = this.side;
+    if (!this.job) { L.shuttleAt = this.side * 1.30; L.turn = this.side; }
+  }
+  get still() { return !this.busy && this.park >= 1 && this.idle > 1.4 && Math.abs(this.loom.slide - this.cloth.rows.length) < .002; }
+}
+
+/* ═══ 9. The washing line ═════════════════════════════════════════════════════
+   Finished cloth is hung sideways, so the text runs left to right again. It is
+   a sheet of points held together by lengths that must not change, pegged at
+   the top and blown about by a little wind.                                   */
+
+const LINE_Y = 4.95, LINE_Z = WALL + .82;
+
+class WashLine {
+  constructor() {
+    const peg = new Shape();
+    for (const s of [-1, 1]) {
+      peg.box([0, .012, s * .017], [.021, .098, .0125], .007, WOOD, m4.rotX(s * -.055));
+      peg.box([0, .078, s * .0245], [.021, .034, .0125], .007, WOOD, m4.rotX(s * .13));
+    }
+    peg.roller([0, .030, 0], .0165, .027, METAL);
+    this.peg = peg.done(); this.threads = new Threads(1600); this.rope = new Threads(80); this.rope.noShadow = true; this.holes = null; this.gust = 0; this.time = 0; this.grab = null; this.calm = false;
+    this.wind = 1;
+  }
+  hang(rows) {
+    this.rows = rows; this.len = rows * ROW; const H = 2 + MARGIN * 2 * PITCH, gap = Math.max(.058, this.len / 150);
+    const nx = this.nx = Math.max(8, Math.round(this.len / gap)) + 1, ny = this.ny = Math.round(H / Math.max(gap, .058)) + 1, n = nx * ny;
+    this.dx = this.len / (nx - 1); this.dy = H / (ny - 1); this.height = H;
+    this.p = new Float32Array(n * 3); this.q = new Float32Array(n * 3); this.v = new Float32Array(n * 11);
+    // pegs: one every so often, always one at each end
+    const count = Math.max(2, Math.round(this.len / .78) + 1); this.pins = [];
+    for (let k = 0; k < count; k++) { const c = Math.round(k / (count - 1) * (nx - 1 - 2)) + 1; this.pins.push({ i: c, u: c / (nx - 1) }); }
+    this.span = this.len * .972; this.open = 0; this.age = 0;
+    // it arrives bunched up at one end and is drawn out along the line like a curtain
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const o = (j * nx + i) * 3; this.p[o] = this.pinX(i / (nx - 1), 0) + Math.sin(i * 1.3) * .012; this.p[o + 1] = LINE_Y - .03 - j * this.dy; this.p[o + 2] = LINE_Z + Math.sin(i * 1.15) * .13;
+    }
+    this.q.set(this.p);
+    const idx = []; for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
+    if (this.vb) { gl.deleteBuffer(this.vb); gl.deleteBuffer(this.ib); gl.deleteVertexArray(this.vao); }
+    this.vb = makeBuffer(this.v, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); this.ib = makeBuffer(new Uint32Array(idx), gl.ELEMENT_ARRAY_BUFFER);
+    this.vao = makeVao(this.vb, [[0, 3], [1, 3], [2, 3], [3, 2]], this.ib); this.count = idx.length;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const o = (j * nx + i) * 11; this.v[o + 9] = -MARGIN + j / (ny - 1) * (ENDS + 2 * MARGIN); this.v[o + 10] = i / (nx - 1) * rows; }
+    this.tassel = Array.from({ length: ENDS * 2 }, () => [0, 0, 0, 0]);
+    this.acc = 0;
+  }
+  ropeY(x) { const h = Math.max(this.span * .5, 1) + 2; return LINE_Y - .16 * (1 - (x / h) ** 2); }
+  pinX(u, open) { return mix((u * .16 - .5) * this.span, (u - .5) * this.span, open); }
+  settle(secs) { for (let t = 0; t < secs; t += 1 / 60) this.update(1 / 60); }
+  update(dt) {
+    this.acc = Math.min(this.acc + dt, 1 / 20); const h = 1 / 120;
+    while (this.acc >= h) { this.acc -= h; this.step(h); }
+    this.mesh();
+  }
+  step(h) {
+    const { p, q, nx, ny } = this; this.time += h; this.age += h; const t = this.time;
+    this.open = this.calm ? 1 : easeOut((this.age - .15) / 1.35);
+    this.gust *= 1 - h * .9;
+    const w = this.calm ? 0 : this.wind, drag = 1 - h * 1.5, g = 7.5 * h * h;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = j * nx + i, o = a * 3, l = i > 0 ? o - 3 : o, r = i < nx - 1 ? o + 3 : o, u = j > 0 ? o - nx * 3 : o, d = j < ny - 1 ? o + nx * 3 : o;
+      // wind pushes along the normal of each patch of cloth
+      const ax = p[r] - p[l], ay = p[r + 1] - p[l + 1], az = p[r + 2] - p[l + 2], bx = p[d] - p[u], by = p[d + 1] - p[u + 1], bz = p[d + 2] - p[u + 2];
+      let nxx = ay * bz - az * by, nyy = az * bx - ax * bz, nzz = ax * by - ay * bx; const m = 1 / (Math.hypot(nxx, nyy, nzz) || 1); nxx *= m; nyy *= m; nzz *= m;
+      const x = p[o], y = p[o + 1], wave = Math.sin(x * 1.15 - t * 1.55 + y * .7) + .6 * Math.sin(x * 2.3 - t * 2.35 + 1.7 + y * 1.6) + .35 * Math.sin(x * .45 - t * .62);
+      const wx = (.55 + .35 * Math.sin(t * .31)) * w, wz = (wave * .62 + .18 + this.gust * 2.2 * Math.sin(x * .8 + t * 3.1)) * w, f = (nxx * wx + nzz * wz) * 4.6 * h * h;
+      for (let k = 0; k < 3; k++) { const v = (p[o + k] - q[o + k]) * drag; q[o + k] = p[o + k]; p[o + k] += v + (k === 0 ? nxx : k === 1 ? nyy : nzz) * f; }
+      p[o + 1] -= g;
+    }
+    const link = (a, b, rest, k) => {
+      const A = a * 3, B = b * 3, x = p[B] - p[A], y = p[B + 1] - p[A + 1], z = p[B + 2] - p[A + 2], d = Math.sqrt(x * x + y * y + z * z) || 1e-6, f = (d - rest) / d * .5 * k;
+      p[A] += x * f; p[A + 1] += y * f; p[A + 2] += z * f; p[B] -= x * f; p[B + 1] -= y * f; p[B + 2] -= z * f;
+    };
+    const { dx, dy } = this, dg = Math.hypot(dx, dy);
+    for (let it = 0; it < 9; it++) {
+      const flip = it & 1;
+      for (let jj = 0; jj < ny; jj++) { const j = flip ? ny - 1 - jj : jj; for (let i = 0; i < nx; i++) {
+        const a = j * nx + i;
+        if (i < nx - 1) link(a, a + 1, dx, 1);
+        if (j < ny - 1) link(a, a + nx, dy, 1);
+        if (it % 3 === 0) {
+          if (i < nx - 1 && j < ny - 1) { link(a, a + nx + 1, dg, .5); link(a + 1, a + nx, dg, .5); }
+          if (i < nx - 2) link(a, a + 2, dx * 2, .16); if (j < ny - 2) link(a, a + nx * 2, dy * 2, .10);
+        }
+      } }
+      for (const s of this.pins) {
+        const x = this.pinX(s.u, this.open), y = this.ropeY(x) - .02;
+        for (const [o2, k] of [[0, 1], [-1, .9], [1, .9]]) { const o = (s.i + o2) * 3; if (s.i + o2 < 0 || s.i + o2 >= nx) continue; p[o] = mix(p[o], x + o2 * dx * .99, k); p[o + 1] = mix(p[o + 1], y - Math.abs(o2) * .004, k); p[o + 2] = mix(p[o + 2], LINE_Z, k); }
+        s.x = x; s.y = y;
+      }
+      if (this.grab) { // a hand on the cloth
+        const G = this.grab; for (const [a, k] of G.near) { const o = a * 3; for (let c = 0; c < 3; c++) p[o + c] = mix(p[o + c], G.to[c] + G.off[a][c], k); }
+      }
+    }
+    for (let o = 2; o < p.length; o += 3) if (p[o] < WALL + .03) { p[o] = WALL + .03; }
+  }
+  mesh() {
+    const { p, v, nx, ny } = this;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = j * nx + i, o = a * 3, z = a * 11, l = i > 0 ? o - 3 : o, r = i < nx - 1 ? o + 3 : o, u = j > 0 ? o - nx * 3 : o, d = j < ny - 1 ? o + nx * 3 : o;
+      let tx = p[d] - p[u], ty = p[d + 1] - p[u + 1], tz = p[d + 2] - p[u + 2]; const bx = p[r] - p[l], by = p[r + 1] - p[l + 1], bz = p[r + 2] - p[l + 2];
+      let x = ty * bz - tz * by, y = tz * bx - tx * bz, w = tx * by - ty * bx; const m = 1 / (Math.hypot(x, y, w) || 1), s = 1 / (Math.hypot(tx, ty, tz) || 1);
+      v[z] = p[o]; v[z + 1] = p[o + 1]; v[z + 2] = p[o + 2]; v[z + 3] = x * m; v[z + 4] = y * m; v[z + 5] = w * m; v[z + 6] = tx * s; v[z + 7] = ty * s; v[z + 8] = tz * s;
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, v);
+  }
+  at(U, V) { // point on the cloth for warp thread U, row V
+    const fx = clamp(V / this.rows) * (this.nx - 1), fy = clamp((U + MARGIN) / (ENDS + 2 * MARGIN)) * (this.ny - 1), i = Math.min(fx | 0, this.nx - 2), j = Math.min(fy | 0, this.ny - 2), a = fx - i, b = fy - j, p = this.p, o = (j * this.nx + i) * 3, d = this.nx * 3;
+    return [0, 1, 2].map(k => mix(mix(p[o + k], p[o + 3 + k], a), mix(p[o + d + k], p[o + d + 3 + k], a), b));
+  }
+  // what is under the pointer: a point in the page -> warp thread, row and world position
+  pick(x, y, stage) {
+    const { nx, ny, p } = this, s = this.scr = this.scr && this.scr.length === nx * ny * 3 ? this.scr : new Float32Array(nx * ny * 3);
+    for (let a = 0; a < nx * ny; a++) { const q = stage.project([p[a * 3], p[a * 3 + 1], p[a * 3 + 2]]); s[a * 3] = q[0]; s[a * 3 + 1] = q[1]; s[a * 3 + 2] = q[2]; }
+    let best = null; const tri = (a, b, c, i, j, up) => {
+      const A = a * 3, B = b * 3, C = c * 3, x0 = s[A], y0 = s[A + 1], x1 = s[B] - x0, y1 = s[B + 1] - y0, x2 = s[C] - x0, y2 = s[C + 1] - y0, D = x1 * y2 - x2 * y1; if (Math.abs(D) < 1e-6) return;
+      const u = ((x - x0) * y2 - x2 * (y - y0)) / D, v = (x1 * (y - y0) - (x - x0) * y1) / D; if (u < 0 || v < 0 || u + v > 1) return;
+      const w = s[A + 2] * (1 - u - v) + s[B + 2] * u + s[C + 2] * v; if (best && best.w <= w) return;
+      const fx = up ? i + u : i + 1 - v, fy = up ? j + v : j + 1 - u; // up: a,b(right),c(down); else d,c.. see calls
+      best = { w, V: fx / (nx - 1) * this.rows, U: -MARGIN + fy / (ny - 1) * (ENDS + 2 * MARGIN), world: [0, 1, 2].map(k => p[A + k] * (1 - u - v) + p[B + k] * u + p[C + k] * v) };
+    };
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; tri(a, a + 1, a + nx, i, j, true); tri(a + nx + 1, a + 1, a + nx, i, j, false); }
+    return best;
+  }
+  hold(hit) { // take hold of the cloth around a point
+    const near = [], off = {}, { p, nx, ny } = this;
+    for (let a = nx; a < nx * ny; a++) { const o = a * 3, d = Math.hypot(p[o] - hit.world[0], p[o + 1] - hit.world[1], p[o + 2] - hit.world[2]); if (d < .20) { near.push([a, .55 * (1 - d / .20) + .08]); off[a] = [p[o] - hit.world[0], p[o + 1] - hit.world[1], p[o + 2] - hit.world[2]]; } }
+    this.grab = near.length ? { near, off, to: hit.world.slice(), w: hit.w } : null;
+  }
+  scene(warp, slots, night = 0) {
+    const T = this.threads, K = this.rope; T.clear(); K.clear(); const L = this.span / 2 + 9, rope = [.80, .77, .70], n = 64;
+    for (let k = 0; k < n; k++) { const a = mix(-L, L, k / n), b = mix(-L, L, (k + 1) / n); K.add(a, this.ropeY(a), LINE_Z, b, this.ropeY(b), LINE_Z, rope, .0135, 1); } K.upload();
+    // fringe: the cut ends of the warp, hanging off the two short sides
+    const t = this.time, r = PITCH * .34;
+    for (let side = 0; side < 2; side++) for (let e = 0; e < ENDS; e++) {
+      if (this.holes?.any && this.holes.gone(side ? this.rows - 1 : 0, e)) continue; const a = this.at(e + .5, side ? this.rows : 0), b = this.at(e + .5, side ? this.rows - 3 : 3), out = v3.norm(v3.sub(a, b)), s = this.tassel[side * ENDS + e], k = Math.sin(e * 12.9898) * 43758.5453, rnd = k - Math.floor(k);
+      const lag = s[3] ? .16 : 1; const sway = this.calm ? 0 : .010 * Math.sin(t * 2.1 + e * .21) + .006 * Math.sin(t * 3.7 + e * .7);
+      const want = [a[0] + out[0] * .055 + (rnd - .5) * .022, a[1] - .135 - rnd * .035, a[2] + out[2] * .05 + (rnd - .5) * .05 + sway]; for (let c = 0; c < 3; c++) s[c] = mix(s[c], want[c], lag); s[3] = 1;
+      const m = [a[0] + out[0] * .040, a[1] + out[1] * .04 - .018, a[2] + out[2] * .04]; const f = 1 - .10 * rnd;
+      T.add(a[0], a[1], a[2], m[0], m[1], m[2], warp, r, 1); T.add(m[0], m[1], m[2], s[0], s[1], s[2], warp.map(v => v * f), r, 1);
+    }
+    T.upload();
+    const solids = this.pins.map((s, k) => [this.peg, chain(m4.move(s.x, s.y + .005, LINE_Z), m4.rotZ(Math.sin(k * 7.3) * .06), m4.rotY(Math.sin(k * 3.1) * .10))]);
+    return { solids, threads: [T, K], cloths: [{ vao: this.vao, count: this.count, slide: 0, thin: 1, mark: this.mark, holes: !!this.holes?.any, holeScale: this.holeScale }, ...(this.holes?.scraps || []).map(s => ({ vao: s.vao, count: s.count, thin: 1, scrap: s.id, move: s.move }))] };
+  }
+}
+
+/* ═══ 10. Moths ═══════════════════════════════════════════════════════════════
+   The lights go out and your pointer becomes a lamp. Moths come to it, settle
+   on the cloth and eat. (Strictly, grown clothes moths avoid the light and
+   never eat. It is their children who go for the wool. These ones are in a
+   hurry.)
+
+   Holes live in a small map, a few points per thread, that both the picture and
+   the reading use. What the moths have eaten is really gone.                 */
+
+const HU = 3, HV = 4; // hole map points per warp thread, per row
+
+class Holes {
+  constructor(line) {
+    const rows = this.rows = line.rows; this.line = line; this.pegs = line.pins.map(p => p.u * rows); this.scraps = []; this.ids = new Uint8Array(ENDS * rows); this.id = 0; this.w = ENDS * HU; this.h = rows * HV; this.map = new Uint8Array(this.w * this.h); this.any = false; this.share = 0;
+    if (Holes.tex) gl.deleteTexture(Holes.tex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    this.tex = Holes.tex = makeTexture(T_HOLES, this.w, this.h, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.map);
+    if (Holes.idTex) gl.deleteTexture(Holes.idTex); this.idTex = Holes.idTex = makeTexture(T_SCRAPS, ENDS, rows, gl.R8, gl.RED, gl.UNSIGNED_BYTE, this.ids, { filter: gl.NEAREST });
+    this.count = 0;
+  }
+  cedar(U, V) { return U < 8 && this.pegs.some(p => Math.hypot(U, (V - p) * ASPECT) < 8); } // moths cannot stand the pegs
+  bite(U, V, r, seed) {
+    const cx = U * HU, cy = V * HV, R = r * HU, x0 = Math.max(0, Math.floor(cx - R * 1.4 - 2)), x1 = Math.min(this.w, Math.ceil(cx + R * 1.4 + 2)), ry = R * HV / HU / ASPECT, y0 = Math.max(0, Math.floor(cy - ry * 1.4 - 2)), y1 = Math.min(this.h, Math.ceil(cy + ry * 1.4 + 2));
+    if (x0 >= x1 || y0 >= y1) return;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const dx = (x + .5 - cx) / R, dy = (y + .5 - cy) / ry, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx), edge = 1 + .07 * Math.sin(a * 2 + seed) + .07 * Math.sin(a * 3 + seed * 1.9) + .05 * Math.sin(a * 7 + seed * 2.7), m = Math.round(clamp((edge - d) * R / 4 + .5) * 255), o = y * this.w + x;
+      if (m > this.map[o] && !(x < 8 * HU && this.cedar(x / HU, y / HV))) { if (this.map[o] <= 140 && m > 140) this.count++; this.map[o] = m; }
+    }
+    this.upload(y0, y1); this.any = true; this.share = this.count / this.map.length;
+  }
+  upload(y0 = 0, y1 = this.h) { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.activeTexture(gl.TEXTURE0 + T_HOLES); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y0, this.w, y1 - y0, gl.RED, gl.UNSIGNED_BYTE, this.map, y0 * this.w); }
+  mend(k) { let any = false; for (let i = 0; i < this.map.length; i++) if (this.map[i]) { this.map[i] = Math.max(0, this.map[i] * k - 2); if (this.map[i] > 60) any = true; } this.upload(); return any; }
+  // Anything no longer joined to a peg by at least one thread comes down.
+  cutLoose() {
+    const { rows } = this, n = rows * ENDS, seen = new Uint8Array(n), q = new Int32Array(n), gone = i => this.gone(i / ENDS | 0, i % ENDS), out = [];
+    const flood = seeds => { let a = 0, b = 0; for (const s of seeds) if (!seen[s] && !gone(s)) { seen[s] = 1; q[b++] = s; } while (a < b) { const i = q[a++], e = i % ENDS; for (const j of [e > 0 ? i - 1 : -1, e < ENDS - 1 ? i + 1 : -1, i - ENDS, i + ENDS]) if (j >= 0 && j < n && !seen[j] && !gone(j)) { seen[j] = 1; q[b++] = j; } } return q.slice(0, b); };
+    flood(this.pegs.flatMap(p => [-2, -1, 0, 1, 2].flatMap(d => [0, 1, 2].map(e => clamp(Math.round(p) + d, 0, rows - 1) * ENDS + e))));
+    const held = seen.slice(); for (let i = 0; i < n; i++) if (!seen[i] && !gone(i)) out.push(flood([i]));
+    const wipe = c => { let did = false; const r = c / ENDS | 0, e = c % ENDS; for (let y = r * HV; y < (r + 1) * HV; y++) for (let x = e * HU; x < (e + 1) * HU; x++) { const o = y * this.w + x; if (this.map[o] < 255) { if (this.map[o] <= 140) this.count++; this.map[o] = 255; did = true; } } return did; };
+    // fluff at the edge of old holes goes too, once there is no cloth beside it
+    let fluff = false; for (let i = 0; i < n; i++) if (!held[i]) { const e = i % ENDS; let by = false; for (let a = -1; a <= 1 && !by; a++) for (let b = -1; b <= 1; b++) { const j = i + a * ENDS + b; if (e + b >= 0 && e + b < ENDS && j >= 0 && j < n && held[j]) { by = true; break; } } if (!by && gone(i) && wipe(i)) fluff = true; }
+    if (!out.length) { if (fluff) this.upload(); return 0; }
+    let big = 0; for (const cells of out) {
+      if (cells.length > 14 && this.scraps.length < 24) { this.scraps.push(this.scrap(cells)); big = Math.max(big, cells.length); }
+      cells.forEach(wipe);
+    }
+    this.upload(); this.uploadIds(); this.share = this.count / this.map.length; return big;
+  }
+  uploadIds() { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.activeTexture(gl.TEXTURE0 + T_SCRAPS); gl.bindTexture(gl.TEXTURE_2D, this.idTex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ENDS, this.rows, gl.RED, gl.UNSIGNED_BYTE, this.ids); }
+  scrap(cells) { // a copy of that bit of the sheet as it hangs now, free to fall
+    const L = this.line, id = this.id = this.id % 250 + 1; let r0 = 1e9, r1 = 0, e0 = 1e9, e1 = 0; for (const c of cells) { const r = c / ENDS | 0, e = c % ENDS; this.ids[c] = id; r0 = Math.min(r0, r); r1 = Math.max(r1, r); e0 = Math.min(e0, e); e1 = Math.max(e1, e); }
+    const col = r => r / L.rows * (L.nx - 1), row = e => (e + MARGIN) / (ENDS + 2 * MARGIN) * (L.ny - 1), i0 = Math.floor(col(r0)), i1 = Math.min(L.nx - 1, Math.ceil(col(r1 + 1))), j0 = Math.floor(row(e0 - (e0 ? 0 : MARGIN))), j1 = Math.min(L.ny - 1, Math.ceil(row(e1 + 1 + (e1 === ENDS - 1 ? MARGIN : 0)))), v = [], ix = [], w = i1 - i0 + 1;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * L.nx + i) * 11; v.push(...L.v.subarray(o, o + 11)); if (i < i1 && j < j1) { const a = (j - j0) * w + i - i0; ix.push(a, a + w, a + 1, a + 1, a + w, a + w + 1); } }
+    const vb = makeBuffer(new Float32Array(v)), ib = makeBuffer(new Uint32Array(ix), gl.ELEMENT_ARRAY_BUFFER), size = cells.length, rnd = () => Math.random() * 2 - 1;
+    return { id, cells, vb, ib, vao: makeVao(vb, [[0, 3], [1, 3], [2, 3], [3, 2]], ib), count: ix.length, at: L.at((e0 + e1 + 1) / 2, (r0 + r1 + 1) / 2), t: 0, spin: v3.mul([rnd(), rnd() * .7, rnd()], 2.4 / Math.sqrt(1 + size / 500)), drift: rnd() * .25, sway: Math.random() * 6, top: 2.1 + Math.min(1.6, size / 1500) };
+  }
+  fall(dt) {
+    for (const s of this.scraps) {
+      const t = s.t += dt, y = s.top * (t + (Math.exp(-2.6 * t) - 1) / 2.6), x = s.drift * t + .10 * (Math.sin(t * 3 + s.sway) - Math.sin(s.sway)), z = Math.min(.5, t * .35), k = Math.min(1, t * 1.4) * t;
+      s.move = chain(m4.move(s.at[0] + x, s.at[1] - y, s.at[2] + z), m4.rotZ(s.spin[2] * k * .5), m4.rotX(s.spin[0] * k), m4.rotY(s.spin[1] * k), m4.move(-s.at[0], -s.at[1], -s.at[2])); s.done = y > 7;
+    }
+    if (this.scraps.some(s => s.done)) { for (const s of this.scraps) if (s.done) { for (const c of s.cells) if (this.ids[c] === s.id) this.ids[c] = 0; gl.deleteBuffer(s.vb); gl.deleteBuffer(s.ib); gl.deleteVertexArray(s.vao); } this.scraps = this.scraps.filter(s => !s.done); this.uploadIds(); }
+  }
+  gone(row, end) { return this.map[(row * HV + 2) * this.w + end * HU + 1] > 140; }
+}
+
+class Moth {
+  constructor(swarm, lamp) {
+    const a = Math.random() * 6.28; this.swarm = swarm; this.pos = [lamp[0] + Math.cos(a) * 2.6, lamp[1] + Math.sin(a) * 1.6 + .5, LINE_Z + .7]; this.vel = [0, 0, 0]; this.mode = 'fly'; this.t = 1.2 + Math.random() * 2.2;
+    this.seed = Math.random() * 100; this.size = .050 + Math.random() * .022; this.turn = Math.random() * 6; this.flap = 0; this.up = [0, 0, 1]; this.spot = null;
+  }
+  update(dt, lamp, cloth, sound, night) {
+    const s = this.seed, T = this.swarm.time; this.t -= dt;
+    if (this.mode === 'leave') { this.vel = v3.add(this.vel, [Math.cos(s) * 5 * dt, 4.5 * dt, 1.2 * dt]); this.pos = v3.add(this.pos, v3.mul(this.vel, dt)); this.flap += dt * 62; this.turn = Math.atan2(this.vel[1], this.vel[0]); this.gone = (this.away = (this.away || 0) + dt) > 2.2; return; }
+    if (this.mode === 'fly') {
+      const goal = [lamp[0] + Math.sin(T * 1.9 + s) * .42 + Math.sin(T * 4.3 + s * 2) * .16, lamp[1] + Math.cos(T * 1.6 + s * 1.7) * .34 + Math.sin(T * 5.1 + s * 3) * .12, LINE_Z + .30 + .16 * Math.sin(T * 1.3 + s)];
+      const pull = v3.sub(goal, this.pos), jit = [Math.sin(T * 11 + s * 5), Math.cos(T * 13 + s * 7), Math.sin(T * 9 + s)];
+      this.vel = v3.add(v3.mul(this.vel, 1 - 2.4 * dt), v3.add(v3.mul(pull, 7.5 * dt), v3.mul(jit, 3.4 * dt))); this.pos = v3.add(this.pos, v3.mul(this.vel, dt));
+      this.flap += dt * 62; const want = Math.atan2(this.vel[1], this.vel[0]); this.turn += Math.atan2(Math.sin(want - this.turn), Math.cos(want - this.turn)) * Math.min(1, dt * 6);
+      this.up = v3.norm([Math.sin(T * 6 + s) * .5, Math.cos(T * 5 + s) * .4 - .2, 1]);
+      if (this.t < 0 && night > .8) { const h = this.swarm.target(lamp); if (h) { this.spot = h; this.mode = 'land'; this.t = 1.6; } else this.t = .6; }
+    } else if (this.mode === 'land') {
+      const [U, V] = this.spot, at = cloth.at(U, V), to = [at[0], at[1], at[2] + .012], d = v3.sub(to, this.pos), far = Math.hypot(...d);
+      this.vel = v3.add(v3.mul(this.vel, 1 - 6 * dt), v3.mul(d, 34 * dt)); this.pos = v3.add(this.pos, v3.mul(this.vel, dt)); this.flap += dt * 55; this.up = v3.norm(v3.mix(this.up, [0, 0, 1], dt * 5));
+      if (far < .03 || this.t < 0) { this.mode = 'eat'; this.t = 1.3 + Math.random() * 2.1; this.r = 0; this.full = 1.8 + Math.random() ** 2 * 5 + this.swarm.appetite * (.35 + Math.random() * .75); this.turn += (Math.random() - .5); }
+    } else {
+      const [U, V] = this.spot, at = cloth.at(U + Math.sin(T * .9 + s) * this.r * .5, V + Math.cos(T * .7 + s) * this.r * .3); this.pos = [at[0], at[1], at[2] + .014]; this.vel = [0, .3, .8];
+      this.r = Math.min(this.full, this.r + dt * (2.0 + this.swarm.appetite * .55)); cloth.holes.bite(U, V, this.r, s); this.swarm.changed = true;
+      if ((this.bit = (this.bit || .1) - dt) < 0) { this.bit = .22 + sound.dice() * .5; sound.nibble(clamp((this.pos[0] - lamp[0]) * .7, -1, 1)); }
+      this.flap += dt * 5; this.turn += Math.sin(T * 3 + s) * dt * .4;
+      if (this.t < 0) { this.mode = 'fly'; this.t = .5 + Math.random() * 1.4; if (Math.random() < .5) sound.flutter(clamp((this.pos[0] - lamp[0]) * .6, -1, 1), .8); }
+    }
+  }
+  matrix() { // body along +x turned to its heading, wings in the plane facing `up`
+    const c = Math.cos(this.turn), n = Math.sin(this.turn), f = v3.norm([c, n, 0]), up = this.up, r = v3.norm(v3.cross(f, up)), g = v3.cross(up, r), z = this.size;
+    return new Float32Array([g[0] * z, g[1] * z, g[2] * z, 0, up[0] * z, up[1] * z, up[2] * z, 0, r[0] * z, r[1] * z, r[2] * z, 0, ...this.pos, 1]);
+  }
+}
+
+class Swarm {
+  constructor() {
+    const body = new Shape(), wing = new Shape();
+    body.turned([0, 0, 0], [[-.95, 0], [-.85, .07], [-.45, .15], [0, .17], [.22, .19], [.40, .14], [.46, .11], [.60, .12], [.70, .05], [.72, 0]], WOOD, { seg: 12 });
+    for (const s of [-1, 1]) body.turned([.66, .03, s * .10], [[0, .012], [.5, .007], [.52, 0]], DARK, { seg: 5, lift: x => x * .3 });
+    // one side's wings, lying in the x-z plane; the other side is mirrored
+    const leaf = (pts, slot, y) => { const o = v3.mul(pts.reduce((a, b) => v3.add(a, b)), 1 / pts.length), k = wing.v.length / 10; wing.vert([o[0], y + .02, o[2]], [0, 1, 0], o, slot); for (const p of pts) wing.vert([p[0], y, p[2]], [0, 1, 0], p, slot); for (let i = 0; i < pts.length; i++) wing.i.push(k, k + 1 + i, k + 1 + (i + 1) % pts.length); };
+    const curve = (ctrl, n = 7) => { const out = []; for (let i = 0; i < ctrl.length; i++) { const [p0, p1, p2, p3] = [-1, 0, 1, 2].map(d => ctrl[(i + d + ctrl.length) % ctrl.length]); for (let t = 0; t < n; t++) { const u = t / n; out.push([0, 1].map(k => .5 * (2 * p1[k] + (p2[k] - p0[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * u ** 3))); } } return out.map(p => [p[0], 0, p[1]]); };
+    const dot = (x, z, r) => Array.from({ length: 12 }, (_, i) => [x + Math.cos(i / 12 * 6.283) * r, 0, z + Math.sin(i / 12 * 6.283) * r]);
+    leaf(curve([[-.12, .05], [-.38, .45], [-.92, .82], [-1.12, .62], [-.98, .26], [-.55, .05]]), PAPER, -.02);
+    leaf(curve([[.34, .06], [.52, .60], [.60, 1.18], [.42, 1.46], [.02, 1.30], [-.30, .74], [-.16, .12]]), PAINT, 0);
+    leaf(curve([[.47, .92], [.44, 1.24], [.24, 1.30], [-.06, 1.10], [-.20, .84], [.08, .98]]), METAL, .035);
+    leaf(dot(.24, .66, .115), DARK, .045); leaf(dot(.26, .67, .045), PAINT, .058);
+    this.body = body.done(); this.wing = wing.done(); this.list = []; this.time = 0; this.appetite = 0; this.changed = false; this.on = false; this.next = 0;
+    this.slots = [linHex('#e8d6ae'), linHex('#8d6a45'), linHex('#a27a4c'), linHex('#caa873'), linHex('#dcc598'), linHex('#3a2618')].flat();
+  }
+  start(cloth) { this.on = true; this.cloth = cloth; this.next = .9; this.appetite = 0; if (!cloth.holes) { cloth.holes = new Holes(cloth); cloth.holeScale = [1 / ENDS, 1 / cloth.rows]; } }
+  stop() { this.on = false; for (const m of this.list) m.mode = 'leave'; }
+  target(lamp) { // somewhere uneaten, in the light
+    const c = this.cloth; let best = null, bd = 9;
+    for (let i = 0; i < 26; i++) { const U = Math.random() * ENDS, V = Math.random() * c.rows; if (U < 13 || c.holes.gone(V | 0, U | 0)) continue; const p = c.at(U, V), d = Math.hypot(p[0] - lamp[0], p[1] - lamp[1]) + Math.random() * .16; if (d < bd) { bd = d; best = [U, V]; } }
+    return bd < .95 ? best : null;
+  }
+  update(dt, lamp, sound, night) {
+    this.time += dt; this.appetite = Math.min(8, this.appetite + dt * .17);
+    if (this.on && night > .6 && (this.next -= dt) < 0 && this.list.length < clamp(this.cloth.rows / 20, 5, 16)) { this.list.push(new Moth(this, lamp)); this.next = this.list.length < 4 ? .45 : 1.1; sound.flutter((Math.random() - .5) * 1.6, 1); }
+    for (const m of this.list) m.update(dt, lamp, this.cloth, sound, night); this.list = this.list.filter(m => !m.gone);
+    if (this.changed && (this.check = (this.check || 0) - dt) < 0) { this.check = .3; const n = this.cloth.holes.cutLoose(); if (n > 60) sound.flop(Math.min(1, n / 2500)); }
+  }
+  solids() {
+    const out = [];
+    for (const m of this.list) {
+      const M = m.matrix(), a = m.mode === 'eat' ? .16 + .14 * Math.sin(m.flap) : .25 + .95 * Math.sin(m.flap);
+      out.push([this.body, M, this.slots]);
+      for (const s of [1, -1]) out.push([this.wing, chain(M, m4.scale(1, 1, s), m4.rotX(-a)), this.slots]);
+    }
+    return out;
+  }
+}
+
+/* ═══ 11. Pictures ════════════════════════════════════════════════════════════
+   The cloth is laid flat on the paper and photographed from straight above by
+   the same renderer that draws the page, one tile at a time.                  */
+
+class Camera {
+  constructor(stage, cloth) { this.stage = stage; this.cloth = cloth; this.threads = new Threads(ENDS * 8 + 8); }
+  lay(rows, warp, holes) { // a sheet that has not been ironed quite flat, and its fringe combed out
+    const L = rows * ROW, H = 2 + MARGIN * 2 * PITCH, z0 = WALL + .035, y0 = this.y = 6, nx = Math.max(8, Math.round(L * 9)), ny = 18, v = [], idx = [], T = this.threads;
+    const h = (x, y) => .010 * Math.sin(x * 2.1 + y * 1.3 + .6) * Math.sin(y * 2.2 - x * .7) + .006 * Math.sin(x * 4.7 - y * 3.1), e = .01;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const x = (i / nx - .5) * L, y = (.5 - j / ny) * H, n = v3.norm([-(h(x + e, y) - h(x, y)) / e, -(h(x, y + e) - h(x, y)) / e, 1]);
+      v.push(x, y0 + y, z0 + h(x, y) * .6, ...n, 0, -1, 0, -MARGIN + j / ny * (ENDS + 2 * MARGIN), i / nx * rows);
+    }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, c = a + nx + 1; idx.push(a, c, a + 1, a + 1, c, c + 1); }
+    if (this.vb) { gl.deleteBuffer(this.vb); gl.deleteBuffer(this.ib); gl.deleteVertexArray(this.vao); }
+    this.vb = makeBuffer(new Float32Array(v)); this.ib = makeBuffer(new Uint32Array(idx), gl.ELEMENT_ARRAY_BUFFER); this.vao = makeVao(this.vb, [[0, 3], [1, 3], [2, 3], [3, 2]], this.ib); this.count = idx.length;
+    T.clear();
+    for (const s of [-1, 1]) for (let i = 0; i < ENDS; i++) {
+      if (holes?.gone(s < 0 ? 0 : rows - 1, i)) continue;
+      const q = Math.sin(i * 12.9898 + s) * 43758.5453, a = q - Math.floor(q), b = (a * 17.31) % 1, len = PITCH * (FRINGE - 2.6 * a), bend = (b - .5) * PITCH * 2.6 + Math.sin(i * .23 + s) * PITCH * .8, y = y0 + 1 - (i + .5) * PITCH;
+      let p = [s * (L / 2 - PITCH * .3), y, z0 + .004];
+      for (let k = 1; k <= 4; k++) { const t = k / 4, n = [s * (L / 2 + len * t), y + bend * t * t, z0 - .024 * ease(t * 1.4)]; T.add(...p, ...n, warp.map(c => c * (1 - .08 * a)), PITCH * .35, 1); p = n; }
+    }
+    T.upload(); this.wide = L + 2 * (FRINGE + BORDER) * PITCH; this.high = 2 + 2 * (BORDER + 1) * PITCH;
+  }
+  async shoot({ rows, light, warp, holes, holeScale, max = 8000, area = 15e6 }, step = () => { }) {
+    this.lay(rows, warp, holes); const { stage, cloth, wide, high, y: y0 } = this;
+    const px = Math.min(10 / PITCH, max / Math.max(wide, high), Math.sqrt(area / (wide * high))), W = Math.floor(wide * px), H = Math.floor(high * px), S = Math.min(1024, gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+    const buf = (format, samples) => { const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, format, S, S); return r; };
+    const frame = parts => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); for (const [at, r] of parts) gl.framebufferRenderbuffer(gl.FRAMEBUFFER, at, gl.RENDERBUFFER, r); return f; };
+    const n = Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), made = [buf(gl.RGBA8, n), buf(gl.DEPTH_COMPONENT24, n), buf(gl.RGBA8, 0)], many = frame([[gl.COLOR_ATTACHMENT0, made[0]], [gl.DEPTH_ATTACHMENT, made[1]]]), one = frame([[gl.COLOR_ATTACHMENT0, made[2]]]);
+    const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H; const ctx = canvas.getContext('2d'), raw = new Uint8Array(S * S * 4), vp = stage.vp;
+    const scene = { solids: [], threads: [this.threads], cloths: [{ vao: this.vao, count: this.count, slide: 0, thin: 0, holes: !!holes?.any, holeScale }] }, half = S / px / 2;
+    for (let ty = 0; ty < H; ty += S) for (let tx = 0; tx < W; tx += S) {
+      const cx = -wide / 2 + (tx + S / 2) / px, cy = y0 + high / 2 - (ty + S / 2) / px;
+      stage.draw({ eye: [cx, cy, WALL + 5], at: [cx, cy, WALL], ortho: [-half, half, -half, half, 1, 8] }, { ...light, centre: [cx, cy, WALL], half: [half + .5, half + .5] }, scene, cloth, { fbo: many, w: S, h: S });
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, many); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, one); gl.blitFramebuffer(0, 0, S, S, 0, 0, S, S, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, one); gl.readPixels(0, 0, S, S, gl.RGBA, gl.UNSIGNED_BYTE, raw); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const img = new ImageData(S, S); for (let y = 0; y < S; y++) img.data.set(raw.subarray((S - 1 - y) * S * 4, (S - y) * S * 4), y * S * 4); for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
+      ctx.putImageData(img, tx, ty); stage.vp = vp; step(); await new Promise(r => setTimeout(r));
+    }
+    for (const r of made) gl.deleteRenderbuffer(r); gl.deleteFramebuffer(many); gl.deleteFramebuffer(one);
+    return canvas;
+  }
+}
+
+/* ═══ 12. The page ════════════════════════════════════════════════════════════ */
+
+const ADA = 'we may say most aptly that the Analytical Engine weaves algebraical patterns just as the Jacquard-loom weaves flowers and leaves.';
+const $ = id => document.getElementById(id), root = document.documentElement;
+
+const BASKETS = [
+  { id: 'market', accent: '#c4243f', name: 'Market day', paper: '#c9b9d9', paint: '#bba6d0', warp: '#e4d9c2', line: '#2a2350', ink: '#2a2350', yarns: ['#c4243f', '#1f6a94', '#e8871a', '#4f7a34', '#efb91f', '#7b3f86'], notes: [71, 69, 66, 64, 62, 57, 50, 45] },
+  { id: 'midnight', accent: '#c0476a', name: 'Midnight', paper: '#27357d', paint: '#2f409a', warp: '#2b3a86', line: '#f3ecd9', ink: '#eef0ff', yarns: ['#f0e8d8', '#8fc3e8', '#f2a7b4', '#e9c75a', '#c9d4ff', '#7fd0b5'], notes: [70, 68, 63, 62, 60, 55, 48, 43] },
+  { id: 'marigold', accent: '#c9301f', name: 'Marigold', paper: '#efa92b', paint: '#e39a1c', warp: '#f3e9d2', line: '#5a1530', ink: '#4a1028', yarns: ['#c9301f', '#1d6e73', '#e4578a', '#2f5a9c', '#8a3b1e', '#d9741a'], notes: [74, 72, 69, 67, 64, 60, 53, 48] },
+  { id: 'rose', accent: '#b3163a', name: 'Rose garden', paper: '#e9a3a4', paint: '#dc8f93', warp: '#f2e6d6', line: '#214a3c', ink: '#3d1226', yarns: ['#b3163a', '#2f7a55', '#e46a3c', '#7a2350', '#f2c14a', '#3f6fa3'], notes: [73, 71, 68, 66, 64, 59, 52, 47] },
+];
+const WOODCOL = linHex('#d6aa78'), STEEL = [.55, .55, .58], BLACK = [.05, .05, .06];
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sorry = t => { $('sorry').textContent = t; $('sorry').hidden = false; document.documentElement.classList.add('broken'); };
+let stage; try { stage = new Stage($('stage')); } catch (e) { sorry('This loom is drawn with WebGL 2, which this browser does not offer or has switched off. It runs in any current Chrome, Edge, Firefox or Safari.'); throw e; }
+$('stage').addEventListener('webglcontextlost', () => sorry('The graphics card let go of the loom. Reload the page to pick it up again.'));
+const cloth = new Cloth(Math.min(screen.width, screen.height) < 600 ? 8 : 10, 1024), loom = new Loom(), sound = new Sound(), line = new WashLine(), weaver = new Weaver(loom, cloth, sound), swarm = new Swarm();
+weaver.calm = line.calm = calm;
+
+const state = {
+  mode: 'loom', blend: 0, night: 0, dark: false, basket: null, text: '', made: null, dirty: true, redress: false,
+  zoom: 1, zoomTo: 1, off: [0, 0], offTo: [0, 0], ptr: null, ptrT: -9, lamp: [0, LINE_Y - 1, LINE_Z + .50], playing: null, mending: false, hover: -1, now: 0,
+};
+let look = null, lookFrom = null, lookT = 1;
+
+const dyes = b => ({ paper: linHex(b.paper), paint: linHex(b.paint), warp: linHex(b.warp), yarns: [...b.yarns, b.line].map(linHex) });
+function useBasket(b, first) {
+  state.basket = b; const r = document.documentElement.style, light = parseInt(b.warp.slice(1, 3), 16) > 128;
+  for (const [k, v] of Object.entries({ paper: b.paper, ink: b.ink, accent: b.accent, warp: light ? b.warp : b.line, 'label-ink': light ? b.line : b.paper })) r.setProperty('--' + k, v);
+  lookFrom = first ? null : look; look = dyes(b); lookT = first ? 1 : 0;
+  cloth.colours({ warp: look.warp, yarns: look.yarns.flat() }); sound.tune(b.notes); state.dirty = true;
+}
+
+/* ── The loom as you find it ─────────────────────────────────────────────── */
+const KEEP_HEAD = 3, hems = n => Array.from({ length: n }, () => ({ kind: HEM, byte: 255, yarn: -1, word: -1, ch: -1 }));
+const headRows = weaveText('', { open: true, head: KEEP_HEAD }).rows.length;
+function dressLoom(first) { // someone was here before you and left the end of their cloth on the loom
+  const old = weaveText(ADA, { open: true, head: 3 }), N = 130, cut = old.rows.length - N, fresh = weaveText(state.text, { open: true, head: KEEP_HEAD });
+  const under = first ? [...plain(4), ...old.rows.slice(-N), ...hems(2), ...plain(5)] : plain(130);
+  const border = fresh.rows.slice(0, headRows), long = fresh.rows.length > headRows + 40; weaver.dress(calm || long ? [...under, ...border] : under, calm || long ? [] : border);
+  if (long) { const most = fresh.rows.slice(headRows, -36); weaver.want(most); for (const r of most) cloth.push(r); weaver.good = cloth.rows.length; loom.slide = cloth.rows.length; }
+  state.sampleWords = first ? old.words.map(w => ({ ...w, r0: w.r0 - cut + 4, r1: w.r1 - cut + 4, sample: true })).filter(w => w.r0 > 4) : [];
+  loom.bare = weaver.asleep = false; retext();
+}
+function retext() {
+  const t = weaveText(state.text, { open: true, head: KEEP_HEAD }), d = weaver.keep - headRows;
+  weaver.want(t.rows.slice(headRows)); state.words = t.words.map(w => ({ ...w, r0: w.r0 + d, r1: w.r1 + d })); state.chars = t.chars; state.dirty = true;
+}
+
+/* ── Camera ───────────────────────────────────────────────────────────────── */
+const FOV = 25 * Math.PI / 180, TANF = Math.tan(FOV / 2);
+function fitView(at, dir, points, rect, W, H) { // stand just far enough back for every point to fall inside rect
+  const box = d => {
+    const vp = m4.mul(m4.persp(FOV, W / H, .1, 60), m4.look(v3.add(at, v3.mul(dir, d)), at)); let a = 9, b = -9, c = 9, e = -9;
+    for (const p of points) { const q = m4.apply(vp, p), x = q[0] / q[3], y = q[1] / q[3]; a = Math.min(a, x); b = Math.max(b, x); c = Math.min(c, y); e = Math.max(e, y); } return [a, b, c, e];
+  };
+  const w = (rect.r - rect.l) / W * 2, h = (rect.b - rect.t) / H * 2; let lo = 2.4, hi = 40;
+  for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2, q = box(m); (q[1] - q[0] > w || q[3] - q[2] > h) ? lo = m : hi = m; }
+  const q = box(hi); return { at, dir, dist: hi, shift: [(rect.l + rect.r) / W - 1 - (q[0] + q[1]) / 2, 1 - (rect.t + rect.b) / H - (q[2] + q[3]) / 2] };
+}
+function loomView(W, H) {
+  const tall = clamp((H / W - .75) / .9), el = mix(48, 60, tall) * Math.PI / 180, room = W > 1000 ? 178 : W > 560 ? 112 : 10, pts = [];
+  for (const s of [-1.29, 1.29]) pts.push([s, -.075, BEAM + .08], [s, -.20, BEAM + .08], [s, .56, -1.15]);
+  return { ...fitView([0, -.05, .15], [0, Math.sin(el), Math.cos(el)], pts, { l: room, r: W - room, t: W > 760 ? 14 : 58, b: H - ($('bench').offsetHeight || 168) - 14 }, W, H), reach: [1, .8] };
+}
+function lineView(W, H) {
+  const top = W > 760 ? 78 : 60, bottom = H - ($('rail').offsetHeight || 168) - 18, h = Math.max(120, bottom - top), pad = Math.min(60, W * .05);
+  const full = line.len + .7, wide = Math.min(full, Math.max((W - pad * 2) / h * 2.62 * 2.1, 1.7)), pts = [];
+  for (const s of [-wide / 2, wide / 2]) pts.push([s, LINE_Y + .12, LINE_Z], [s, LINE_Y - 2.34, LINE_Z]);
+  return { ...fitView([0, LINE_Y - 1.1, LINE_Z], v3.norm([0, .015, 1]), pts, { l: pad, r: W - pad, t: top, b: bottom }, W, H), reach: [full / 2, 1.25], wide };
+}
+// look closer, and slide about; offsets are measured across the picture in world units
+function limitOffset(o, z, base) { const wide = base.wide ? base.wide / 2 : 1.25, x = Math.max(0, base.reach[0] - wide / z + (z > 1.02 ? .1 : 0)), y = base.reach[1] * (1 - 1 / z); return [clamp(o[0], -x, x), clamp(o[1], -y, y)]; }
+function aim(base, z, o) {
+  const right = v3.norm(v3.cross([0, 1, 0], base.dir)), up = v3.cross(base.dir, right), at = v3.add(base.at, v3.add(v3.mul(right, o[0]), v3.mul(up, o[1])));
+  return { eye: v3.add(at, v3.mul(base.dir, base.dist / z)), at, shift: base.shift, fov: FOV };
+}
+const mixView = (a, b, t) => ({ eye: v3.mix(a.eye, b.eye, t), at: v3.mix(a.at, b.at, t), fov: FOV, shift: [mix(a.shift[0], b.shift[0], t), mix(a.shift[1], b.shift[1], t)] });
+function across(x, y, base) { return [(x / innerWidth * 2 - 1 - base.shift[0]) * TANF * innerWidth / innerHeight, (1 - y / innerHeight * 2 - base.shift[1]) * TANF]; }
+function zoomAt(x, y, k) {
+  const b = state.base, z = clamp(state.zoomTo * k, 1, 7), q = across(x, y, b), d = b.dist * (1 / state.zoomTo - 1 / z);
+  state.offTo = limitOffset([state.offTo[0] + q[0] * d, state.offTo[1] + q[1] * d], z, b); state.zoomTo = z; state.dirty = true;
+}
+function slideBy(dx, dy) { const b = state.base, k = b.dist / state.zoomTo * 2 * TANF / innerHeight; state.offTo = limitOffset([state.offTo[0] - dx * k, state.offTo[1] + dy * k], state.zoomTo, b); state.dirty = true; }
+
+function lightFor(t, L, view, wide, night) {
+  const paper = L.paper, lum = v3.dot(paper, [.3, .55, .15]), dark = clamp((.16 - lum) / .13), cx = t > .5 ? view.at[0] : 0, half = mix(2.9, clamp(wide / 2 / state.zoom + 1.3, 2.4, 9), t);
+  const day = 1 - ease(night * 1.8), lamp = ease((night - .45) / .5), sun = mix(1, .92, t) * mix(1, 1.28, dark) * day, sky = mix(1, 1.35, dark) * mix(1, 1.28, t);
+  return {
+    sun: v3.norm(v3.mix(v3.norm([-.64, .74, -.22]), v3.norm([-.50, .46, .73]), t)), sky: v3.norm(v3.mix([.05, 1, .12], [.1, .55, .83], t)), centre: v3.mix([0, 0, -.2], [cx, LINE_Y - 1.1, LINE_Z - .3], t), half: [half, half],
+    spread: mix(.050, .060, t), skySize: mix(.34, .5, t), sunCol: [1.36, 1.29, 1.17].map(v => v * sun), skyCol: [.40, .40, .47].map((v, i) => v * sky * mix([.035, .045, .105][i], 1, day)), bounce: paper.map((v, i) => (v * .52 + .02) * mix([.03, .035, .075][i], 1, day)),
+    exposure: 1, paper, pool: t < .5 ? [-.5, 0, 0, .60] : [cx - 1, LINE_Y - .6, WALL, .70], byLamp: night > .5, lamp: [...state.lamp, lamp * .50], lampCol: [1, .63, .29],
+    slots: [L.paint, WOODCOL, STEEL, L.yarns[0], paper, BLACK].flat(),
+  };
+}
+
+// How plain paper looks where the words stand; their halo has to match it.
+function paperAt(light, n, at) {
+  const nl = Math.max(0, v3.dot(n, light.sun)) ** 1.12, up = v3.dot(n, light.sky) * .5 + .5, d = v3.sub(at, light.pool), dim = mix(1.06, light.pool[3], ease((Math.hypot(d[0] * .21, d[1] * .24, d[2] * .24) - .2) / .8));
+  return 'rgb(' + light.paper.map((v, i) => { let c = v * dim * (light.sunCol[i] * nl + mix(light.bounce[i], light.skyCol[i], up)); c = c * (1 + c * .12) / (1 + c * .55) * 1.18; return Math.round(255 * clamp(c <= .0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - .055)); }).join() + ')';
+}
+let halo = '';
+
+/* ── Words beside the cloth, and the letter in the shafts ─────────────────── */
+stage.pxAt = p => { const a = stage.project(p), b = stage.project([p[0] + .1, p[1], p[2]]); return Math.hypot(a[0] - b[0], a[1] - b[1]) * 10; };
+const bandEls = new Map();
+function placeBands(show) {
+  const seen = new Set();
+  if (show > .02 && !loom.bare && innerWidth >= 560) for (const w of [...state.sampleWords, ...state.words]) {
+    const top = Math.min(w.r1, cloth.rows.length - 1), z = (loom.slide - (w.r0 + top + 1) / 2) * ROW;
+    if (top < w.r0 || z > BEAM - .02 || z < 0) continue;
+    const key = (w.sample ? 's' : 'u') + w.r0; seen.add(key); let el = bandEls.get(key);
+    if (!el) { el = document.createElement('span'); $('bands').append(el); bandEls.set(key, el); }
+    if (el._t !== w.text) el.textContent = el._t = w.text;
+    const at = [-1.325, -.05, z], p = stage.project(at), k = stage.pxAt(at) / 330, fade = clamp((BEAM - .02 - z) / .16) * clamp(z / .02 + .4) * show;
+    el.style.transform = `translate(${p[0]}px,${p[1]}px) translate(-100%,-50%) scale(${clamp(k, innerWidth > 760 ? .68 : .86, 1.35).toFixed(3)})`; el.style.opacity = fade.toFixed(2);
+  }
+  for (const [k, el] of bandEls) if (!seen.has(k)) { el.remove(); bandEls.delete(k); }
+}
+const bitsEl = $('bits'), bigEl = bitsEl.firstElementChild, bitEls = [...bitsEl.querySelectorAll('i')]; let bitsOn = 0;
+weaver.onRow = (row, undo) => {
+  if (row.kind !== PICK || row.ch < 0 || row.part === 'back' || undo) return;
+  const c = state.chars[row.ch]; bigEl.textContent = c === ' ' ? '␣' : c === '\n' ? '↵' : c; bitsOn = 1;
+  bitEls.forEach((el, s) => { const u = row.byte >> s & 1; el.textContent = u; el.classList.toggle('up', !!u); });
+};
+function placeBits(show) {
+  const o = innerWidth < 560 ? 0 : show * bitsOn; bitsEl.style.opacity = o; if (o < .02) return;
+  const X = 1.355, size = clamp(stage.pxAt([X, .4, -.9]) * .044, 11, 20); let my = 0, mx = 0;
+  bitEls.forEach((el, s) => { const p = stage.project([X, .37 + loom.lift[s] * LIFT * .35, shaftZ(s)]); el.style.transform = `translate(${p[0].toFixed(1)}px,${p[1].toFixed(1)}px) translate(0,-50%)`; el.style.fontSize = size + 'px'; my += stage.project([X, .37, shaftZ(s)])[1] / 8; mx = Math.max(mx, p[0]); });
+  bigEl.style.transform = `translate(${(mx + size + 8).toFixed(1)}px,${my.toFixed(1)}px) translate(0,-54%)`;
+}
+
+/* ── Text ─────────────────────────────────────────────────────────────────── */
+const field = $('text'), MAXROWS = Math.min(960, cloth.max - 64), rowsFor = t => weaveText(t, { head: 4 }).rows.length;
+function takeText() {
+  let t = field.value; if (rowsFor(t) > MAXROWS) { const c = [...t]; while (c.length && rowsFor(c.join('')) > MAXROWS) c.splice(-Math.max(1, c.length >> 5)); t = field.value = c.join(''); }
+  state.text = t; const left = Math.max(0, Math.floor((MAXROWS - rowsFor(t)) / 2.4));
+  $('hint').textContent = !t ? 'Each letter is one throw of the shuttle.' : left < 2 ? 'That is all the warp there is.' : left < 40 ? `Nearly out of warp. Room for about ${left} more letters.`
+    : /\S\s/u.test(t) ? 'Backspace unpicks. Cut it off when it says what you want.' : 'Press space and the loom weaves the word back again.';
+  if (!CSS.supports('field-sizing', 'content')) { field.style.height = 'auto'; field.style.height = field.scrollHeight + 'px'; }
+}
+field.addEventListener('input', () => { state.copy = null; takeText(); retext(); sound.wake(); });
+addEventListener('keydown', e => {
+  sound.wake(); if (document.querySelector('dialog[open]')) return;
+  if (state.mode === 'line') { if (e.key === 'Escape') toLoom(); return; }
+  const a = document.activeElement, idle = !a || a === document.body || a === $('stage');
+  if (a === field || e.metaKey || e.ctrlKey || (!idle && (e.key.length > 1 || e.key === ' '))) return;
+  if (e.key.length === 1 || e.key === 'Backspace') field.focus();
+});
+
+/* ── Off the loom ─────────────────────────────────────────────────────────── */
+function hangUp(made, text) {
+  state.made = made; line.holes = null; line.mark = null; cloth.load(made.rows); line.hang(made.rows.length); if (calm) line.settle(5);
+  state.zoomTo = 1; state.offTo = [-99, 0]; state.lost = null; state.ruined = false; showReading();
+}
+function cut() {
+  if (state.mode === 'line') return;
+  sound.wake(); sound.snip(); state.mode = 'line'; state.redress = false; loom.bare = weaver.asleep = true; $('bench').hidden = true; $('rail').hidden = false; field.blur();
+  hangUp(weaveText(state.text.trim() ? state.text : ADA)); state.off = [0, 0];
+}
+function toLoom() {
+  stopPlay(); lights(true); state.mode = 'loom'; state.redress = true; state.zoomTo = 1; state.offTo = [0, 0]; $('rail').hidden = true; $('bench').hidden = false; line.mark = null; line.grab = null; field.focus({ preventScroll: true });
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+function showReading() {
+  const box = $('reading'), { chars, words, rows } = state.made; box.textContent = ''; state.charEls = []; let at = 0;
+  words.forEach((w, i) => {
+    if (w.ch0 > at) box.append(chars.slice(at, w.ch0).join(''));
+    const s = document.createElement('span'); s.dataset.w = i; for (let c = w.ch0; c <= w.ch1; c++) { const e = document.createElement('i'); e.textContent = chars[c]; state.charEls[c] = e; s.append(e); } box.append(s); at = w.ch1 + 1;
+  });
+  $('facts').textContent = `${plural(words.length, 'word')}, ${plural(chars.filter(c => /\S/u.test(c)).length, 'letter')}, ${rows.filter(r => r.kind === PICK).length} throws of the shuttle. ${line.len + .8 > lineView(innerWidth, innerHeight).wide + .2 ? 'It runs off the edge, so drag the wall to follow it.' : matchMedia('(hover: none)').matches ? 'Pull at it, or pinch to see the threads.' : 'Pull at it, or scroll in to see the threads.'}`;
+  buttons();
+}
+function buttons() {
+  $('moths').textContent = state.dark ? 'Shoo the moths out' : 'Let the moths in'; $('darn').hidden = !(line.holes?.any && !state.mending && !state.ruined); $('play').textContent = state.playing ? 'Stop' : 'Play it';
+}
+function wordAt(V) { const r = Math.floor(V), i = state.made.words.findIndex(w => r >= w.r0 && r <= w.r1); return i; }
+function point(i) { // light up a word in the sentence and in the cloth together
+  if (state.hover === i) return; state.hover = i; for (const s of $('reading').querySelectorAll('span')) s.classList.toggle('on', +s.dataset.w === i);
+  const w = state.made?.words[i]; if (!state.playing) line.mark = w ? [w.r0, w.r1 + 1, .32, 0] : null;
+}
+
+/* ── Playing the cloth ────────────────────────────────────────────────────── */
+const TEMPO = 10.5; // rows a second
+function play(from = 0, to = state.made.rows.length) {
+  if (state.playing) return stopPlay(); sound.wake();
+  state.playing = { r: from, shown: from, to, before: 0, t0: null, wait: 0 }; buttons();
+}
+function stopPlay() { if (!state.playing) return; state.playing = null; line.mark = null; state.hover = -2; point(-1); buttons(); }
+function playTick(dt) {
+  const p = state.playing; if (!p) return; const live = sound.ready, clock = live ? sound.ctx.currentTime : state.now;
+  if (p.t0 === null) { if (!live && sound.on && (p.wait += dt) < .5) return; p.t0 = clock + .08 - p.r / TEMPO; }
+  while (p.r < p.to && p.t0 + p.r / TEMPO < clock + .13) {
+    const row = state.made.rows[p.r]; if (row.kind === PICK && rowAlive(p.r)) { sound.strum(row.byte, { gain: row.part === 'back' ? .72 : 1, before: p.before, down: row.part === 'back', when: Math.max(0, p.t0 + p.r / TEMPO - clock) }); p.before = row.byte; } else p.before = 0; p.r++;
+  }
+  const at = Math.floor((clock - p.t0) * TEMPO); if (at >= p.to) return stopPlay();
+  if (at !== p.shown && at >= 0) { p.shown = at; line.mark = [at, at + 1, 1.3, 0]; const i = wordAt(at); for (const s of $('reading').querySelectorAll('span')) s.classList.toggle('on', +s.dataset.w === i); }
+  const b = state.base; if (b?.wide && b.reach[0] * 2 > b.wide / state.zoomTo + .1) state.offTo = limitOffset([(at / state.made.rows.length - .5) * line.span, state.offTo[1]], state.zoomTo, b);
+}
+const rowAlive = r => { if (!line.holes?.any) return true; for (let e = 0; e < ENDS; e += 2) if (!line.holes.gone(r, e)) return true; return false; };
+
+/* ── Moths ────────────────────────────────────────────────────────────────── */
+function lights(on) {
+  if (state.dark === !on) return; state.dark = !on; document.documentElement.classList.toggle('night', state.dark);
+  if (state.dark) { state.zoomTo = 1; swarm.start(line); line.grab = null; } else { swarm.stop(); if (line.holes?.any) { swarm.changed = false; measure(); } } buttons();
+}
+// Which letters can still be read? A letter survives while every one of its eight
+// shafts still shows somewhere along either of its rows, and the key does too.
+function measure() {
+  const { rows, chars } = state.made, H = line.holes, cell = (r, e) => !rows[r] || H.gone(r, e) ? 0 : lifted(rows[r], e) ? 1 : -1;
+  const read = readCloth(cell, rows.length), bits = chars.map(() => ({}));
+  rows.forEach((row, r) => { if (row.ch < 0) return; const m = bits[row.ch]; let b = m[row.nth || 0] || 0; if (read) for (let e = 0; e < ENDS && b !== 255; e++) if (read.shaftOf[e] >= 0 && !H.gone(r, e)) b |= 1 << read.shaftOf[e]; m[row.nth || 0] = b; });
+  state.lost = new Set(chars.map((c, i) => /\s/u.test(c) || Object.values(bits[i]).every(b => b === 255) ? -1 : i).filter(i => i >= 0)); state.keyGone = !read;
+  state.charEls.forEach((el, i) => el.classList.toggle('gone', state.lost.has(i)));
+  const pc = Math.round(H.share * 100), n = state.lost.size; state.ruined = n >= chars.filter(c => /\S/u.test(c)).length;
+  $('facts').textContent = pc < 1 ? 'Moths come to the light. Your pointer is the lamp.' : `${pc}% eaten. ` + (state.ruined ? state.keyGone && pc < 90 ? 'They have had the diamonds, and without the key nobody can read the rest.' : 'There is nothing left to read, or to darn.' : n ? `${plural(n, 'letter')} gone for good.` : 'Every letter can still be read.');
+}
+function darn() { // weave back whatever can still be read
+  lights(true); stopPlay(); measure(); sound.wake(); sound.mended(); const made = state.made, chars = made.chars.map((c, i) => state.lost.has(i) ? '_' : c), text = chars.join(''), n = state.lost.size, next = weaveText(text);
+  if (state.text.trim() || n) { state.text = text; field.value = text; takeText(); }
+  const same = next.rows.length === made.rows.length; state.mending = same; state.made = next;
+  if (same) cloth.load(next.rows); else hangUp(next); showReading();
+  $('facts').textContent = n ? `Darned. ${plural(n, 'letter')} could not be read, so there is a gap in ${n === 1 ? 'its' : 'their'} place.` : 'Darned, from nothing but the threads that were left.';
+}
+
+/* ── A picture to keep ─────────────────────────────────────────────────────── */
+const camera = new Camera(stage, cloth);
+function takePicture(opt) { // always by daylight, whatever the moths are doing
+  const rows = state.made.rows.length, light = lightFor(1, look, { at: [0, 0, 0] }, 4, 0);
+  Object.assign(light, { sun: v3.norm([-.50, .52, .62]), pool: [0, 0, 0, 1.06], spread: .05 });
+  return camera.shoot({ rows, light, warp: look.warp, holes: line.holes?.any ? line.holes : null, holeScale: line.holeScale, ...opt });
+}
+
+async function showPicture() {
+  const b = $('save'); if (b.disabled) return; b.disabled = true; b.textContent = 'Laying it flat'; stopPlay();
+  try {
+    await new Promise(r => setTimeout(r, 30)); const c = await takePicture(), px = c.getContext('2d').getImageData(4, 4, 1, 1).data, ratio = c.width / c.height, img = $('shot');
+    state.shot = await new Promise(r => c.toBlob(r, 'image/jpeg', .92)); if (img.src) URL.revokeObjectURL(img.src); img.src = URL.createObjectURL(state.shot); await img.decode().catch(() => { });
+    img.alt = `Woven cloth that says: ${state.made.chars.join('')}`; $('picture').style.setProperty('--sheet', `rgb(${px[0]},${px[1]},${px[2]})`); $('picture').style.setProperty('--ink', state.basket.ink);
+    img.style.cssText = ratio < 1.7 ? `height:min(52dvh,${Math.round(560 / Math.max(ratio, .8))}px);width:auto;max-width:100%;object-fit:contain` : `width:max(100%,${Math.round(190 * ratio)}px);height:auto`;
+    $('kept').textContent = tip; $('picture').showModal();
+  } finally { b.disabled = false; b.textContent = 'Save a picture'; }
+}
+
+/* ── Files out ────────────────────────────────────────────────────────────── */
+// On claude.ai the page may only hand files over through the viewer's own prompt; opened from disk it can save by itself.
+const inFrame = !!window.claude?.use, vault = inFrame ? window.claude.use('downloads').catch(() => null) : Promise.resolve({ async save({ filename, data }) { const a = document.createElement('a'), u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/plain' })); a.href = u; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(u), 9e3); return { status: 'saved' }; } });
+let tip = '', asked = false; vault.then(v => { asked = true; if (!v) { $('keep').hidden = $('wif').hidden = true; tip = 'To keep it, right-click the picture, or press and hold it.'; $('kept').textContent = tip; } });
+const PLAIN = { ł: 'l', ø: 'o', đ: 'd', ß: 'ss', æ: 'ae', œ: 'oe', ı: 'i' }; // letters with no accent to take off
+const fileName = () => state.made.chars.join('').toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/[łøđßæœı]/g, c => PLAIN[c]).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 5).join('-').slice(0, 48).replace(/-$/, '') || 'cloth';
+async function save(filename, data, tell, done) {
+  if (!asked) tell('One moment.');
+  try { const v = await vault; if (!v) throw 0; await v.save({ filename, data }); tell(done); }
+  catch (e) { tell(e?.code === 'declined' ? 'Not saved.' : e?.code === 'rate_limited' ? 'There is already a file waiting for your answer.' : 'This view cannot save files. Open the page in a browser to save.'); }
+}
+$('save').addEventListener('click', showPicture);
+$('keep').addEventListener('click', () => save(fileName() + '.jpg', state.shot, t => $('kept').textContent = t, 'Saved.'));
+$('wif').addEventListener('click', () => { const b = state.basket, t = weaveFile(state.made, state.made.chars.join(''), { warp: b.warp, yarns: b.yarns, line: b.line });
+  save(fileName() + (inFrame ? '.wif.txt' : '.wif'), t, m => $('facts').textContent = m, inFrame ? 'Saved as text. Take the .txt off its name and weaving programs will open it.' : 'Saved. Weaving programs will open it.'); });
+
+/* ── Cloth in, from a picture ─────────────────────────────────────────────── */
+async function copyFrom(file) {
+  if (!file) return; const say = t => $('hint').textContent = t; if (state.mode === 'line') toLoom(); state.copy = null; say('Looking for the diamonds.');
+  let got = null; try {
+    const bmp = await createImageBitmap(file), k = Math.min(1, 8192 / Math.max(bmp.width, bmp.height), Math.sqrt(16e6 / (bmp.width * bmp.height))), c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); await new Promise(r => setTimeout(r, 30)); got = readPicture(x.getImageData(0, 0, c.width, c.height));
+  } catch { say('That file does not open as a picture.'); return; }
+  const gap = /[\x00-\x09\x0b-\x1f\x7f\ufffd]/, chars = [...(got?.text.trimEnd() || '')], lost = chars.filter(c => gap.test(c)).length, text = chars.map(c => gap.test(c) ? '_' : c).join('');
+  if (!text.trim() || lost > chars.filter(c => /\S/u.test(c)).length * .6) { say('No cloth to read in that picture. It needs a diamond border, because that is the key.'); return; }
+  if (got.px < 1.9 && lost > 2) { say('That picture is too small to follow every thread. Try the full-size one.'); return; }
+  const ycc = h => { const [r, g, b] = hexRgb(h).map(v => v * 255), Y = r * .3 + g * .59 + b * .11; return [(b - Y) * .85, (r - Y) * 1.05]; }, far = (a, c) => Math.hypot(a[1] - c[0], a[2] - c[1]);
+  const best = BASKETS.map(b => [far(got.paper, ycc(b.paper)) + far(got.warp, ycc(b.warp)), b]).sort((a, b) => a[0] - b[0])[0]; if (best[0] < 90) chooseBasket(best[1]);
+  field.value = ''; takeText(); retext(); field.blur(); state.copy = { chars: [...text], i: 0, t: 0, lost, thin: got.gone > .6 }; say('Copying it out.');
+}
+function copyTick(dt) { // the loom types it out for you, no faster than it can weave
+  const c = state.copy; if (!c || state.mode !== 'loom' || state.blend > .1) return; c.t += dt * (weaver.left > 14 ? 0 : c.chars.length > 160 ? 60 : 18); let n = Math.floor(c.t); if (!n) return; c.t -= n;
+  while (n-- > 0 && c.i < c.chars.length) field.value += c.chars[c.i++]; takeText(); retext(); $('hint').textContent = 'Copying it out.';
+  if (c.i >= c.chars.length) { state.copy = null; $('hint').textContent = c.lost ? `Copied, with ${plural(c.lost, 'gap')} where the threads were past reading.` : c.thin ? 'Copied from what little was left, so check it for slips.' : 'Copied, letter for letter, from the picture.'; }
+}
+$('file').addEventListener('change', e => { copyFrom(e.target.files[0]); e.target.value = ''; });
+addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) { e.preventDefault(); copyFrom(f); } });
+let over = 0; const holds = e => [...(e.dataTransfer?.types || [])].includes('Files');
+addEventListener('dragenter', e => { if (holds(e)) { over++; document.documentElement.classList.add('dropping'); } });
+addEventListener('dragleave', e => { if (holds(e) && --over <= 0) { over = 0; document.documentElement.classList.remove('dropping'); } });
+addEventListener('dragover', e => { if (holds(e)) e.preventDefault(); });
+addEventListener('drop', e => { if (!holds(e)) return; e.preventDefault(); over = 0; document.documentElement.classList.remove('dropping'); for (const d of document.querySelectorAll('dialog[open]')) d.close(); copyFrom(e.dataTransfer.files[0]); });
+
+/* ── How it works: a weaver's draft of one of your own words ──────────────── */
+function drawDraft() {
+  const words = weaveText(state.text).words.filter(w => /^[\x21-\x7e]{2,7}$/.test(w.text)), word = words.length ? words[words.length - 1].text : 'moth', rows = weaveText(word).rows.filter(r => r.word === 0), N = 29, S = 14, L = 166, top = 8 * 9 + 16, b = state.basket;
+  const put = (x, y, w, h, fill, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"${extra}/>`; let o = '';
+  for (let e = 0; e < N; e++) { o += `<line x1="${L + (e + .5) * S}" x2="${L + (e + .5) * S}" y1="0" y2="${top - 4}" stroke="var(--ink)" stroke-opacity=".2"/>` + put(L + e * S + 3.5, (7 - THREADING[e]) * 9 + 1, S - 7, 7, 'var(--ink)', ' rx="1.5"'); }
+  rows.forEach((r, i) => { const y = top + i * S * 1.5;
+    o += `<text x="12" y="${y + 16}" font-size="19" font-weight="800" text-anchor="middle"></text>` + [...Array(8).keys()].map(s => { const u = r.byte >> 7 - s & 1; return `<text x="${38 + s * 15}" y="${y + 15.5}" font-size="14" text-anchor="middle" font-weight="${u ? 800 : 400}" fill-opacity="${u ? 1 : .62}">${u}</text>`; }).join('');
+    o += put(L, y, N * S, S * 1.5, b.warp); for (let e = 0; e < N; e++) { if (lifted(r, e)) { o += `<line x1="${L + (e + .5) * S}" x2="${L + (e + .5) * S}" y1="${y}" y2="${y + S * 1.5}" stroke="${b.line}" stroke-opacity=".16" stroke-width="1"/>`; continue; } let k = e; while (k + 1 < N && !lifted(r, k + 1)) k++; o += put(L + e * S + .7, y + 1.6, (k - e + 1) * S - 1.4, S * 1.5 - 3.2, b.yarns[r.yarn], ' rx="5"'); e = k; } });
+  const svg = $('draft'); svg.setAttribute('viewBox', `0 0 ${L + N * S} ${top + rows.length * S * 1.5}`); svg.innerHTML = o; svg.setAttribute('aria-label', `Weaving draft of the word ${word}`);
+  const chars = [...word]; [...svg.querySelectorAll('text[font-size="19"]')].forEach((t, i) => t.textContent = chars[i < chars.length ? i : 2 * chars.length - 2 - i]);
+  $('draft-says').textContent = `“${word}”, the way a weaver would draw it. The zigzag on top says which shaft each thread hangs on. Every row below is one letter, its eight bits, and what they do to the threads.`;
+}
+$('how').addEventListener('click', () => { drawDraft(); $('about').showModal(); $('about').scrollTop = 0; });
+for (const d of document.querySelectorAll('dialog')) { d.querySelector('.close').addEventListener('click', () => d.close()); d.addEventListener('click', e => { if (e.target !== d) return; const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close(); }); }
+
+/* ── Pointer ──────────────────────────────────────────────────────────────── */
+// Seen whole, the cloth is there to be pulled. Seen close, a drag moves you along it instead.
+const canvas = $('stage'), touches = new Map(), close = () => state.zoomTo > 1.25; let drag = null, lastEnd = null;
+canvas.addEventListener('pointerdown', e => {
+  sound.wake(); canvas.setPointerCapture(e.pointerId); touches.set(e.pointerId, [e.clientX, e.clientY]); state.ptr = [e.clientX, e.clientY]; state.ptrT = state.now;
+  if (touches.size === 2) { drag = null; line.grab = null; return; }
+  if (state.mode === 'line' && state.blend > .9 && !state.dark && !close()) { const h = line.pick(e.clientX, e.clientY, stage); if (h) { line.hold(h); if (line.grab) { drag = { grab: h, d: line.p[2] }; canvas.style.cursor = 'grabbing'; return; } } }
+  drag = { x: e.clientX, y: e.clientY, moved: 0 }; if (close() && !state.dark) canvas.style.cursor = 'grabbing';
+});
+canvas.addEventListener('pointermove', e => {
+  const was = touches.get(e.pointerId); state.ptr = [e.clientX, e.clientY]; state.ptrT = state.now; state.ptrNew = true;
+  if (touches.size === 2 && was) { const [a, b] = [...touches.entries()].map(([id, p]) => id === e.pointerId ? null : p).filter(Boolean).concat([[e.clientX, e.clientY]]); const d0 = Math.hypot(was[0] - a[0], was[1] - a[1]), d1 = Math.hypot(b[0] - a[0], b[1] - a[1]); slideBy((b[0] - was[0]) / 2, (b[1] - was[1]) / 2); if (d0 > 5) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d1 / d0); }
+  else if (drag && !drag.grab && was) { slideBy(e.clientX - was[0], e.clientY - was[1]); drag.moved += Math.abs(e.clientX - was[0]); }
+  if (was) touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (state.mode === 'loom') strumWarp(e.clientX, e.clientY);
+});
+function letGo(e) { touches.delete(e.pointerId); if (drag) canvas.style.cursor = close() && !state.dark ? 'grab' : ''; state.ptrNew = true; drag = null; line.grab = null; if (e.type === 'pointerup' && state.mode === 'loom') field.focus({ preventScroll: true }); }
+canvas.addEventListener('pointerup', letGo); canvas.addEventListener('pointercancel', letGo); canvas.addEventListener('pointerleave', () => { lastEnd = null; if (state.mode === 'line') point(-1); });
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) slideBy(-(e.deltaX || e.deltaY), 0); else zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .0022))); }, { passive: false });
+function strumWarp(x, y) { // the warp is a harp: run the pointer across it
+  const { eye, dir } = stage.ray(x, y), w = (.02 - eye[1]) / dir[1], X = eye[0] + dir[0] * w, Z = eye[2] + dir[2] * w;
+  if (Z > -.01 || Z < shaftZ(0) + .06 || Math.abs(X) > 1.0) { lastEnd = null; return; }
+  const e = clamp(Math.floor((X + 1) / PITCH), 0, ENDS - 1); if (lastEnd !== null && e !== lastEnd) {
+    const step = Math.sign(e - lastEnd), n = Math.abs(e - lastEnd), skip = Math.max(1, Math.ceil(n / 4));
+    for (let k = 1; k <= n; k++) { const q = lastEnd + step * k; loom.hand[q] = 1; loom.handT[q] = 0; if (k % skip === 0 && sound.ready) sound.play(sound.strings[THREADING[q]], { gain: .16, pan: endX(q) * .7, wet: .6, when: k / n * .02 }); }
+    weaver.idle = Math.min(weaver.idle, .56); state.dirty = true;
+  }
+  lastEnd = e;
+}
+
+/* ── Frame ────────────────────────────────────────────────────────────────── */
+let last = 0, quality = Math.min(devicePixelRatio || 1, 2), slow = 0;
+function frame(ms) {
+  requestAnimationFrame(frame); const now = ms / 1000, raw = now - last; last = now;
+  if (raw > .026 && raw < .2 && document.visibilityState === 'visible') { if (++slow > 50 && quality > .8) { quality = Math.max(.8, quality - .25); slow = 0; } } else slow = Math.max(0, slow - 1);
+  tick(Math.min(raw, .05));
+}
+function tick(dt) {
+  const W = innerWidth, H = innerHeight, goal = state.mode === 'loom' ? 0 : 1; state.now += dt;
+  state.blend = calm ? goal : clamp(state.blend + Math.sign(goal - state.blend) * dt / 1.5); const t = ease(state.blend);
+  state.night = clamp(state.night + (state.dark ? 1 : -1) * dt / 1.3); if (lookT < 1) lookT = Math.min(1, lookT + dt / .6);
+  if (state.redress && state.blend < .55) { state.redress = false; line.len = 0; dressLoom(false); }
+  copyTick(dt); if (state.blend < 1) { weaver.update(dt); loom.fade(dt); }
+  bitsOn = weaver.idle > 2.2 ? Math.max(0, bitsOn - dt * 1.6) : bitsOn;
+  const resting = state.mode === 'loom' && state.blend === 0 && weaver.still && !state.copy && lookT >= 1 && bitsOn <= 0 && !loom.humming && Math.abs(state.zoom - state.zoomTo) < .001;
+  if (resting && !state.dirty) return; state.dirty = false;
+
+  root.classList.toggle('near', close()); stage.resize(quality); const showLine = state.blend > 0 && line.len > 0, a = loomView(W, H), b = showLine ? lineView(W, H) : a, base = state.base = state.mode === 'line' && showLine ? b : a;
+  state.offTo = limitOffset(state.offTo, state.zoomTo, base); if (state.blend < .5 && state.mode === 'line') state.off = [...state.offTo];
+  const k = calm ? 1 : 1 - Math.exp(-dt * 11), kz = calm ? 1 : 1 - Math.exp(-dt * 14); state.zoom *= Math.pow(state.zoomTo / state.zoom, kz); state.off = state.off.map((v, i) => mix(v, state.offTo[i], state.playing ? 1 - Math.exp(-dt * 3) : k));
+  const view = mixView(state.mode === 'loom' ? aim(a, state.zoom, state.off) : aim(a, 1, [0, 0]), state.mode === 'line' ? aim(b, state.zoom, state.off) : aim(b, 1, [0, 0]), t);
+  const L = lookFrom && lookT < 1 ? { paper: v3.mix(lookFrom.paper, look.paper, ease(lookT)), paint: v3.mix(lookFrom.paint, look.paint, ease(lookT)), warp: v3.mix(lookFrom.warp, look.warp, ease(lookT)), yarns: look.yarns } : look;
+
+  if (showLine) {
+    if (stage.vp && state.ptr) { // the hand and the lamp follow the pointer
+      const { eye, dir } = stage.ray(...state.ptr);
+      if (drag?.grab && line.grab) line.grab.to = v3.add(eye, v3.mul(dir, drag.grab.w * .97));
+      else if (state.mode === 'line' && state.blend > .9 && state.ptrNew && !state.dark && !state.playing && !drag) { const h = line.pick(...state.ptr, stage); point(h ? wordAt(h.V) : -1); canvas.style.cursor = h || close() ? 'grab' : ''; state.ptrNew = false; }
+      if (state.dark && state.now - state.ptrT < 5) { const w = (LINE_Z + .50 - eye[2]) / dir[2]; state.lampTo = v3.add(eye, v3.mul(dir, w)); }
+    }
+    if (state.dark && (state.now - state.ptrT >= 5 || !state.lampTo)) state.lampTo = [Math.sin(state.now * .23) * Math.min(line.span * .38, base.wide * .4) + state.off[0], LINE_Y - 1.05 + Math.sin(state.now * .37) * .55, LINE_Z + .50];
+    if (state.lampTo) state.lamp = v3.mix(state.lamp, state.lampTo, 1 - Math.exp(-dt * 9));
+    line.wind = mix(.8, .28, state.night); line.update(dt); if (state.night > 0 || swarm.list.length) swarm.update(dt, state.lamp, sound, state.night); if (state.night > .5) sound.crickets(dt, state.night); line.holes?.fall(dt);
+    if (swarm.changed && !state.mending && state.now - (state.measured || 0) > .3) { state.measured = state.now; swarm.changed = false; measure(); buttons(); }
+    if (state.mending && !line.holes?.mend(Math.exp(-dt * 3.2))) { state.mending = false; line.holes = null; buttons(); }
+    playTick(dt);
+  }
+  const light = lightFor(t, L, view, b.wide || 4, state.night), scene = { solids: [], threads: [], cloths: [] }, add = s => { for (const k in scene) scene[k].push(...s[k]); };
+  if (t < .999) add(loom.scene(L.warp, L.yarns[Math.max(0, weaver.bob)], [L.paint, WOODCOL, STEEL, L.yarns[0], L.paper, BLACK]));
+  if (showLine) { add(line.scene(L.warp, light.slots)); scene.solids.push(...swarm.solids()); }
+  stage.draw(view, light, scene, cloth);
+  const h = t < .5 ? paperAt(light, [0, 1, 0], [0, FLOOR, 2.2]) : paperAt(light, [0, 0, 1], [view.at[0], LINE_Y - 3, WALL]); if (h !== halo) root.style.setProperty('--wall', halo = h);
+  const glow = $('lamp'); glow.style.opacity = light.byLamp ? ease((state.night - .5) / .4) : 0; if (light.byLamp) { const p = stage.project(state.lamp); glow.style.transform = `translate(${p[0]}px,${p[1]}px)`; } const show = state.mode === 'loom' ? 1 - t * 3 : 0; placeBands(show); placeBits(show);
+}
+
+/* ── Controls ─────────────────────────────────────────────────────────────── */
+$('yarns').insertAdjacentHTML('beforeend', BASKETS.map((b, i) => `<label title="${b.name}"><input type="radio" name="yarn" value="${b.id}" ${i ? '' : 'checked'} aria-label="${b.name}"><span style="background:linear-gradient(${b.yarns.slice(0, 5).map((c, k) => `${c} ${k * 20}% ${k * 20 + 20}%`).join(',')})"></span></label>`).join(''));
+$('yarns').addEventListener('change', e => useBasket(BASKETS.find(b => b.id === e.target.value)));
+function chooseBasket(b) { document.querySelector(`#yarns [value=${b.id}]`).checked = true; if (b !== state.basket) useBasket(b); }
+$('sound').addEventListener('click', () => { const on = !sound.on; sound.mute(!on); $('sound').textContent = on ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', on); });
+$('cut').addEventListener('click', cut); $('back').addEventListener('click', toLoom); $('play').addEventListener('click', () => play()); $('moths').addEventListener('click', () => { sound.wake(); lights(state.dark); }); $('darn').addEventListener('click', darn);
+$('reading').addEventListener('pointerover', e => { const s = e.target.closest('span'); if (!state.playing && !state.dark) point(s ? +s.dataset.w : -1); });
+$('reading').addEventListener('pointerleave', () => point(-1));
+$('reading').addEventListener('click', e => { const s = e.target.closest('span'); if (s && !state.dark) { stopPlay(); const w = state.made.words[+s.dataset.w]; play(w.r0, w.r1 + 1); } });
+addEventListener('resize', () => state.dirty = true); document.fonts?.ready.then(() => state.dirty = true);
+
+// a dark page starts with the midnight yarns, until you pick your own
+const night = matchMedia('(prefers-color-scheme: dark)'), darkPage = () => root.dataset.theme ? root.dataset.theme === 'dark' : night.matches; let picked = false;
+const follow = () => { if (!picked && state.basket !== BASKETS[+darkPage()]) chooseBasket(BASKETS[+darkPage()]); };
+new MutationObserver(follow).observe(root, { attributeFilter: ['data-theme'] }); night.addEventListener('change', follow);
+$('yarns').addEventListener('change', () => picked = true);
+
+useBasket(BASKETS[+darkPage()], true); $('yarns').querySelectorAll('input')[+darkPage()].checked = true; dressLoom(true);
+// a new version of the page reloads it for everyone; whatever was being typed comes back
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ text: state.text, basket: picked ? state.basket.id : '' }));
+const recall = d => { if (d?.basket) { picked = true; chooseBasket(BASKETS.find(b => b.id === d.basket) || state.basket); } if (d?.text && !state.text) { field.value = d.text; takeText(); dressLoom(false); } };
+hot?.ready ? hot.ready(recall) : recall(hot?.data);
+requestAnimationFrame(frame);
+
+// for the console, if you like to look behind the cloth
+window.__sc = { takePicture, readPicture, state, stage, cloth, loom, weaver, line, sound, swarm, tick, useBasket, BASKETS, field, weaveText, readCloth, cut, toLoom, lights, darn, play, measure, copyFrom };
+
+}
+</script>
+</body>
+</html>

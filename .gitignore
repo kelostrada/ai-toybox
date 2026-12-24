@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+*.key
+*.pem
+*.p12
+.htpasswd
+node_modules/
+__pycache__/
+*.pyc
+.venv/

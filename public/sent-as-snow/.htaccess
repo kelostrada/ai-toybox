@@ -1,0 +1,1 @@
+RedirectMatch 301 ^/ai/sent-as-snow$ https://api.kelostrada.pl/ai/sent-as-snow/

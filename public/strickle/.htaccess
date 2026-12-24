@@ -1,0 +1,2 @@
+# Without its last slash the address would otherwise go round by plain http first.
+RedirectMatch 301 ^/ai/strickle$ https://api.kelostrada.pl/ai/strickle/

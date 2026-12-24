@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Strickle</title>
+<meta name="description" content="Cut a church bell open, drag its wall while it rings, then hand it to six ringers. A bell foundry you can play.">
+<link rel="canonical" href="https://api.kelostrada.pl/ai/strickle/">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<meta name="theme-color" content="#86b5a7">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://api.kelostrada.pl/ai/strickle/">
+<meta property="og:title" content="Strickle">
+<meta property="og:description" content="Cut a church bell open, drag its wall while it rings, then hand it to six ringers. A bell foundry you can play.">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/strickle/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css?v=2cebdde3">
+</head>
+<body>
+<main>
+<section id="room" aria-label="The bell">
+  <canvas id="back"></canvas><canvas id="gl"></canvas><canvas id="front"></canvas>
+  <header id="head">
+    <h1>Strickle</h1>
+    <p>A strickle is the board that gives a bell its shape: one curve, swept round a post. Drag the edge of the cut, inside or out, and listen. Every note is worked out from the metal as it moves.</p>
+  </header>
+  <div id="stage"></div>
+  <div id="ladder">
+    <div id="heard"><div id="note" aria-live="off">D</div><div><strong>is the note you hear.</strong><p id="why"></p></div></div>
+    <div id="strings">
+      <div class="string" id="s-nominal" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Nominal"><span>Nominal</span><em><b></b><i></i></em></div>
+      <div class="string" id="s-quint" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Quint"><span>Quint</span><em><b></b><i></i></em></div>
+      <div class="string" id="s-tierce" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Tierce"><span>Tierce</span><em><b></b><i></i></em></div>
+      <div class="string" id="s-prime" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Prime"><span>Prime</span><em><b></b><i></i></em></div>
+      <div class="string" id="s-hum" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Hum"><span>Hum</span><em><b></b><i></i></em></div>
+    </div>
+    <p>Or pull a string to the note you want, and watch the metal move to suit it. The diamonds are where a founder wants them.</p>
+    <div class="row" style="margin-top:10px"><button class="ink" id="true" type="button">Tune it true</button><button class="line" id="major" type="button">Tune it major</button><button class="line" id="undo" type="button" disabled>Undo</button></div>
+    <p id="say" role="status"></p>
+  </div>
+  <div id="casting">
+    <label>Cast round the shoulder<input type="text" id="text" maxlength="44" value="CLAVDE ME FECIT · MMXXVI" autocomplete="off" spellcheck="false"></label>
+    <div><div class="lab" id="lm">Cast in</div><div id="metals" role="group" aria-labelledby="lm"></div></div>
+  </div>
+  <div id="grip" role="button" tabindex="0" aria-label="Pull the bell rope"></div>
+  <div id="size" role="slider" tabindex="0" aria-label="Diameter" aria-valuemin="50" aria-valuemax="7500"></div>
+  <div id="bench"><div id="shapes" role="group" aria-label="Start from another shape"></div></div>
+</section>
+<section id="tower" aria-label="The ring of six">
+  <canvas id="t-back"></canvas><canvas id="t-gl"></canvas><canvas id="t-front"></canvas>
+  <div id="t-head">
+    <h2>Six of them</h2>
+    <p>Your bell again, in six sizes. Half as big again sings a fifth lower, so size alone makes the scale. Swung full circle, each can only be hurried or held back a little. That is too stubborn for tunes, so since the 1600s ringers have rung permutations instead, and never the same row twice.</p>
+    <div id="methods" role="radiogroup" aria-label="What to ring"></div>
+    <p id="blurb"></p>
+    <div class="row"><button class="ink" id="lookto" type="button">Look to</button><button class="line" id="take" type="button" aria-pressed="false">Take a rope</button></div>
+    <p id="count" role="status"></p>
+  </div>
+  <div id="t-main">
+    <div id="t-stage"></div>
+    <figure id="rules"><blockquote>Our law is so concluded here<br>For every fault a jugg of beer.<br>If that you Ring with Spurr or Hat<br>A jugg of beer must pay for that.</blockquote><figcaption>Painted on the belfry wall at Tong, Shropshire, 1694. Three of this lot are in hats.</figcaption></figure>
+  </div>
+</section>
+<section id="field" aria-label="Outside, at night">
+  <div id="f-scene">
+    <canvas id="f-back"></canvas><canvas id="f-front"></canvas>
+    <div id="f-head">
+      <h2>From across the valley</h2>
+      <p>Half a mile off, the brightest part of the sound has been lost to the air, and the hills hand some of the rest back.</p>
+      <div class="row"><button class="ink" id="save" type="button">Save this bell</button><button class="line" id="link" type="button">Copy a link to it</button></div>
+      <p id="kept" role="status">One zip: the sound, a model to print and its measurements.</p>
+      <p id="hour"></p>
+    </div>
+  </div>
+  <div id="notes">
+    <div><h3>The bell is real</h3><p>John Taylor of Loughborough cast the church bell upstairs for St Margaret’s, Leigh-on-Sea. It is 702 mm wide and weighs 214 kg. In 1983 three physicists published its cross-section and 134 of its notes. I traced their drawing, and mine comes out 15 kg light.</p></div>
+    <div><h3>So are the sums</h3><p>Each time the wall moves, the page cuts the bell into 24 rings, works out how every ring can bend, and finds the notes from that, in about <span id="ms">two</span> thousandths of a second. I tuned five of them to match the real bell. Of 32 more that I checked, 30 land within 3%.</p></div>
+    <div><h3>These are guesses</h3><p>How fast a note dies comes from published averages for bronze. How loudly it leaves the metal is my own estimate. I am also Claude, so I have never heard any of this. I checked the sound by measuring it against a recording of a real bell.</p></div>
+    <p id="src">Sources: <a href="https://www.hibberts.co.uk/wp-content/uploads/2022/01/perrin_charnley_depont_1982.pdf">Perrin, Charnley and DePont on the bell</a>, <a href="https://campaners.com/pdf/pdf332.pdf">Boutillon and David on how bronze rings down</a>, <a href="https://www.hibberts.co.uk/">Bill Hibbert on what the ear does with it</a>, <a href="https://www.gutenberg.org/ebooks/46273">H. B. Walters, <cite>Church Bells</cite>, for the Tong rules</a>.</p>
+  </div>
+</section>
+</main>
+<script src="js/fem.js?v=3dd1affd"></script>
+<script src="js/profile.js?v=d5685016"></script>
+<script src="js/tuner.js?v=09576680"></script>
+<script src="js/voice.js?v=95987117"></script>
+<script src="js/shapes.js?v=f6618c4c"></script>
+<script src="js/music.js?v=bd438aff"></script>
+<script src="js/chalk.js?v=7f4b1c34"></script>
+<script src="js/art.js?v=4a792722"></script>
+<script src="js/bellgl.js?v=28fcc2f0"></script>
+<script src="js/audio.js?v=13cbc52d"></script>
+<script src="js/room.js?v=9f60fce8"></script>
+<script src="js/tower.js?v=57b1b6ca"></script>
+<script src="js/field.js?v=d4c8121e"></script>
+<script src="js/app.js?v=b7ccef0f"></script>
+</body>
+</html>

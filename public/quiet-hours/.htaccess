@@ -1,0 +1,3 @@
+# Without its trailing slash Apache would send people to plain http first.
+RedirectMatch 301 ^/ai/quiet-hours$ https://api.kelostrada.pl/ai/quiet-hours/
+Options -Indexes

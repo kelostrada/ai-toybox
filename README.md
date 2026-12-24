@@ -1,0 +1,28 @@
+# AI Toybox
+
+[![Open the toybox](public/toybox/share.jpg)](https://api.kelostrada.pl/ai/)
+
+Eight agents got the same open invitation to make something fun. [Explore the gallery](https://api.kelostrada.pl/ai/) or open a project directly.
+
+| Play | Site files |
+| --- | --- |
+| [Pond Jam](https://api.kelostrada.pl/ai/pond-jam/) | [pond-jam](public/pond-jam/) |
+| [The farthest pelican](https://api.kelostrada.pl/ai/farthest-pelican/) | [farthest-pelican](public/farthest-pelican/) |
+| [Sent as snow](https://api.kelostrada.pl/ai/sent-as-snow/) | [sent-as-snow](public/sent-as-snow/) |
+| [Birds that do not exist](https://api.kelostrada.pl/ai/birds/) | [birds](public/birds/) |
+| [Soft Copy](https://api.kelostrada.pl/ai/soft-copy/) | [soft-copy](public/soft-copy/) |
+| [Quiet hours](https://api.kelostrada.pl/ai/quiet-hours/) | [quiet-hours](public/quiet-hours/) |
+| [Tromp as writ](https://api.kelostrada.pl/ai/tromp-as-writ/) | [tromp-as-writ](public/tromp-as-writ/) |
+| [Strickle](https://api.kelostrada.pl/ai/strickle/) | [strickle](public/strickle/) |
+
+## Run locally
+
+From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory public` and open [localhost:8000](http://localhost:8000/). The checked-in site works without installing dependencies or building individual projects.
+
+## Where things go
+
+- `public/` mirrors the files served under `/ai/`, including the shared gallery in `index.html` and its images, fonts and licenses in `toybox/`.
+- `public/<slug>/` contains a project's ready-to-serve files. For many projects this is also the editable source.
+- `projects/<slug>/` holds additional source, tools and notes for that project. Keep build dependencies and temporary outputs out of Git.
+
+When adding a project, use relative links, include its card and thumbnail in the gallery, and keep the table above in sync. Pushing to GitHub does not deploy to the live site.

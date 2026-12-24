@@ -1,0 +1,3 @@
+# Behind the tunnel Apache only ever sees plain http, so without this rule it would
+# send /ai/soft-copy (no slash) to an http:// address. Go straight to https instead.
+RedirectMatch 301 ^/ai/soft-copy$ https://api.kelostrada.pl/ai/soft-copy/

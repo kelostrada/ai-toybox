@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sent as snow</title>
+<meta name="description" content="Write a letter and it freezes into a snow crystal. The page can read the words back from nothing but a picture of it.">
+<link rel="icon" href="icon.png?v=0c65a5e510">
+<link rel="apple-touch-icon" href="icon.png?v=0c65a5e510">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sent as snow">
+<meta property="og:description" content="Write a letter and it freezes into a snow crystal. The page can read the words back from nothing but a picture of it.">
+<meta property="og:url" content="https://api.kelostrada.pl/ai/sent-as-snow/">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/sent-as-snow/preview.jpg?v=1bb51dc5ce">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A white snow crystal, lit on deep blue">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="A letter-writing toy made of ice. You type a message and a snow crystal grows out of it, one ring for every character, so the crystal is the message. The page can read the words back from nothing but a picture of the flake, even a screenshot. Catch falling flakes to read the letters in them, or write one, save the picture and send it. White crystals on deep blue, red, green, violet or orange. Also a secret message, cipher, snowflake generator and generative art.">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Brygada+1918:ital,wght@0,400..700;1,400..700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&display=swap&text=%E9%9B%AA%E3%81%AE%E7%B5%90%E6%99%B6%E3%81%AF%E3%80%81%E5%A4%A9%E3%81%8B%E3%82%89%E9%80%81%E3%82%89%E3%82%8C%E3%81%9F%E6%89%8B%E7%B4%99%E3%81%A7%E3%81%82%E3%82%8B%E3%81%A8%E3%81%84%E3%81%86%E3%81%93%E3%81%A8%E3%81%8C%E5%87%BA%E6%9D%A5%E3%82%8B%E3%80%82%E3%81%9D%E3%81%97%E3%81%A6%E4%B8%AD%E6%96%87%E5%8F%A5%E5%BD%A2%E5%8F%8A%E3%81%B3%E6%A8%A1%E6%A7%98%E6%9A%97%E5%8F%B7%E6%9B%B8%E3%81%8B%E3%82%8C%E3%81%A6%E3%81%84%E3%82%8B">
+<style>
+/* The whole page is lit by one lamp. Changing the lamp changes these three. */
+@property --g0 { syntax: '<color>'; inherits: true; initial-value: #2f4cc4 }
+@property --g1 { syntax: '<color>'; inherits: true; initial-value: #17288a }
+@property --dry { syntax: '<color>'; inherits: true; initial-value: #13236f }
+:root { color-scheme: dark; --vh: 100svh; --pad: max(4vw, 20px, calc(50vw - 650px)); --soft: rgb(255 255 255 / .82); transition: --g0 1s, --g1 1s, --dry 1s }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--g1); color: #fff; font: 400 17px/1.5 "Brygada 1918", "Iowan Old Style", "Palatino Linotype", Georgia, serif; overflow-x: clip; -webkit-text-size-adjust: 100% }
+h1, h2, p, figure, fieldset { margin: 0; padding: 0; border: 0 }
+h1, h2 { font-weight: 500; line-height: 1.08; text-wrap: balance }
+a { color: inherit; text-underline-offset: .18em }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+:focus-visible { outline: 2px solid #fff; outline-offset: 4px; border-radius: 3px }
+
+/* First screen */
+.sky { --s: min(100%, calc(var(--vh) - 108px)); position: relative; isolation: isolate; overflow: clip; min-height: max(100svh, 600px); display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1.22fr) minmax(0, 1fr); column-gap: clamp(24px, 4vw, 72px); padding: 0 var(--pad) 28px;
+  background: radial-gradient(circle var(--gr, 60vh) at var(--gx, 32%) var(--gy, 52%), var(--g0), color-mix(in srgb, var(--g1) 10%, var(--g0)) 20%, color-mix(in srgb, var(--g1) 35%, var(--g0)) 40%, color-mix(in srgb, var(--g1) 65%, var(--g0)) 60%, color-mix(in srgb, var(--g1) 90%, var(--g0)) 80%, var(--g1)) }
+header { grid-column: 1 / -1; z-index: 3; display: flex; justify-content: space-between; align-items: center; min-height: 76px }
+h1 { font-size: 25px; font-weight: 600 }
+.stage { grid-area: 2 / 1; place-self: center; position: relative; z-index: 2; width: var(--s); aspect-ratio: 1; pointer-events: none }
+.stage canvas { position: absolute; display: block }
+#ice { inset: -15%; width: 130%; height: 130% }
+/* An opened picture is seen through a round window that stays over the crystal, whatever else is in the picture */
+.lens { position: absolute; inset: -7% }
+.lens.on { -webkit-mask-image: radial-gradient(circle closest-side, #000 91%, transparent); mask-image: radial-gradient(circle closest-side, #000 91%, transparent) }
+#photo { left: calc(7% / 1.14); top: calc(7% / 1.14); transform-origin: 0 0; transition: opacity .6s }
+#photo.move { transition: opacity .6s, transform .7s cubic-bezier(.3, .8, .2, 1) }
+.aim { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: #fff; stroke-width: .35; opacity: 0; transform: scale(1.35) rotate(18deg); transition: opacity .5s, transform .8s cubic-bezier(.2, .8, .2, 1) }
+.aim.on { opacity: .75; transform: none }
+.side { grid-area: 2 / 2; align-self: center; z-index: 3; max-width: 33rem }
+#words { min-height: 13.5rem; display: grid; align-content: end; margin-bottom: 20px }
+.sealed h2 { font-size: clamp(36px, 4.1vw, 58px); margin-bottom: 18px }
+.sealed p { max-width: 27rem; font-size: 19px }
+.letter, .write > * { font-size: var(--fs, 40px); line-height: 1.24; font-weight: 500; white-space: pre-wrap; overflow-wrap: anywhere; letter-spacing: 0 }
+.letter span, .mirror span { border-radius: 3px; transition: opacity .25s, background-color .25s }
+.letter span.new { animation: thaw .5s }
+@keyframes thaw { from { opacity: 0 } }
+.later span { opacity: .38 } .later span.past { opacity: 1 }
+span.on { background: var(--mark, #ffd25e); color: var(--dry); opacity: 1 !important; transition: none }
+.mirror span.on { background: color-mix(in srgb, var(--mark, #ffd25e) 45%, transparent) }
+.write { display: grid }
+.write > * { grid-area: 1 / 1; margin: 0; padding: 0; border: 0; width: 100%; font-family: inherit }
+.mirror { color: transparent; min-height: 3.72em; background: repeating-linear-gradient(transparent 0 calc(1.24em - 1px), rgb(255 255 255 / var(--rule, .38)) calc(1.24em - 1px) 1.24em) }
+textarea, textarea:focus-visible { display: block; height: 100%; resize: none; overflow: hidden; background: none; color: #fff; caret-color: #fff; outline: 0; border-radius: 0 }
+/* the ruled lines are the field, so they also show the focus */
+.write:focus-within .mirror { --rule: .85 }
+.playing textarea { color: transparent } .playing .mirror { color: #fff }
+textarea::placeholder { color: rgb(255 255 255 / .62); opacity: 1 }
+#note:empty { display: none }
+#note { min-height: 3em; margin-bottom: 18px; color: var(--soft); text-wrap: pretty }
+
+button { font: inherit; font-weight: 600; line-height: 1; color: #fff; background: none; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent }
+/* Buttons have the corners of a crystal: 60 degrees */
+.hex { position: relative; isolation: isolate; height: 50px; padding: 0 26px; white-space: nowrap }
+.hex::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(255 255 255 / .17); clip-path: polygon(14.4px 0, calc(100% - 14.4px) 0, 100% 50%, calc(100% - 14.4px) 100%, 14.4px 100%, 0 50%); transition: background-color .15s }
+.hex:hover::before { background: rgb(255 255 255 / .28) }
+.main { color: var(--g1) } .main::before { background: #fff } .main:hover::before { background: rgb(255 255 255 / .86) }
+.plain { height: 50px; padding: 0 12px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em }
+.plain:hover { text-decoration-thickness: 2px }
+.do .plain { margin-left: -10px }
+button:disabled { opacity: .5; cursor: default }
+.do { display: flex; flex-wrap: wrap; gap: 10px; margin-left: -2px; min-height: 50px }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin: 18px 0 0 -8px }
+.lamps { display: flex; gap: 4px }
+.lamps label { position: relative; width: 46px; height: 46px; display: grid; place-items: center; cursor: pointer }
+.lamps input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer }
+.lamps i { width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, var(--c) 53%, transparent 56%), var(--ring); box-shadow: 0 0 0 0 #fff; transition: box-shadow .2s }
+.lamps input:checked + i { box-shadow: 0 0 0 3px var(--g1), 0 0 0 5px #fff }
+.lamps input:focus-visible + i { outline: 2px solid #fff; outline-offset: 8px }
+
+/* Which parts belong to which moment */
+[data-mode=sealed] :is(.letter, .write, .row), [data-mode=reading] :is(.sealed, .write, .row), [data-mode=read] :is(.sealed, .write), [data-mode=writing] :is(.sealed, .letter) { display: none }
+.do button { display: none }
+[data-mode=sealed] .in-sealed, [data-mode=read] .in-read, [data-mode=writing] .in-writing, [data-mode=reading] .in-reading { display: inline-block }
+
+/* Falling letters */
+.fall { position: absolute; inset: 0; z-index: 1 }
+.flake { position: absolute; left: 0; top: 0; padding: 0; border-radius: 50%; will-change: transform }
+.flake canvas { display: block; width: 100%; height: 100%; transition: filter .2s, scale .25s }
+.flake:is(:hover, :focus-visible) canvas { scale: 1.18 }
+.drop { position: fixed; inset: 14px; z-index: 9; display: none; place-items: center; background: color-mix(in srgb, var(--g1) 88%, transparent); border: 2px dashed #fff; font-size: 30px; pointer-events: none }
+.dragging .drop { display: grid }
+
+/* Below */
+.band { padding: clamp(56px, 8vw, 116px) var(--pad) 0 }
+.band h2 { font-size: clamp(31px, 3.4vw, 46px) }
+.band p { max-width: 35rem }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); gap: clamp(32px, 5vw, 80px); align-items: start }
+.two p { margin-top: 18px }
+.clouds { display: flex; flex-wrap: wrap; justify-content: center; margin: 0; padding: 0; list-style: none; gap: 14px 0 }
+.clouds li { width: 25%; text-align: center; line-height: 1.25 }
+.clouds canvas { display: block; width: 88%; aspect-ratio: 1; margin: 0 auto 4px }
+.clouds b { display: block; font-weight: 600; font-size: 19px }
+.clouds span { color: var(--soft) }
+.steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 2.6vw, 40px); margin-top: 34px; padding: 0; list-style: none }
+.steps div { position: relative; aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--dry); margin-bottom: 14px }
+.steps canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.steps b { position: absolute; font-weight: 600; font-size: clamp(15px, 1.7vw, 24px); line-height: 1; transform: translate(-50%, -50%); color: var(--dry) }
+.after { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px clamp(32px, 5vw, 80px); margin-top: 34px }
+.quote { display: grid; grid-template-columns: minmax(0, 1.1fr) auto; gap: clamp(32px, 7vw, 120px); align-items: center; background: var(--dry); margin-top: clamp(56px, 8vw, 116px); padding: clamp(56px, 8vw, 110px) var(--pad) }
+.quote > * { max-width: none; margin: 0 }
+.quote blockquote { margin: 0 }
+.quote blockquote p { font-size: clamp(25px, 2.7vw, 38px); line-height: 1.26; max-width: 21em; text-wrap: pretty }
+.quote p + p, .quote footer { margin-top: 22px }
+.quote footer { max-width: 35rem }
+.sky-hand { writing-mode: vertical-rl; font: 500 clamp(20px, 1.9vw, 27px)/2 "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif; height: 17.2em; letter-spacing: .06em }
+.end { background: var(--dry); padding: 0 var(--pad) 48px; font-size: 15px; color: var(--soft) }
+.end p { max-width: 46rem } .end a { white-space: nowrap }
+
+@media (max-width: 880px) {
+  .sky { --s: min(100%, max(var(--vh) * .44, min(var(--vh) * .53, var(--vh) - 345px))); grid-template: auto auto 1fr / minmax(0, 1fr); row-gap: 6px }   /* leaves room for the first button */
+  [data-mode=writing] .sky { --s: min(100%, var(--vh) * .53) }
+  header { min-height: 60px }
+  .stage { grid-area: 2 / 1 }
+  .side { grid-area: 3 / 1; align-self: start; max-width: 36rem; width: 100%; padding-top: 10px }
+  #words { min-height: 0; margin-bottom: 14px }
+  .sealed h2 { margin-bottom: 10px }
+  .sealed p { font-size: 17px }
+  #note { min-height: 1.5em; margin-bottom: 14px }
+  .row { margin-top: 10px }
+  .two, .after { grid-template-columns: minmax(0, 1fr) }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 28px }
+  .quote { grid-template-columns: minmax(0, 1fr) }
+  .sky-hand { justify-self: center; order: -1 }
+}
+@media (max-width: 460px) {
+  body { font-size: 16px }
+  .clouds li { width: 33.33% }
+  .hex { padding: 0 20px } .plain, .do .plain { padding: 0 8px } .do .plain { margin-left: -6px }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before { transition: none !important; animation: none !important } }
+</style>
+</head>
+<body data-mode="sealed">
+<main>
+<section class="sky" id="sky" aria-label="The letter">
+  <header><h1>Sent as snow</h1><button class="plain" id="open">Read a picture</button></header>
+  <div class="stage" id="stage" aria-hidden="true">
+    <div class="lens" id="lens"><canvas id="photo"></canvas></div>
+    <svg class="aim" id="aim" viewBox="-50 -50 100 100"><path d="M0-47 40.7-23.5v47L0 47-40.7 23.5v-47Z"/></svg>
+    <canvas id="ice"></canvas>
+  </div>
+  <div class="side">
+    <div id="words">
+      <div class="sealed"><h2 id="headline">This is a letter.</h2><p id="about">Each character changed the weather around a growing snow crystal, and the ice kept all of it. This page was given only the picture. To find out what it says, it has to read the crystal.</p></div>
+      <p class="letter" id="letter"></p>
+      <div class="write"><div class="mirror" id="mirror" aria-hidden="true"></div><textarea id="text" aria-label="Your letter" placeholder="Write something. It will snow." rows="3" spellcheck="false" autocapitalize="sentences" autocomplete="off"></textarea></div>
+    </div>
+    <p id="note"></p><p class="hide" id="aloud" role="status"></p>
+    <div class="do">
+      <button class="hex main in-sealed" id="read">Read it</button>
+      <button class="hex main in-writing" id="save">Save the picture</button>
+      <button class="hex in-writing" id="check">Read it back</button>
+      <button class="hex main in-read" id="reply">Write one back</button>
+      <button class="hex in-sealed" id="write">Write one</button>
+      <button class="hex in-read" id="again">Catch another</button>
+      <button class="hex in-reading" id="stop">Stop</button>
+      <button class="plain in-read in-writing" id="grow">Watch it grow</button>
+    </div>
+    <div class="row"><fieldset class="lamps" id="lamps"><legend class="hide">Colour of the lamp</legend></fieldset><button class="plain" id="sound" aria-pressed="false">Sound is off</button></div>
+  </div>
+  <div class="fall" id="fall" role="group" aria-label="Falling letters. Choose one to catch it."></div>
+</section>
+
+<section class="band two">
+  <div>
+    <h2>The first letter of a word calls the cloud</h2>
+    <p>Snow takes its shape from the air it falls through. Here you spell the air. The first letter of each word brings one of eleven clouds, and the rest of the word grows inside it. Every character then makes that air a little milder or colder, drier or damper, for a moment.</p>
+    <p>In that moment a few hundred grains of ice freeze to the crystal, each about five thousandths of a millimetre across. They never move again. The oldest are in the middle, like the rings of a tree.</p>
+  </div>
+  <ul class="clouds" id="clouds"></ul>
+</section>
+
+<section class="band">
+  <h2>How it reads ice</h2>
+  <ol class="steps" id="steps">
+    <li><div><canvas id="step1"></canvas></div>The word “Snow”. All six arms are the same shape, but the lamps stand still, so each arm is lit from a different side.</li>
+    <li><div><canvas id="step2"></canvas></div>Comparing the arms gives the slope of the ice at every point. Here each direction has a colour.</li>
+    <li><div><canvas id="step3"></canvas></div>From the slopes comes the thickness. Lighter is thicker. Each kind of air leaves its own.</li>
+    <li><div id="rings"><canvas id="step4"></canvas></div>Then it grows a second crystal from one grain, trying all four kinds of air at every step, and keeps what fits the picture.</li>
+  </ol>
+  <div class="after">
+    <p>The weather that wins is the letter. Nothing is hidden in the file, no text and no invisible dots, so a screenshot of a chat works, and so does a small, squashed JPEG. All six arms have to be in it.</p>
+    <p>The same words always grow the same crystal, on any computer. Change one comma and everything after it freezes differently. What you type or open here stays on your device.</p>
+  </div>
+</section>
+
+<section class="quote">
+  <blockquote>
+    <p>A snow crystal can be called a letter sent from the sky. And the words in it are written in a cipher: the shape and pattern of the crystal.</p>
+    <footer>Ukichiro Nakaya, <i>Snow</i>, 1938. Two years earlier, in Sapporo, he had grown the first artificial snow crystal, to learn to read them.</footer>
+  </blockquote>
+  <p class="sky-hand" lang="ja">雪の結晶は、天から送られた手紙であるということが出来る。そしてその中の文句は結晶の形及び模様という暗号で書かれているのである。</p>
+</section>
+<footer class="end"><p>The ice follows Janko Gravner and David Griffeath’s <a href="https://mk.bcgsc.ca/snowflakes/paper/modeling-snow-crystal-growth-2.pdf">Modeling snow crystal growth II</a>. The light is the kind Julius Rheinberg showed the Royal Microscopical Society in 1896. Nakaya’s book is free to read at <a href="https://www.aozora.gr.jp/cards/001569/card52468.html" lang="ja">青空文庫</a>; the translation is mine.</p></footer>
+</main>
+<div class="drop" aria-hidden="true">Drop a picture of a crystal</div>
+<input class="hide" type="file" id="file" accept="image/*" tabindex="-1" aria-label="Picture of a crystal">
+
+<script src="core.js?v=52f614decd"></script>
+<script src="light.js?v=711d8fd3c8"></script>
+<script src="letters.js?v=a1eb4f4a78"></script>
+<script src="page.js?v=3dde9183a7"></script>
+</body>
+</html>

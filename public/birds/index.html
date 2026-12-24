@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birds that do not exist</title>
+<meta name="claude:search" content="A field guide to imaginary birds. Every plate number gives a different procedurally drawn bird with a common and scientific name, deadpan field notes, an egg, a range map of a made-up archipelago, and a synthesized song shown as a sonogram. A sheet of twelve birds can sing together as a dawn chorus. Flat cut-paper illustrations on an eggshell-blue page with condensed poster type. Also a bird generator, generative art toy, or fake ornithology handbook.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&amp;family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="masthead-title">
+      <h1 class="display"><a href="#volume-1">Birds that do not exist</a></h1>
+      <p class="strap">A field guide to the Conjecture Isles. Each plate number is a different bird, drawn, named, mapped and given a song by arithmetic.</p>
+    </div>
+    <div class="finder">
+      <form id="jump">
+        <label class="label" for="plate-no">Plate number
+          <input id="plate-no" name="plate" type="number" inputmode="numeric" min="1" max="9999999" step="1" placeholder="e.g. 412">
+        </label>
+        <button class="btn" type="submit">Open plate</button>
+      </form>
+      <button class="btn" type="button" id="any">Any bird</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="view-index" aria-labelledby="sheet-title"></section>
+    <article id="view-plate" hidden></article>
+  </main>
+
+  <footer class="colophon">
+    <p>No birds were observed in the making of this guide. Each plate is computed from its number alone, so plate 412 is the same bird for every reader.</p>
+    <p>Use the left and right arrow keys to turn pages.</p>
+  </footer>
+
+</div>
+
+<script src="js/rng.js"></script>
+<script src="js/genome.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/song.js"></script>
+<script src="js/names.js"></script>
+<script src="js/map.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
