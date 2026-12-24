@@ -409,10 +409,17 @@
         state.moon.y = state.h * 0.2;
       }
       state.moon.r = clamp(state.w * 0.028, 20, 36);
+      state.moon.x = clamp(state.moon.x || state.w * 0.78, 30, state.w - 30);
+      state.moon.y = clamp(state.moon.y || state.h * 0.2, 30, state.h * 0.42);
       if (!state.pointer.inside) {
         state.pointer.x = state.w * 0.5;
         state.pointer.y = state.h * 0.62;
       }
+      state.plants.forEach(p => {
+        p.x = clamp(p.x, 16, state.w - 16);
+        p.y = groundY(p.x);
+      });
+      if (state.plants.length) rebuildSky();
     }
 
     function seedSky() {
@@ -574,20 +581,19 @@
     }
 
     function plantAt(x, y) {
-      const gy = groundY(x);
-      if (y < state.h * 0.52) {
+      const px = clamp(x, 16, state.w - 16);
+      const gy = groundY(px);
+      if (y < gy - 18) {
         wish(x, y);
         return;
       }
-      const px = clamp(x, 16, state.w - 16);
-      const py = y > gy - 8 ? gy : clamp(y, state.h * 0.56, gy);
       if (state.plants.length >= 48) {
         state.plants.shift();
         rebuildSky();
       }
-      const plant = makePlant(px, py);
+      const plant = makePlant(px, gy);
       state.plants.push(plant);
-      burst(px, py, plant.hue, 16);
+      burst(px, gy, plant.hue, 16);
       playNote(plant);
       if (!state.plantedOnce) {
         state.plantedOnce = true;
