@@ -45,7 +45,31 @@
     void $('words').offsetWidth;
     $('words').classList.add('arrive');
   }
+  // Keep the touch surface continuous. The same objects are buttons for Tab,
+  // Enter and screen readers, with the focus ring drawn around the illustration.
+  function keys(){
+    if(!l)return;
+    const items=[
+      [sky[1],112*sky[1].s,'Rain cloud','Deszczowa chmurka',rain],
+      [sky[0],110*sky[0].s,'Sun','Słońce',()=>tap(sky[0])],
+      [sky[2],120*sky[2].s,'Windmill','Wiatrak',()=>tap(sky[2])],
+      ...roots.map((b,i)=>[b,139*l.s,['Radish','Carrot','Peas','Beet'][i],
+        ['Rzodkiewka','Marchewka','Groszek','Burak'][i],()=>pluck(i)]),
+      ...band.map((b,i)=>[b,190*l.m,['Mole on tuba','Worm on trombone','Beetle on drums'][i],
+        ['Kret gra na tubie','Dżdżownica gra na puzonie','Chrząszcz gra na bębnach'][i],()=>solo(i)]),
+      ...props.map((b,i)=>[b,90*b.s,['Fossil','Alarm clock','Crystals','Egg','Teacup','Red caps','Mint caps'][i],
+        ['Skamielina','Budzik','Kryształy','Jajko','Filiżanka','Czerwone grzybki','Miętowe grzybki'][i],()=>find(i,true)])
+    ];
+    items.forEach(([b,size,en,polish,fn],i)=>{
+      const key=$('keys').children[i]||document.createElement('button');
+      if(!key.parentElement)$('keys').append(key);
+      key.setAttribute('aria-label',pl?polish:en);
+      Object.assign(key.style,{left:b.x/l.W*100+'%',top:b.y/l.H*100+'%',width:size*scaleX+'px'});
+      key.onclick=()=>{G.sound.unlock();fn();};
+    });
+  }
   function labels(){
+    keys();
     document.documentElement.lang=pl?'pl':'en';
     $('lang').textContent=pl?'EN':'PL';
     $('sound').setAttribute('aria-pressed',String(muted));
@@ -95,6 +119,7 @@
     Object.assign(sky[2],{x:.766*W,y:Y-(tall?154:121)*s,s:.92*s});
     l={W,H,Y,s,m,band,roots,sky,tall};
     props=G.neighbours.places(l,props);
+    keys();
     paper(back);G.meadow(l);paper(c);
     // Keep an existing tangle when a phone is turned.
     if(W!==ow||H!==oh){
@@ -303,6 +328,15 @@
   }
   function tap(p){
     if(V.hit(guest,p)){greet(p);return;}
+    for(const [i,b] of roots.entries()){
+      if(!b.flower||distance(p,b.flower)>46*l.s)continue;
+      scatter(p.x,p.y,15,3,colors[i],.94);
+      b.count++;b.bud=t-.22;
+      play(3,i+2);later(.14,()=>play(2,i+4));
+      say([['Another petal, another tune!','Nowy płatek, nowa piosenka!'],
+        ['A little more sunshine, please.','Jeszcze odrobinę słońca!']][b.count%2]);
+      return;
+    }
     if(t-harvest<5.6&&abs(p.y-l.Y)<26*l.s){
       scatter(p.x,p.y,14,3,colors[turn%7]);
       play(2,round(p.x/l.W*7));return;
@@ -349,8 +383,16 @@
     scatter(p.x,p.y,4,p.y<l.Y?0:2,'#ffec92',.4);
   };
   canvas.onpointermove=e=>{
-    const hand=hands.get(e.pointerId);if(!hand)return;
+    const hand=hands.get(e.pointerId);
     const p=point(e);
+    if(!hand){
+      if(e.pointerType==='mouse'){
+        const target=p.y<l.Y+115*l.s || V.hit(guest,p) ||
+          band.some(b=>distance(b,p)<140*l.m) || props.some(b=>distance(b,p)<61*b.s);
+        canvas.style.cursor=target?'pointer':'crosshair';
+      }
+      return;
+    }
     if(!hand.drag&&distance(hand.start,p)*scaleX<7)return;
     if(hand.rest)return;
     if(p.y<l.Y&&!hand.drag){
@@ -522,7 +564,7 @@
     for(const [i,b] of roots.entries()){
       const u=t-b.bud;
       const k=clamp(u*2.7)*clamp((12-u)*1.6);
-      G.plants.bloom(b.x,b.y-36*s,s,i,t,k,b.count);
+      b.flower=G.plants.bloom(b.x,b.y-36*s,s,i,t,k,b.count,l.W);
     }
     for(const [i,b] of roots.entries()){
       G.plants.plant(b,i,t,s,lift(i));
@@ -558,7 +600,8 @@
   function loop(now){
     requestAnimationFrame(loop);
     if(document.hidden)return;
-    if(now-last<(calm.matches?39:16))return;
+    const active=hands.size||drops.length||particles.length||tasks.length||t-harvest<6;
+    if(now-last<(calm.matches?40:active?16:32))return;
     const dt=min(.056,(now-last)/1000);
     last=now;update(dt);render(dt);
   }
@@ -569,5 +612,5 @@
     last=performance.now();
   });
   if(muted)G.sound.mute(true);
-  labels();reset();render(0);requestAnimationFrame(loop);
+  G.brush.grain();labels();reset();render(0);requestAnimationFrame(loop);
 })(globalThis.RT);

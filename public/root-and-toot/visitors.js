@@ -120,7 +120,7 @@
     const k=clamp(age*2)*clamp((5.6-age)*2);
     for(let x=-step+(age*117*s)%step,j=0;x<l.W+step;x+=step,j++){
       const b=j-Math.floor(age*117*s/step),u=t*11+b*1.7,jump=abs(sin(u));
-      put(x,l.Y-(19+jump*25)*s*k,s*k,.21*sin(u));
+      put(x,l.Y-(10+jump*14)*s*k,s*k,.21*sin(u));
       for(const d of [-1,1]){
         stroke(ink,4,d*6,7,d*12+sin(u)*d*10,19);
         oval(d*12+sin(u)*d*10,19,6,3,ink);

@@ -116,12 +116,14 @@
     }
     pop();
   }
-  function bloom(x,y,s,i,t,k,count){
+  function bloom(x,y,s,i,t,k,count,W){
     if(k<=0)return;
     put(x,y,s);
-    const side=i<2?1:-1,top=-161*k,dx=(90+sin(t*2+i)*10)*side*k;
+    const side=i===1?-1:1,top=-166*k;
+    const goal=[.215,.31,.694,.925][i]*W;
+    const dx=(clamp((goal-x)/s,-122,128)+sin(t*2+i)*7)*k;
     for(const [col,w] of [['#277346',9],['#bde63e',4]]) stroke(col,w,0,0,side*150*k,-40*k,dx,top);
-    leaf(dx*.88,top*.49,k*57,side*1.04,3);
+    leaf((dx+150*k*side)*.46,top*.45,k*57,side*1.04,3);
     put(dx,top,k,sin(t*2+i)*.23);
     const type=(i+count)%4;
     if(type===0){
@@ -154,6 +156,7 @@
       line('M-3 5 Q-13 -2 -17 8 Q-9 13 -3 5 Q6 13 14 8 Q10 -2 -3 5','#472131',4);
     }
     pop(); pop();
+    if(k>.3)return {x:x+s*dx,y:y+s*top};
   }
   G.plants={plant,bloom};
 })(globalThis.RT);

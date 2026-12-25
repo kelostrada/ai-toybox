@@ -113,5 +113,18 @@
     dot(-1,-1.7,3,'#ffdb3a');
     pop();
   }
-  G.brush={ctx,paper,put,pop,seed,oval,dot,shape,line,stroke,rect,grad,ball,clamp,pulse,spark,face,leaf,flower,TAU};
+  // A single, stationary paper grain over all layers, including the moving ones.
+  function grain(){
+    const tile=document.createElement('canvas'), noise=seed(81316);
+    tile.width=tile.height=128;
+    const surface=tile.getContext('2d'),grain=surface.createImageData(128,128);
+    for(let i=0;i<grain.data.length;i+=4){
+      const color=noise()>.53?255:0;
+      grain.data[i]=grain.data[i+1]=grain.data[i+2]=color;
+      grain.data[i+3]=noise(0,14);
+    }
+    surface.putImageData(grain,0,0);
+    document.body.style.setProperty('--grain','url('+tile.toDataURL()+')');
+  }
+  G.brush={grain,ctx,paper,put,pop,seed,oval,dot,shape,line,stroke,rect,grad,ball,clamp,pulse,spark,face,leaf,flower,TAU};
 })(globalThis.RT ||= {});

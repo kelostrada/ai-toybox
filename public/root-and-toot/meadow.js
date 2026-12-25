@@ -15,10 +15,24 @@
         const x=r(0,W);
         oval(x,y(x)+r(4,26)*s,r(1,10)*s,r(.5,2)*s,j%2?'#fff5a05c':'#2e985f2b');
       }
+      if(i===1){
+        // A lane disappearing among the orchards.
+        const x=W*.258;
+        put(x,y(x),s);
+        shape('M-3 0 Q103 14 29 30 Q-21 43 90 61 L38 83 Q-53 40 14 28 Q78 15 -3 0','#ffe395ad');
+        pop();
+      }
       if(i===0)for(let x=0;x<W;x+=r(17,100)*s){
         const h=r(10,44)*s;
         stroke('#7e9c5e',4*s,x,y(x),x,y(x)-h);
-        oval(x,y(x)-h,9*s,h*.72,grad(x,y(x)-h*2,x,y(x),'#a6dc71','#50ac77'));
+        const width=h*.33+4*s;
+        oval(x,y(x)-h,width,h*.72,grad(x,y(x)-h*2,x,y(x),'#b5df7a','#42a479'));
+        stroke('#348d6944',1.8*s,x,y(x)-2*s,x,y(x)-h*1.29);
+        for(let j=0;j<4;j++){
+          const side=(j%2?1:-1), yy=y(x)-h*(.6+j*.19);
+          stroke('#38876366',s,x,yy,x+side*width*.58,yy-h*.18);
+          oval(x+side*width*.64,yy-h*.19,width*.23,width*.12,'#d7f49980',null,0,-side*.75);
+        }
       }
     }
   }
@@ -32,6 +46,7 @@
       put(x,8,1,r(-.075,.075));
       shape('M-13 0 L-13 -68 Q0 -88 13 -68 L13 0Z',grad(-10,-50,13,-50,'#fff4c9','#ffde96','#e6ac68'),'#cd914e',1.8);
       line('M-9 -12V-65L0 -73','#fffbda',3);
+      line('M-5 -56 Q1 -49 -2 -38 M6 -64 Q3 -62 7 -55 M9 -36 Q6 -29 8 -21','#ca7a395c',1.3);
       dot(4,-42,2.8,'#b77543'); dot(4,-43,1.3,'#ffd899');
       pop();
     }
@@ -52,6 +67,12 @@
       const y=Y+13*s+k*(H-Y)/8;
       for(let x=-20;x<W+31;x+=27)c.lineTo(x,y+(sin(x*.011+k*5)*17+cos(x*.021)*7+r(-4,4))*s);
       c.lineTo(W+20,H); c.fillStyle=k%2?'#ff8b4220':'#31142b30'; c.fill();
+    }
+    // The topsoil catches flecks of yellow light. Crumbly lower strata cool down.
+    for(let i=0;i<4;i++){
+      const x=W*(.135+.243*i),z=182*s;
+      c.save();c.beginPath();c.rect(0,Y,W,H-Y);c.clip();
+      dot(x,Y,z,ball(x,Y,z,'#ffb63552','#e85b3000'));c.restore();
     }
     const colours=['#ffae633b','#ef894537','#ffcc7b38','#310e2450','#360e2866'];
     for(let j=0;j<3500;j++){
@@ -138,6 +159,13 @@
     earth(W,H,Y,s,r);
     grass(W,Y,s,r);
     band.forEach(({x,y},i)=>den(x,y,m,i,r));
+    c.fillStyle=grad(0,0,W,0,'#2d102c4a','#40112600','#310d2400','#51142000','#36132740');
+    c.fillRect(0,Y+12*s,W,H-Y);
+    // Small airborne seeds far above the reachable flowers.
+    for(let i=0;i<78;i++){
+      const x=r(0,W), y=r(0,Y*.62);
+      oval(x,y,s*r(.8,2.6),s*r(.5,1.8),'#fffddf70',null,0,r(-.65,.32));
+    }
     c.fillStyle=grad(0,H*.79,0,H,'#200e2600','#23102533','#1d1025d6');
     c.fillRect(0,H*.79,W,H*.21);
   }
