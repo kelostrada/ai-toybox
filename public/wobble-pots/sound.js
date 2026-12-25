@@ -68,6 +68,20 @@
     for(const [ratio,gain,len] of [[1,.13,1.26],[2.013,.044,.84],[3.32,.014,.39]])
       partial(f*ratio,len,gain,1.002,delay,.005);
   }
+  function chirp(n) {
+    for(let i=0;i<3;i++){
+      const f=hz(11+i+n);
+      partial(f,.152,.058,1.31,i*.104,.018);
+      partial(f*1.98,.089,.022,.81,i*.104);
+    }
+  }
+  function meow(){
+    for(let i=1;i<=3;i++){
+      partial(420*i,.236,.1/i,.58,0,.043);
+      partial(244*i,.41,.098/i,1.74,.148,.055);
+    }
+    hiss(560,.48,.12,.16);
+  }
   function brush(t,n){
     hiss(700+1500*t,.23,.09);
     partial(140+t*320+n*12,.18,.062,.76,0,.026,'triangle');
@@ -78,5 +92,5 @@
     if(document.hidden)ctx.suspend().catch(()=>{});
     else if(!off)ctx.resume().catch(()=>{});
   });
-  W.audio={unlock,note,pop,brush,hz,thud,chime,hiss};
+  W.audio={unlock,note,pop,brush,hz,thud,chime,hiss,chirp,meow};
 })(Pots);

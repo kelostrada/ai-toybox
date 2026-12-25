@@ -18,6 +18,7 @@
   const ago=id=>now-(reactions[id]??-100);
   const hit=id=>max(0,1-ago(id)*2.65);
   const wait=(d,fn)=>events.push({at:now+d,fn});
+  const friends=W.friends({again,ago,hit,say,bubbles,sing,whirl:()=>{spin=5;again('wheel')}});
   function say(en,pl,secs=2.7){
     const t=s.lang==='pl'?pl:en;
     caption.textContent=t;caption.classList.add('show');
@@ -185,7 +186,7 @@
     }
     if(id==='reset'){
       s.choir=false;s.page=0;s.ink=-1;s.turn=0;s.pot=make();s.flight=null;s.pour=null;spin=0;
-      delete reactions.fresh;
+      delete reactions.fresh;friends.reset(now);
       events.length=0;s.dust.length=0;again('change');audio.pop();record();
       return say('Fresh clay. Your shelf stays!','Nowa glina! Półka zostaje.');
     }
@@ -269,6 +270,15 @@
     if(count>1&&hypot(x-L.shelfX-L.shelfW/2,y-L.shelfY-L.rows*156+110)<39){
       s.pour=null;s.page=(s.page+1)%count;audio.pop(3);return;
     }
+    const visitor=friends.find(x,y);
+    if(visitor){
+      friends.tap(visitor,s,now);
+      if(visitor.startsWith('bell')){
+        s.drag={mode:'bells',id:e.pointerId,bell:visitor};
+        canvas.setPointerCapture(e.pointerId);
+      }
+      return;
+    }
     for(const [i,pal] of pots.entries()){
       const slot=L.slots[i];
       if(abs(x-slot.x)<slot.unit*.5&&y>slot.y-123&&y<slot.y+19){
@@ -302,7 +312,7 @@
       audio.pop(2,.13);audio.pop(4,.25);
       return;
     }
-    if(x<L.x-183&&y>L.wall-175){
+    if(L.brush>.52&&abs(x-L.brushX)<93*L.brush&&y>L.y+65-292*L.brush&&y<L.y+94){
       again('brushes');action('pattern');
       bubbles(x,y,colors[(p.pattern+1)%6][0],13,'drop');return;
     }
@@ -312,6 +322,13 @@
     s.look={x:clamp((x-L.x)/180,-1,1),y:clamp((y-L.y+146)/155,-1,1)};
     const d=s.drag,p=s.pot;
     if(!d)return;
+    if(d.mode==='bells'){
+      const id=friends.find(x,y);
+      if(id?.startsWith('bell')&&d.bell!==id){
+        friends.tap(id,s,now);d.bell=id;
+      }
+      return;
+    }
     const a=(x-d.x)/L.k,b=(y-d.y)/L.k;
     if(d.mode==='friend'){
       d.lastX=x;d.lastY=y;if(hypot(a,b)>11)d.moved=true;
@@ -351,7 +368,7 @@
     const d=s.drag;
     if(!d)return;
     s.drag=null;
-    if(d.mode==='dip')return;
+    if(d.mode==='dip'||d.mode==='bells')return;
     if(d.mode==='friend'){
       if(cancel)return;
       const turns=voices.get(d.p)?.times||1;
@@ -397,8 +414,9 @@
     c.drawImage(bg,0,0,L.X,L.Y);
     W.sun(L.skyX,L.skyY,min(42,L.winW*.121),now,hit('sun'));
     W.garland(L,now,flags,beat);
+    friends.draw(L,s,now);
     showShelf();
-    if(!L.tall)W.brushes(max(88,L.x-408),L.y+65,1,now,hit('brushes'));
+    if(L.brush>.52)W.brushes(L.brushX,L.y+65,L.brush,now,hit('brushes'));
     W.wheel(L,s.turn,hit('wheel'));
     const p=s.pot, {jump,wave,song,tilt}=pose(p);
     const fresh=clamp((ago('fresh')-.23)/.51),heel=hit('feet'),ear=hit('ears');
@@ -409,6 +427,8 @@
       time:now,turn:s.turn,tilt:tilt+heel*.18*sin(ago('feet')*25),
       squash:wave*(s.pour?.022:.127)+wobble*.11+(s.drag?0:.008*sin(now*2)),song,wiggle:wave+ear*sin(ago('ears')*27),
       action:hit('giggle')?'giggle':s.drag?'ooh':'',look:s.look,moving:s.drag?.mode==='shape'||s.drag?.mode==='rim'});
+    friends.little(L,s,now);
+    friends.bird(L,s,now);
     W.tools(L,s,now,hit);
     fly();
     W.pour(L,s,now,sing,bubbles);

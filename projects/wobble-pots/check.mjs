@@ -37,6 +37,17 @@ try {
   await tap('reset');
   const start=(await state()).layout;
   const onWheel=(x,y)=>[(start.x+x*start.k)*start.S,(start.y+y*start.k)*start.S];
+  const catX=Math.min(start.x-250*start.k,start.winX+start.winW*.73);
+  for(let i=0;i<3;i++)await page.touchscreen.tap(catX*start.S,(start.winY+start.winH-60)*start.S);
+  assert.match(await page.locator('#caption').textContent(),/Achoo/);
+  const bellY=(start.shelfY+156+59)*start.S;
+  await page.mouse.move((start.shelfX+start.shelfW*.228)*start.S,bellY);
+  await page.mouse.down();
+  await page.mouse.move((start.shelfX+start.shelfW*.617)*start.S,bellY,{steps:7});
+  assert.equal((await state()).drag.bell,'bell2');await page.mouse.up();
+  await page.touchscreen.tap(start.snailX*start.S,(start.snailY-30)*start.S);
+  assert.match(await page.locator('#caption').textContent(),/shell/);
+  await tap('reset');
   await tap('ink',2);
   await page.touchscreen.tap(...onWheel(-45,-104));
   assert.equal((await state()).pot.strokes[0].points.length,202);

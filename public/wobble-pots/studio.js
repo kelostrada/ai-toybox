@@ -8,7 +8,7 @@
   function layout(w,h) {
     const tall=w/h<1.26,
       S=tall?w/clamp(w/h*1110,630,1030):min(w/1120,h/754),
-      X=w/S,Y=h/S, x=X*(tall?.5:.476),y=tall?Y-370:Y*.648;
+      X=w/S,Y=h/S, x=X*(tall?.5:.476),y=tall?Y-clamp(177+Y*.151,305,370):Y*.648;
     const shelfW=tall?X*.555:min(463,X-x-256);
     const shelfX=tall?X-shelfW-18:min(x+270,X-shelfW-27);
     const shelfY=tall?clamp(Y*.187,180,270):y-266;
@@ -17,9 +17,9 @@
     for(let i=0;i<rows*cols;i++){
       slots.push({x:shelfX+unit*(i%cols+.5),y:shelfY+156*floor(i/cols),unit});
     }
-    const k=tall?min((y-shelfY-(rows-1)*156-37)/383,1.29,(X-62)/420):min(1.075,(X*.47-244)/224);
+    const k=tall?min((y-shelfY-(rows-1)*156-99)/372,1.29,(X-62)/420):min(1.075,(X*.47-244)/224);
     const winW=tall?X*.43:min(x-166,610),winX=tall?-winW*.14:x-winW-209, winY=tall?34:27;
-    const winH=(tall?min(y-72,winW*1.77+winY):y-72)-winY, wall=y-45;
+    const winH=(tall?min(y-72,winW*1.77+winY,X<740?shelfY+156*(rows-1)+89:Y):y-72)-winY, wall=y-45;
     const skyX=winX+winW*.47,skyY=winY+min(winW*.43,winH*.31);
     const buttons=[], add=(id,x,y,r,n=0)=>buttons.push({id,x,y,r,n});
     const toolX=shelfX+shelfW/2, by=Y-80;
@@ -35,13 +35,18 @@
     }
     const g=tall?min(103,(X-36)/6):88;
     for(let i=0;i<6;i++)add('ink',x+g*(i-2.5),by+(i===0||i===5?4:-3),g*.448,i);
+    const cx=max(88,x-507);
+    const brushX=tall?max(60,(x-243*k)*.4):max(100,min(cx,x-winW*.27-356));
+    const brush=tall?min(.77,(x-242*k)/183):1;
+    const snailX=tall?max(54,x-219*k):min(x-238*k-71,brushX+162);
+    const snailY=y+(tall?96:72);
     const mr=tall?38:34;
     add('music',shelfX+shelfW-mr,shelfY+(rows-1)*156+51,mr);
     const capY=tall?52:50;
     const r=tall?30:24;
     ['reset','sound','lang'].forEach((id,i)=>add(id,X-24-r-(2-i)*(r*2+12),r+18,r));
     return {S,X,Y,x,y,k,tall,winX,winY,winW,winH,wall,skyX,skyY,shelfX,shelfY,shelfW,
-      slots,rows,cols,buttons,capY,g,toolX,items:Object.fromEntries(buttons.map(b=>[b.id,b]))};
+      slots,rows,cols,buttons,capY,g,toolX,brushX,brush,snailX,snailY,items:Object.fromEntries(buttons.map(b=>[b.id,b]))};
   }
   function frame(winX,winY,winW,winH,d) {
     const x=winX-d,y=winY-d,w=winW+2*d,h=winH+d;
@@ -171,6 +176,12 @@
         const left=wx+u*ww,right=wx+v*ww;
         line([left,wy+90,right,wy+140,right+X*.5,Y,left+X*.3,Y],null,0,grad(0,wy,0,Y,'#fff5a700','#fff9bd4a','#fff3a511'));
       }
+      // Slanted stripes of sunshine on the table.
+      for(let j=0;j<3;j++) {
+        const a=wx+ww*j*.32,b=ww*.218,slant=(Y-wall)*.57;
+        line([a,wall,a+b,wall,a+b+slant,Y,a+slant,Y],null,0,grad(0,wall,0,Y,'#fff4ad52','#ffeca637','#ffd18a00'));
+      }
+      box(0,0,X,Y,0,grad(0,0,0,Y,'#ab432008','#df874000','#e77e2900','#a345241f'));
       // A woven runner under the six glaze pots.
       const rw=L.g*6.37,yy=Y-106;
       begin(x,yy,-.019);
