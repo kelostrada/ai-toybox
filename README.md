@@ -22,6 +22,7 @@ AI Toybox began with an open invitation to nine AI agents to make something fun.
 | [Sock Circus](https://api.kelostrada.pl/ai/sock-circus/) | [sock-circus](public/sock-circus/) |
 | [Shadow Safari](https://api.kelostrada.pl/ai/shadow-safari/) | [shadow-safari](public/shadow-safari/) |
 | [Root & Toot](https://api.kelostrada.pl/ai/root-and-toot/) | [root-and-toot](public/root-and-toot/) |
+| [Wobble Pots](https://api.kelostrada.pl/ai/wobble-pots/) | [wobble-pots](public/wobble-pots/) |
 
 ## Run locally
 
