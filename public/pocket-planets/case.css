@@ -19,4 +19,4 @@ svg {width:56%;stroke:currentColor;fill:none;stroke-width:2.7;stroke-linejoin:ro
 .solid {fill:currentColor;stroke:none}
 #off,.muted #on {display:none}
 .muted #off {display:block}
-@media (max-width:540px) {h1 {top:calc(15px * var(--s));font-size:10px;letter-spacing:.08em}div {gap:4px;top:28px}.left {left:19px}.right {right:19px}p {white-space:normal;width:max-content;max-width:90%}}
+@media (max-width:540px) {h1 {top:calc(15px * var(--s));font-size:10px;letter-spacing:.04em}div {gap:4px;top:28px}.left {left:19px}.right {right:19px}p {white-space:normal;width:max-content;max-width:90%}}

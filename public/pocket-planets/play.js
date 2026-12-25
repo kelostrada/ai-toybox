@@ -22,7 +22,7 @@
     [['A star up close','Gwiazdka z bliska'],['I see you!','Widzę cię!'],['Make a wish','Pomyśl życzenie']],
     [['All aboard!','Wsiadamy!'],['Tickling the clouds','Łaskoczemy chmurki'],['A basket of sunshine','Koszyk słońca']]
   ];
-  let words=hint,until=0;
+  let words=hint,until=0, focus=null, zoom=0;
   let t=0,w,h,u,stars=[],worlds=[],joints=[],particles=[],bridges=[],pointer=null;
   let serial=0,next=3,concert=-20,beat=-1,mouseX=0,lastAction=0;
   const choose=pair=>pair[pl?1:0];
@@ -60,7 +60,7 @@
     Case.rim($('rim').getContext('2d'),w,h,u);
     mouseX=w*.5;
     for(const p of worlds) fit(p);
-    joints=[]; bridges=[]; particles=[]; pointer=null;
+    joints=[]; bridges=[]; particles=[]; pointer=null;focus=null;zoom=0;
     for(let i=0;i<worlds.length;i++) join(worlds[i],i);
   }
   const tone=p=>Worlds.palettes[p.k][4];
@@ -81,6 +81,8 @@
   function spawn(pts,k=next++%6,phase=0,start=false) {
     if(worlds.length===8) {
       const old=worlds.shift();
+      if(old===focus) {focus=null;zoom=0;}
+      bridges=bridges.filter(b=>b.a!==old && b.b!==old);
       burst(old.x,old.y,tone(old),15);
       joints=joints.filter(j=>j.a!==old && j.b!==old);
     }
@@ -129,7 +131,7 @@
   }
   function reset() {
     Chimes.wake();
-    concert=-20;joints=[];bridges=[];particles=[];pointer=null;
+    concert=-20;joints=[];bridges=[];particles=[];pointer=null;focus=null;zoom=0;
     worlds.forEach((p,i)=>{burst(p.x,p.y,tone(p),12);Chimes.note(8-i,.12,i*.08,p.k);});
     worlds=[];next=0;lastAction=t; say(hint,10);
   }
@@ -144,6 +146,7 @@
     return {x:min(w-2,max(2,e.clientX-b.left)), y:min(h-2,max(2,e.clientY-b.top))};
   }
   function hit(x,y) {
+    if(focus && t-focus.hit<1.6 && hypot(x-focus.x,y-focus.y)<focus.r*1.52) return focus;
     for(let i=worlds.length-1;i>=0;i--) {
       const p=worlds[i];
       if(hypot(p.x-x,p.y-y)<p.r+6 || (Math.abs(p.x-x)<p.r*.75 && p.y>y && p.y-y<2.1*p.r)) return p;
@@ -154,18 +157,23 @@
     if(pointer || e.button!==0) return;
     Chimes.wake(); surface.setPointerCapture(e.pointerId);
     const {x,y}=locate(e);lastAction=t;
-    pointer={id:e.pointerId,x,y,born:t,target:hit(x,y),pts:[[x/w,y/h]],length:0,stamp:-1};
+    const target=hit(x,y);
+    pointer={id:e.pointerId,x,y,born:t,target,pts:[[x/w,y/h]],length:0,stamp:-1,
+      drawing:false,holding:false,startX:x,startY:y};
+    if(target && target!=='sun') { if(target!==focus) zoom=0;focus=target; }
+
   };
   function sample(e) {
     const {x,y}=locate(e);
     mouseX=x;
     const m=pointer;
-    if(!m || e.pointerId!==m.id) return;
+    if(!m || m.holding || e.pointerId!==m.id) return;
+    if(!m.drawing && hypot(x-m.startX,y-m.startY)>max(9,10*u)) m.drawing=true;
     const d=hypot(x-m.x,y-m.y);
     if(d<2 || m.pts.length>1200) return;
     m.x=x; m.y=y; m.length+=d;
     m.pts.push([x/w,y/h]);
-    if(m.length>11 && t-m.stamp>.1) {
+    if(m.drawing && t-m.stamp>.1) {
       m.stamp=t; Chimes.note(floor(11-y/h*8),.065,0,next%6);
       burst(x,y,'#ffe693',2);
     }
@@ -175,7 +183,8 @@
     const m=pointer;
     if(!m || e.pointerId!==m.id) return;
     sample(e); pointer=null;lastAction=t;
-    if(m.length>11) {
+    if(m.holding) return;
+    if(m.drawing) {
       const pts=Tracks.close(m.pts,w,h);
       const line=Tracks.wire(pts,w,h);
       spawn(pts,next++%6,m.length/line.length);
@@ -202,6 +211,14 @@
     if(t>until) say(['A moon has come along!','Księżyc leci z nami!']);
   }
   function step(dt,party) {
+    // A held planet becomes a magnifying glass. A child can keep a
+    // finger still and watch the three little performances in succession.
+    if(pointer && !pointer.drawing && focus && pointer.target===focus &&
+       t-pointer.born>.38 && (!pointer.holding || t-focus.hit>2.65)) {
+      pointer.holding=true;
+      prank(focus);
+    }
+    zoom=min(1,max(0,zoom+dt*(pointer?.holding?3.7:-4.8)));
     const elapsed=t-concert;
     if(elapsed>=0 && elapsed<8 && floor(elapsed*4)>beat && worlds.length) {
       beat=floor(elapsed*4);
@@ -213,7 +230,8 @@
     }
     for(const p of worlds) {
       if(t-p.hit<2.2) p.spin+=dt*6*(1-(t-p.hit)/2.2);
-      const speed=t-p.hello<1.1?.39:1;
+      const still=pointer?.target===p && !pointer.drawing;
+      const speed=still?0:t-p.hit<1.55?.105:t-p.hello<1.1?.39:1;
       p.delta=dt/p.period*speed*(1+party*.85);
       p.phase=Tracks.wrap(p.phase+p.delta);
       Object.assign(p,p.wire.at(p.phase));
@@ -232,7 +250,7 @@
     bridges=bridges.filter(b=>t-b.born<2.5);
     particles=particles.filter(p=>t-p.born<p.life);
     if(t>until) say(!worlds.length?hint:
-      [hint,['Tap the sun to play together','Dotknij słońca i zagrajmy'],['Tickle a planet','Połaskocz planetę']][floor(t/7)%3],7);
+      [hint,['Tap the sun to play together','Dotknij słońca i zagrajmy'],['Hold a planet to peek inside','Przytrzymaj planetę i zerknij']][floor(t/7)%3],7);
   }
 
   function orbit(p,party) {
@@ -278,6 +296,7 @@
       star(g,(a.x+b.x)*.5,(a.y+b.y)*.25+y*.5,19*f*u,'#fff5b9');g.restore();
     }
     for(const p of worlds) {
+      if(p===focus && zoom>0) continue;
       if(t-p.blink<.6) glow(g,p.x,p.y,110*u,tone(p),.42*(1-(t-p.blink)/.6));
       Worlds.draw(g,p,t,Math.tanh((mouseX-p.x)/180),party);
     }
@@ -289,7 +308,23 @@
         path(g,'M0 1 C-2 -1 -1 -1.6 0 -.5 C1 -1.6 2 -1 0 1','#ff87a1');g.restore();
       } else star(g,x,y,p.r*s,p.c,a*3);
     }
-    if(pointer) {
+    if(zoom && focus) {
+      const z=zoom*zoom*(3-2*zoom), r=focus.r;
+      const radius=min(r*2.7,w*.195,h*.145);
+      const x=focus.x+(w*.5-focus.x)*z, y=focus.y+(h*.555-focus.y)*z;
+      g.fillStyle='rgba(4,8,31,'+(.65*z)+')';g.fillRect(0,0,w,h);
+      const size=r+(radius-r)*z;
+      g.save(); g.globalAlpha=z;
+      disk(g,x,y-size*.5,size*2.44,'#191b4233','#ffa74b',u);
+      disk(g,x,y-size*.5,size*2.39,null,'#ffecaa88',u*2);
+      for(let i=0;i<32;i++) {
+        const a=t*.22+i*tau/32;
+        star(g,x+cos(a)*size*2.39,y-size*.5+sin(a)*size*2.39,(i%4?4:11)*u,'#ffe19b',a);
+      }
+      g.restore();
+      Worlds.draw(g,{...focus,x,y,r:size},t,0,party);
+    }
+    if(pointer && !pointer.holding) {
       g.beginPath();
       for(const [x,y] of pointer.pts) g.lineTo(x*w,y*h);
       g.strokeStyle='#ffae4d57';g.lineWidth=10*u;g.stroke();

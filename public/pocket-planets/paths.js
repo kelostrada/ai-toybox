@@ -26,9 +26,9 @@ const Tracks = (() => {
     const vx = -uy * s * ratio, vy = ux * s * ratio;
     // Bend back at the rim, preserving the width even for a corner tap.
     const tuck = (c, x) => {
-      const lo = Math.min(.09, c), hi = Math.max(.91, c);
-      return x<lo ? lo + .032*Math.tanh((x-lo)/.032)
-          : x>hi ? hi + .032*Math.tanh((x-hi)/.032) : x;
+      const lo = Math.min(.12, c), hi = Math.max(.88, c);
+      return x<lo ? Math.max(c < .09 ? c : .09, lo + .03*Math.tanh((x-lo)/.03))
+          : x>hi ? Math.min(c > .91 ? c : .91, hi + .03*Math.tanh((x-hi)/.03)) : x;
     };
     return Array.from({length:120}, (_, j) => {
       const b = turn*j/120;

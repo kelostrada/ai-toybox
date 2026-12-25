@@ -15,10 +15,11 @@ test('a lopsided loop visits every finger sample, including after a turn of the 
 });
 test('a tap anywhere starts there and comes home', () => {
   for(let i=0;i<100;i++) {
-    const x=(i%10+.5)/10, y=(Math.floor(i/10)+.5)/10;
+    const x=(i%10)/9, y=Math.floor(i/10)/9;
     const line=wire(through(x,y,i),400,800);
     near(line.at(-1).x,x*400); near(line.at(0).y,y*800);
     assert.ok(line.length>200);
+    for (const p of line.pts) assert.ok(p.x>=0 && p.y>=0 && p.x<=400 && p.y<=800);
   }
 });
 test('a pair of tilted ellipses has four shared junctions', () => {
