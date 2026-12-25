@@ -86,17 +86,20 @@ fs.mkdirSync('build',{recursive:true});
     for(const id of ['sw0','sw1','sw2'])await tap(id);
     assert.deepEqual((await state()).choices,[1,1,1]);
     if(process.argv.includes('--lap')){
+      if(process.argv.includes('--outer')){
+        await page.click('#again');await step(1);await page.click('#ride');
+      }
       const result=[];
       for(let j=0;j<37;j++){
         await step(12);
         const s=await state();
         if(s.cart.length>result.length)result.push(s.cart.at(-1));
-        if([1,4,9,13].includes(j)&&process.argv.includes('--shots'))await screen('trip'+j);
+        if([1,2,3,5,7,9,12,14,16].includes(j)&&process.argv.includes('--shots'))await screen('trip'+j);
         if(s.rest>0)break;
       }
-      assert.deepEqual(result,[1,3,5]);
+      const want=process.argv.includes('--outer')?[0,2,4]:[1,3,5];assert.deepEqual(result,want);
       await step(26);console.log(at,'banquet',(await state()).banquet);
-      assert.deepEqual((await state()).banquet,[1,3,5]);
+      assert.deepEqual((await state()).banquet,want);
       if(process.argv.includes('--shots'))await screen('feast');
       await step(63);assert.equal((await state()).cart.length,0);
     }
