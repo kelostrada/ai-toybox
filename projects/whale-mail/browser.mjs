@@ -81,6 +81,8 @@ async function play(){
  await advance(6.45);
  await snap('heart');
  assert.equal(await page.evaluate(()=>show.photos.length),7);
+ await at(()=>[show.beads[0].x,show.beads[0].y]);
+ assert.ok(await page.evaluate(()=>T-show.beads[0].touched<.5),'whale bubble plays');
  await advance(4);
  await resize(1100,680);
  await snap('reef');

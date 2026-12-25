@@ -28,6 +28,7 @@ function turtle(a){
    eye(x,-4,i?10:12,dx,dy,lid);
    dot(x,-4,i?13:15,'#acffff0e','#273451',2.5);
    arc(x,-4,i?13:15,3.9,5.1,'#ffeb9e',1.7)
+   if(T-a.got<1.6&&lid===0)picture(a.pic,x,-4,i?.54:.64)
   }
   line('M10 -5Q13 -9 16 -5M-20 -6L-34 -11',null,ink,2.4);
   oval(-16,11,7,3.3,'#fd8c66');mouth(19,15,1.05,happy);
@@ -42,7 +43,8 @@ function puffer(a){
   line('M14 -7L35 -17M13 0L42 1M14 7L34 16',null,'#ffe390',2)
  });
  pose(5,-41,1,.1*sin(clock*5),()=>line('M-20 1Q-9 -37 18 -22Q34 -9 24 9','#ff9d28','#ce6721',2));
- pose(0,0,1+.32*puff,0,()=>{
+ const achoo=abs(wob(age-.48,16));
+ pose(12*achoo,0,1+.32*puff-.2*achoo,0,()=>{
   for(let i=0;i<19;i++)pose(0,0,1,i*tau/19,()=>line('M-6 -45Q0 -72 5 -46',wash(-60,9,'#fff298','#e28b2e'),'#c77227',1.4));
   oval(0,0,56,52,ball(-18,-31,82,'#fffba5','#ffcf33','#f78d1a','#db5c21'),'#bc611f',2.2);
   line('M-53 13C-42 5 -12 7 -1 12Q31 26 52 16C38 63 -37 67 -53 13',wash(9,43,'#fff8cd','#ffe9b0','#ffbe74'));

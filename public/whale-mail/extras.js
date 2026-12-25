@@ -63,30 +63,43 @@ function strum(from,to){
   if(abs(x-mix(from.x,to.x,u))<max(W*.009,6)&&mix(from.y,to.y,u)>y-10)pluck(b,sign(d)||1)
  }
 }
-const show={born:-30,photos:[],form:0};
 let visitor;
 function resetExtras(){
- show.born=-30;show.photos=[];visitor={born:T-2,dir:1,last:-5,x:-200,y:0,taps:0};
+ show.born=-30;show.beads=[];show.photos=[];visitor={born:T-2,dir:1,last:-5,x:-200,y:0,taps:0};
  blades.forEach(b=>b.at=-10)
 }
 function settle(){show.born=-30;visitor.born=T+6}
+function scatter(a){
+ for(const m of mail){
+  if(m.leg!=='back'&&m.leg!=='out')continue;
+  const kick={jelly:[470,-340],puffer:[-730,-260],whale:[-510,410],shrimp:[130,-260],turtle:[310,-315],crab:[-360,-195]}[a.id];
+  m.vx+=kick[0]*U;m.vy+=kick[1]*U;
+  m.echo=a.id;m.toss=T
+ }
+}
+// Cues use the same local time as the press and the puffed cheeks. No
+// delayed callback survives a reset, and all three stop during a nap.
+function tricks(){
+ const twins=cast.shrimp,age=T-max(twins.poke,twins.got);
+ if(age<.75&&age>=.185+twins.strikes*.39){
+  twins.strikes++;audio.stamp(twins.x,true);
+  burst(twins.x,twins.y+23*twins.s,6,twins.pic);
+  scatter(twins)
+ }
+ const pip=cast.puffer;
+ if(!pip.blew&&T-pip.got>=.49){
+  pip.blew=true;
+  audio.puff(pip.x);scatter(pip);
+  for(let i=0;i<11;i++)fleck('soap',pip.x-30*pip.s,pip.y+16*pip.s,-rand(190,510),rand(-100,185),rand(7,17),1.4);
+  cast.jelly.tick=T
+ }
+}
 function reply(a,m){
- if(a.id==='puffer'||a.id==='whale'||a.id==='jelly'){
-  for(const other of mail){
-   if(m===other)continue;
-   other.vx+=(a.id==='jelly'?470:-530)*U;
-   other.vy+=(a.id==='whale'?410:-340)*U;
-   other.echo=true
-  }
- }
- if(a.id==='shrimp'){
-  for(const letter of mail)letter.echo=true;
-  post.pic=(post.pic+1)%4;post.pick=T;names();
- }
+ if(a.id==='puffer')a.blew=false;
+ else if(a.id==='shrimp')a.strikes=0;
+ else scatter(a);
  if(a.id==='whale'||(post.letters%5===0&&T-show.born>6)){
-  show.photos=album.slice();show.born=T;show.form=a.id==='whale'?(a.n-1)%3:post.letters/5%3;
-  cast.whale.poke=T;audio.call(cast.whale.x);
-  say(replies.whale[show.form],5)
+  sing(a.id==='whale'?(a.n-1)%3:post.letters/5%3)
  }
 }
 function souvenirs(){
@@ -99,6 +112,15 @@ function souvenirs(){
  }
 }
 function gifts(){
+ const pip=cast.puffer;
+ const sneeze=T-pip.got-.48;
+ if(sneeze>0&&sneeze<.79){
+  const p=ease(sneeze/.79);
+  fade(1-p,()=>{
+   const x=pip.x-42*pip.s-p*W*.52,y=pip.y+12*pip.s;
+   for(let i=0;i<3;i++)oval(x+i*21*U,y,U*(11+p*34),U*(19+p*74),'#ceffff1c','#f3ffffbb',U*3)
+  })
+ }
  const j=T-cast.jelly.got;
  if(j<5){
   fade(sin(j*PI/5)*.6,()=>{
@@ -126,31 +148,6 @@ function gifts(){
    }
   })
  }
-}
-function whaleReply(){
- const age=T-show.born;
- if(age>=7||quiet||!show.photos.length)return;
- const a=cast.whale;
- const radius=min(W*.31,H*.256),cy=H*(tall?.361:.338);
- fade(1-ease((age-5.3)/1.7),()=>{
-  for(let i=0;i<28;i++){
-   const h=i*tau/28,p=ease((age-i*.047)/1.64);
-   if(!p)continue;
-   let dx=sin(h),dy=-cos(h);
-   if(show.form===0){
-    dx=sin(h)**3;dy=-(13*cos(h)-5*cos(2*h)-2*cos(3*h)-cos(4*h))/17-.12
-   }else if(show.form===1){
-    const l=1+.14*sin(6*h+T*1.9);dx*=l;dy*=l*.79
-   }else{
-    dx*=1+.17*sin(5*h+T*.6);dy*=1+.17*sin(5*h+T*.6)
-   }
-   const x=mix(a.nose+42*a.s,W*.5+radius*dx,p);
-   const y=mix(a.y+40*a.s,cy+radius*dy,p)-sin(p*PI)*H*.09+6*U*sin(T*3+h);
-   const r=(.62+.38*p)*min(21*U,radius*.131);
-   if(i%2===0){soap(x,y,r,T+h);picture(show.photos[(i/2)%show.photos.length],x,y,r/20,.24*sin(h+T))}
-   else shine(x,y,r*.54,'#fff9b3')
-  }
- })
 }
 // A small courier slips in from either edge. A touch turns it around.
 function guest(){

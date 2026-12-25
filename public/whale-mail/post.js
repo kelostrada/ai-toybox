@@ -24,7 +24,7 @@ const pointer={x:0,y:0},streams=[];
 const post={};
 const home=['Who gets a letter?','Do kogo wyślemy list?'];
 const sleepLine=['Hush… the reef is asleep.','Ciii… rafa śpi.'];
-const fresh=()=>({n:0,poke:-20,got:-20,pic:0,tick:-20});
+const fresh=()=>({n:0,poke:-20,got:-20,pic:0,tick:-20,blew:true,strikes:0});
 ids.forEach((id,i)=>cast[id]={id,seed:1.55+i*2.85,...fresh()});
 let quiet=false,muted=false,pl=navigator.language.startsWith('pl'),words=home,until=0;
 let idle=0,lastSeal=-2,lastSwipe=-1,lastFrame=-1,flight=0;
@@ -67,6 +67,7 @@ function preview(){
 }
 function send(id){
  const a=cast[id];a.poke=T;post.tap=T;
+ if(id==='shrimp')a.strikes=0;
  audio.pop(a.x,3+ids.indexOf(id),.86);burst(a.x,a.y,6);
  // A bounded queue lets both hands play. A tap in a busy crowd still
  // tickles the animal, and gives its flying envelope another little push.
@@ -91,6 +92,8 @@ function receive(m){
  say(replies[m.id][(a.n-1)%3]);
  burst(m.x,m.y,14,m.pic);audio.pop(m.x,5);audio.pluck(3+ids.indexOf(a.id),m.x,.83,.08);
  m.leg='open';m.born=T;m.p=0;m.vx=m.vy=m.ox=m.oy=0;
+ const seal=({turtle:3,jelly:2,puffer:1,crab:0})[a.id]??m.pic;
+ m.returnPic=a.n%3===1?seal:a.n%3===2?m.pic:(m.pic+seal+1)%4;
  give(a,m);reply(a,m)
 }
 function advanceMail(dt){
@@ -110,7 +113,7 @@ function advanceMail(dt){
   }
   if(m.leg==='open'){
    m.x=end.x;m.y=end.y;
-   if(life>.65){m.leg='back';m.born=T;m.p=0;m.returnPic=({turtle:3,jelly:2,puffer:1,crab:0})[a.id]??m.pic}
+   if(life>.65){m.leg='back';m.born=T;m.p=0}
    continue
   }
   const back=m.leg==='back',p=m.p=clamp(life/(back?1.83:2.08)),h=sin(p*PI);
@@ -152,11 +155,15 @@ function drawMail(){
  }
  for(const m of mail){
   if(m.leg==='wait'||m.leg==='open'||m.leg==='seal')continue;
-  const back=m.leg==='back',r=max(23,U*(back?32:42))*(.72+.28*sin(m.p*PI));
+  const back=m.leg==='back',since=T-m.toss;
+  const puff=m.echo==='puffer'?1+.51*sin(PI*clamp(since/1.26)):1;
+  const r=max(23,U*(back?32:42))*(.72+.28*sin(m.p*PI))*puff;
+  if(m.echo==='jelly'||m.echo==='whale')halo(m.x,m.y,r*2.35,m.echo==='jelly'?'#ff8afbc9':'#ffe367bd');
   soap(m.x,m.y,r,clock+m.n,true);
   if(back)picture(m.returnPic,m.x,m.y,r/22,.15*sin(T*6));
-  else letter(m.x,m.y,r/42,.22*sin(T*5+m.n),m.pic);
-  if(m.echo)stamp(m.pic,m.x+r*.61,m.y-r*.41,r*.61,.35)
+  else letter(m.x,m.y,r/42,.22*sin(T*5+m.n)+(m.echo==='crab'&&!reduced?tau*ease(since/.85):0),m.pic);
+  if(m.echo==='shrimp')stamp(m.pic,m.x+r*.61,m.y-r*.41,r*.75,.35);
+  if(m.echo==='turtle')picture(3,m.x-r*.61,m.y-r*.67,r/32,T*3)
  }
 }
 function fleck(kind,x,y,vx,vy,r,life,pic=0){
@@ -238,6 +245,13 @@ function sweep(from,to){
  const dx=to.x-from.x,dy=to.y-from.y,l=hypot(dx,dy);
  if(l<1)return;
  trace(from,to,dx,dy,l);strum(from,to);
+ if(T-show.born<6.8){
+  for(const b of show.beads){
+   if(b.i%2||b.p<.91)continue;
+   const u=clamp(((b.x-from.x)*dx+(b.y-from.y)*dy)/(l*l));
+   if(hypot(from.x+dx*u-b.x,from.y+dy*u-b.y)<max(16,b.r*1.25))playBead(b)
+  }
+ }
  for(const m of mail){
   if(m.leg!=='out'&&m.leg!=='back')continue;
   const u=clamp(((m.x-from.x)*dx+(m.y-from.y)*dy)/(l*l));
@@ -273,6 +287,8 @@ function hit(x,y){
  for(const a of Object.values(cast)){
   if(inside(a.x,a.y,max(15,a.rx*a.s*.46),max(13,a.ry*a.s*.41)))return a.id
  }
+ const bead=findBead(x,y);
+ if(bead)return {bead};
  if(!quiet&&inside(visitor.x,visitor.y,max(26,U*43)))return 'guest';
  const treasure=trinket(x,y);
  if(treasure)return treasure;
@@ -299,7 +315,8 @@ function press(e){
  // At either end of the journey a bubble can sit right on a nose or
  // stamp. Keep those taps available even as the letter departs.
  const direct=typeof h==='string'&&(h in cast||h.startsWith('stamp'));
- if(m&&!direct){
+ if(h?.bead)playBead(h.bead);
+ else if(m&&!direct){
   m.vy=-540*U;m.vx=(m.x>x?1:-1)*275*U;
   burst(x,y,7);audio.pop(x,7);
  }else if(typeof h==='string')tap(h);
@@ -388,7 +405,7 @@ function swim(dt){
  if(!quiet)T+=dt;
  position();
  if(!quiet){
-  advanceMail(dt);
+  advanceMail(dt);tricks();
   for(let i=bits.length-1;i>=0;i--)if(T-bits[i].born>bits[i].life)bits.splice(i,1);
   if(T>until&&words!==home)say(home)
  }

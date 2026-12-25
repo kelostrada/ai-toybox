@@ -32,15 +32,18 @@ function layout(){
  position();
 }
 function position(){
+ const age=T-show.born;
+ const close=ease(age/1.44)*(1-ease((age-4.1)/2.8))*(reduced?.2:1);
  for(const a of Object.values(cast)){
   const tick=clock*(a.id==='whale'?.69:1.47)+a.seed;
   const rock=reduced?.26:1;
   a.s=a.scale*(a.id==='whale'?1:U);
   a.x=W*a.u+cos(tick*.72)*(a.id==='shrimp'||a.id==='crab'?2:9)*U*rock;
   a.y=H*a.v+sin(tick)*((a.id==='crab'||a.id==='shrimp')?1.5:10)*U*rock;
+  if(tall&&(a.id==='jelly'||a.id==='puffer')){
+   a.x+=sign(a.x-W/2)*W*.044*close;a.y+=H*.055*close
+  }
   if(a.id==='whale'){
-   const age=T-show.born;
-   const close=ease(age/1.44)*(1-ease((age-4.1)/2.8))*(reduced?.2:1);
    a.s*=1+.38*close;
    a.nose=a.x-W*(.108*close+.018*wob(T-a.poke));
    a.x=a.nose+130*a.s;a.rx=155;a.ry=105;
