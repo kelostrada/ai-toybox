@@ -17,6 +17,7 @@ function clearShow(){
 function sprout(){
   if(!memory.length||show)return;
   stopEcho();phrase.length=0;earned=true;
+  fruit=bug=null;
   const cues=arrange(memory.slice().sort((a,b)=>a.t-b.t));
   const lead=1.2;
   const length=max(...cues.map(({a,offset})=>offset+a.length))+lead+.92;

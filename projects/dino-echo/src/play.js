@@ -38,7 +38,7 @@ const words={
   encore:['Kwiat prosi o bis!','Tap the flower for an encore!'],
   names:[['Fala','Tuptuś','Figa','Piórko','Okruszek'],['Wavy','Pip','Fig','Flicker','Crumb']]
 };
-let lang=0,captionKey='',captionUntil=0,focus=null,track,serial=0,echoAt=0,answering=false;
+let lang=0,captionKey='',captionUntil=0,focus=null,track,echoAt=0,answering=false;
 let pulse=null,pulsed=0,lastInput=0,steps=0;
 const fingers=new Map(), memory=[], phrase=[], jobs=[];
 const dinos=[0,1,2,3,4].map(id=>({
@@ -89,8 +89,8 @@ function resize(){
   dpr=min(window.devicePixelRatio||1,2,sqrt(3500000/(W*H)));
   canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
   c.setTransform(dpr,0,0,dpr,0,0);c.lineJoin='round';c.lineCap='round';
-  U=tall?min(W/775,H/1200):min(W/1410,H/840);
-  const layout=tall?[[.244,.61,.90],[.49,.795,1.08],[.756,.608,.89]]:[[.228,.751,.93],[.494,.804,1.11],[.773,.751,1]];
+  U=tall?min(W/775,H/1355):min(W/1410,H/840);
+  const layout=tall?[[.244,.62,.9],[.49,.795,1.08],[.756,.616,.89]]:[[.228,.751,.93],[.494,.804,1.11],[.773,.751,1]];
   positionChicks();
   for(const d of dinos){
     if(d.id<3){
@@ -124,9 +124,8 @@ function later(delay,fn,tag='echo'){
 }
 function stopEcho(){
   for(let i=jobs.length-1;i>=0;i--)if(jobs[i].tag==='echo')jobs.splice(i,1);
-  essentialStop();
+  echoAt=0;answering=false;traces.length=0
 }
-function essentialStop(){echoAt=0;answering=false;traces.length=0}
 function setQuiet(value){
   quiet=value;
   for(const d of dinos){d.sleep=quiet;d.move=null}
@@ -136,7 +135,7 @@ function cancelTouches(){fingers.clear()}
 function reset(){
   jobs.length=memory.length=phrase.length=particles.length=traces.length=ripples.length=0;
   wipeVisitors();
-  pulse=focus=null;steps=0;hic=chime=rumble=-10;earned=false;clearShow();
+  pulse=focus=null;steps=0;rest=0;hic=chime=rumble=-10;earned=false;clearShow();
   for(const d of dinos){d.count=0;d.egg=d.id>2;d.born=d.crack=-10;d.nap=0}
   positionChicks();for(const d of dinos)placePerformer(d);
   cancelTouches();stopEcho();setQuiet(false);sound.hush();say('hello');lastInput=time
@@ -165,8 +164,7 @@ function move(d,a,direct=false,tag='echo'){
   const v=direct?.95:.53;
   sound.chirp(d.id,a.type,d.x/W,v);
   if(a.draw){
-    traces.push({a,start:time,x:d.pose?.px??d.x,y:(d.pose?.py??d.y)-89*d.s,
-      scale:d.s*.85*min(1,152/a.extent),col:inks[d.id]});
+    echoRibbon(d,a);
   }else if(a.type<2){
     later(a.type===0?.31:.62,()=>land(d,a,v),direct?'direct':tag)
   }else if(!direct)scatter(d.x,d.y-235*d.s,4,'star',.72,inks[d.id]);
@@ -223,7 +221,7 @@ function begin(id,x,y,selected){
   d.sleep=false;quiet=false;
   let type=chosen?(d.count++ + [1,0,2,1,0][d.id])%4:(y>H*.66?0:1);
   if(chosen&&!d.egg&&d.id!==3&&y>d.y-52*d.s)type=0;
-  const a={lead:d.id,t:time,type,draw:false,length:0,extent:1,pts:[{x:0,y:0,t:0}],tones:[],order:++serial};
+  const a={lead:d.id,t:time,type,draw:false,length:0,extent:1,pts:[{x:0,y:0,t:0}],tones:[]};
   fingers.set(id,{a,x,y,d,chosen,hold:false,noteAt:0,fxAt:0});
   ring(x,y,.62);
   if(d.egg){
@@ -245,7 +243,8 @@ function slide(id,x,y){
   if(!a.draw){a.draw=true;say('scribble')}
   const prev=a.pts[a.pts.length-1];
   if(q.t>9||hypot(q.x-prev.x,q.y-prev.y)<1)return;
-  if(q.t-prev.t<.009&&a.pts.length>1)a.pts.pop();
+  if(q.t-prev.t<.009&&a.pts.length>1&&hypot(q.x-prev.x,q.y-prev.y)<12)a.pts.pop();
+  if(a.pts.length>=1200)a.pts=a.pts.filter((_,i)=>!(i%2));
   a.extent=max(a.extent,delta);a.length=q.t;a.pts.push(q);
   if(time>=ptr.noteAt){
     const n=clamp(Math.round(9-y/H*7+x/W),1,10);
@@ -368,6 +367,6 @@ function frame(now){
     if(!d.egg){puppet(d);if(d.sleep)zeds(d);if(d.hat)crown(d)}
   }
   end();
-  fiddleheads();drawTrack();trails();floaters();drifting();mango();flutter()
+  fiddleheads();evening();drawTrack();trails();floaters();drifting();mango();flutter()
 }
 init();frame(performance.now());

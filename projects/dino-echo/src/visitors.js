@@ -227,11 +227,12 @@ function crown(d){
 }
 function trick(d,a){
   if(d.count<3||d.count%2===0)return;
+  const count=d.count;
   // A repeated poke gets a small skit. A sweep still gets the stage to itself.
   later(.16,()=>{
     if(a.draw||d.sleep||show||!d.pose)return;
     const start=perch(d);
-    const skill=(d.id+floor((d.count-3)/2))%5;
+    const skill=(d.id+floor((count-3)/2))%5;
     if(skill===0){
       const other=dinos.find(o=>o!==d&&!o.sleep&&!o.egg);
       if(other){

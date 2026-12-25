@@ -1,16 +1,19 @@
 // Touch-driven foley. No recordings, steady beat or backing track.
 const sound=(()=>{
-  let ac,out,noise,muted=false,serial=0;
+  let ac,out,noise,limiter,muted=false;
+  function channel(){
+    out=ac.createGain();out.gain.value=muted?0:.78;out.connect(limiter)
+  }
   function enable(){
     if(!window.AudioContext&&!window.webkitAudioContext)return;
     try{
-      if(!ac){
+      if(!ac||ac.state==='closed'){
         ac=new (window.AudioContext||window.webkitAudioContext)();
-        const limiter=ac.createDynamicsCompressor();
+        limiter=ac.createDynamicsCompressor();
         limiter.threshold.value=-16;limiter.knee.value=12;limiter.ratio.value=5;
         limiter.attack.value=.003;limiter.release.value=.15;
         limiter.connect(ac.destination);
-        out=ac.createGain();out.gain.value=muted?0:.78;out.connect(limiter);
+        channel();
         noise=ac.createBuffer(1,ac.sampleRate*.65,ac.sampleRate);
         const data=noise.getChannelData(0);
         for(let i=0;i<data.length;i++)data[i]=random()*2-1;
@@ -22,7 +25,7 @@ const sound=(()=>{
   }
   function volume(mute){
     muted=mute;
-    if(out)out.gain.setTargetAtTime(mute?0:.78,ac.currentTime,.014)
+    if(out)hush()
   }
   function voice(hz,to,dur,vol,x=.5,wait=0,type='sine',attack=.009){
     if(!ac||muted||!out)return;
@@ -47,12 +50,29 @@ const sound=(()=>{
   const scale=[196,220,261.63,329.63,392,440,523.25,659.26,784,880,1046.5];
   function chirp(i,type,x,g=1){
     const freq=scale[[3,0,2,6,5][i]+type];
-    const f=freq*(i===0?1.06:i===2?.75:i===3?1.25:1);
-    voice(f*.78,f*1.07,.38,.20*g,x);
-    voice(f*1.83,f*2,.22,.047*g,x,0,'triangle');
-    if(i===2)voice(f*3,f*1.5,.20,.062*g,x,.07);
-    if(i===0||type===2)voice(f*1.8,f*1.36,.25,.079*g,x,.133);
-    if(type===1)voice(f,f*2.7,.45,.074*g,x,.025,'sine',.04);
+    // Each gesture gets the same pitch relationships on the way back,
+    // voiced as a whistle, a hollow knock, a coo, a trill, or a squeak.
+    const f=freq*(i===2?.75:1);
+    if(i===0){
+      voice(f*.79,f,.56,.14*g,x,0,'sine',.045);
+      voice(f*1.4,f*2,.31,.043*g,x,.026);
+      voice(f*2.8,f*1.2,.39,.042*g,x,0,'air',.047);
+    }else if(i===1){
+      voice(f*1.1,f,.31,.19*g,x);
+      voice(f*2.62,f*2,.18,.074*g,x,0,'triangle');
+      voice(1270,340,.125,.11*g,x,0,'air');
+    }else if(i===2){
+      voice(f*1.52,f,.53,.18*g,x,0,'sine',.025);
+      voice(f*2.5,f*1.5,.39,.054*g,x,.082,'triangle');
+    }else if(i===3){
+      voice(f*.82,f*1.17,.23,.076*g,x);
+      voice(f*1.19,f*1.5,.24,.051*g,x,.09);
+    }else{
+      voice(f*.63,f*1.08,.24,.12*g,x,0,'triangle');
+      voice(f*1.1,f*.75,.18,.092*g,x,.096);
+    }
+    if(type===2)voice(f*1.8,f*1.36,.25,.055*g,x,.133);
+    if(type===1)voice(f,f*2,.45,.065*g,x,.025,'sine',.04);
   }
   function step(x,g=1){
     voice(137,46,.55,.44*g,x,0,'sine',.005);
@@ -72,8 +92,9 @@ const sound=(()=>{
     if(!ac||!out)return;
     const old=out;
     old.gain.cancelScheduledValues(ac.currentTime);old.gain.setTargetAtTime(0,ac.currentTime,.015);
-    const id=++serial;
-    setTimeout(()=>{if(id===serial)volume(muted)},100);
+    // Disconnect scheduled tails too. A new tap gets a fresh channel immediately.
+    channel();
+    setTimeout(()=>old.disconnect(),160);
   }
   return {enable,volume,chirp,plip,bubbles,step,hush,voice,get muted(){return muted}};
 })();

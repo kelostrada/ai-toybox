@@ -211,12 +211,13 @@ function pointAt(a,t){
   return {x:mix(p.x,q.x,u),y:mix(p.y,q.y,u)};
 }
 function gesture(a,t){
-  const q=pointAt(a,t),f=min(1,152/a.extent)*(1-ease((t-a.length)/.46));
+  const q=pointAt(a,t),f=min(2.4,152/a.extent)*(1-ease((t-a.length)/.46));
   return {x:q.x*f,y:q.y*f};
 }
 const homeX=[37,21,30,18,18],homeY=[-303,-231,-157,-165,-163],headScale=[.88,1,.95,.8,.86];
 function poseFor(d){
-  let k=d.id,m=d.move,a=m?.a,age=m?time-m.start:100,dance=a?.draw;
+  if(d.move&&time-d.move.start>(d.move.a.length||0)+1.4)d.move=null;
+  const k=d.id,m=d.move,a=m?.a,age=m?time-m.start:100,dance=a?.draw;
   const sleeping=d.sleep, dir=d.dir,p=paints[k],phase=k*1.83;
   const breath=sin(time*(sleeping?2:2.9)+phase);
   d.nap=mix(d.nap,+sleeping,1-exp(-dt*7));
@@ -285,6 +286,13 @@ function shade(d){
   at(d.x,d.y,0,d.s*d.dir,d.s);
   c.globalAlpha*=1-p.jump*.004;
   halo(10,4,187,37,'#72342375');halo(0,0,124,19,'#77331eaa');
+  if(p.jump<20){
+    c.globalAlpha*=1-p.jump/20;
+    for(const x of (d.id===1?[-37,45]:[-84,26,63])){
+      if(x<40&&p.foot>6)continue;
+      halo(x,0,54,10,'#752d20a3')
+    }
+  }
   end()
 }
 function puppet(d){

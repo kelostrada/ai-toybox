@@ -17,3 +17,9 @@ Run `node tests/encore.mjs` to play through both eggs, the eight-move finale and
 ## Find the visitors
 
 A blue butterfly will land on a nose if you tap it. Try tossing the mango near the palms, tickling the ferns from top to bottom, or popping a bubble over the lagoon. The third, fifth and later touches on a friend change their tricks. `node tests/visitors.mjs` checks these interactions.
+
+## Timing and art checks
+
+`node tests/rhythm.mjs` observes the canvas calls with sound muted and compares uneven tap intervals and stroke shapes with their visible echoes. Pauses inside a phrase stay intact. The game separates phrases after about 0.7 seconds of rest. Replay shortens long gaps between phrases. A single stroke can last up to nine seconds. No drawing leaves the page.
+
+The gallery and share images are an 840 × 480 gameplay frame from `COVER=1 node tests/encore.mjs 840 480`, encoded as WebP and JPEG. All the tests run in independent headless browsers.

@@ -3,7 +3,7 @@ const $ = id=>document.getElementById(id);
 const canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
 const {sin,cos,abs,min,max,PI,hypot,sqrt,floor,random,atan2,exp}=Math, TAU=2*PI;
 const clamp=(x,a=0,b=1)=>max(a,min(x,b)), mix=(a,b,t)=>a+(b-a)*t;
-const ease=x=>clamp(x)**2*(3-2*clamp(x)), arch=x=>sin(PI*clamp(x));
+const ease=x=>clamp(x)**2*(3-2*clamp(x)), arch=x=>x>0&&x<1?sin(PI*x):0;
 const rnd=(a,b)=>a+(b-a)*random(), pick=a=>a[floor(random()*a.length)];
 let W,H,U,tall,dpr,time=0,dt=0,quiet=false,rest=0;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;

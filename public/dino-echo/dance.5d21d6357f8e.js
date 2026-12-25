@@ -5,7 +5,7 @@ const $ = id=>document.getElementById(id);
 const canvas=document.querySelector('canvas'), c=canvas.getContext('2d');
 const {sin,cos,abs,min,max,PI,hypot,sqrt,floor,random,atan2,exp}=Math, TAU=2*PI;
 const clamp=(x,a=0,b=1)=>max(a,min(x,b)), mix=(a,b,t)=>a+(b-a)*t;
-const ease=x=>clamp(x)**2*(3-2*clamp(x)), arch=x=>sin(PI*clamp(x));
+const ease=x=>clamp(x)**2*(3-2*clamp(x)), arch=x=>x>0&&x<1?sin(PI*x):0;
 const rnd=(a,b)=>a+(b-a)*random(), pick=a=>a[floor(random()*a.length)];
 let W,H,U,tall,dpr,time=0,dt=0,quiet=false,rest=0;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -318,12 +318,13 @@ function pointAt(a,t){
   return {x:mix(p.x,q.x,u),y:mix(p.y,q.y,u)};
 }
 function gesture(a,t){
-  const q=pointAt(a,t),f=min(1,152/a.extent)*(1-ease((t-a.length)/.46));
+  const q=pointAt(a,t),f=min(2.4,152/a.extent)*(1-ease((t-a.length)/.46));
   return {x:q.x*f,y:q.y*f};
 }
 const homeX=[37,21,30,18,18],homeY=[-303,-231,-157,-165,-163],headScale=[.88,1,.95,.8,.86];
 function poseFor(d){
-  let k=d.id,m=d.move,a=m?.a,age=m?time-m.start:100,dance=a?.draw;
+  if(d.move&&time-d.move.start>(d.move.a.length||0)+1.4)d.move=null;
+  const k=d.id,m=d.move,a=m?.a,age=m?time-m.start:100,dance=a?.draw;
   const sleeping=d.sleep, dir=d.dir,p=paints[k],phase=k*1.83;
   const breath=sin(time*(sleeping?2:2.9)+phase);
   d.nap=mix(d.nap,+sleeping,1-exp(-dt*7));
@@ -392,6 +393,13 @@ function shade(d){
   at(d.x,d.y,0,d.s*d.dir,d.s);
   c.globalAlpha*=1-p.jump*.004;
   halo(10,4,187,37,'#72342375');halo(0,0,124,19,'#77331eaa');
+  if(p.jump<20){
+    c.globalAlpha*=1-p.jump/20;
+    for(const x of (d.id===1?[-37,45]:[-84,26,63])){
+      if(x<40&&p.foot>6)continue;
+      halo(x,0,54,10,'#752d20a3')
+    }
+  }
   end()
 }
 function puppet(d){
@@ -427,17 +435,20 @@ function hitPuppet(d,x,y){
 
 // Touch-driven foley. No recordings, steady beat or backing track.
 const sound=(()=>{
-  let ac,out,noise,muted=false,serial=0;
+  let ac,out,noise,limiter,muted=false;
+  function channel(){
+    out=ac.createGain();out.gain.value=muted?0:.78;out.connect(limiter)
+  }
   function enable(){
     if(!window.AudioContext&&!window.webkitAudioContext)return;
     try{
-      if(!ac){
+      if(!ac||ac.state==='closed'){
         ac=new (window.AudioContext||window.webkitAudioContext)();
-        const limiter=ac.createDynamicsCompressor();
+        limiter=ac.createDynamicsCompressor();
         limiter.threshold.value=-16;limiter.knee.value=12;limiter.ratio.value=5;
         limiter.attack.value=.003;limiter.release.value=.15;
         limiter.connect(ac.destination);
-        out=ac.createGain();out.gain.value=muted?0:.78;out.connect(limiter);
+        channel();
         noise=ac.createBuffer(1,ac.sampleRate*.65,ac.sampleRate);
         const data=noise.getChannelData(0);
         for(let i=0;i<data.length;i++)data[i]=random()*2-1;
@@ -449,7 +460,7 @@ const sound=(()=>{
   }
   function volume(mute){
     muted=mute;
-    if(out)out.gain.setTargetAtTime(mute?0:.78,ac.currentTime,.014)
+    if(out)hush()
   }
   function voice(hz,to,dur,vol,x=.5,wait=0,type='sine',attack=.009){
     if(!ac||muted||!out)return;
@@ -474,12 +485,29 @@ const sound=(()=>{
   const scale=[196,220,261.63,329.63,392,440,523.25,659.26,784,880,1046.5];
   function chirp(i,type,x,g=1){
     const freq=scale[[3,0,2,6,5][i]+type];
-    const f=freq*(i===0?1.06:i===2?.75:i===3?1.25:1);
-    voice(f*.78,f*1.07,.38,.20*g,x);
-    voice(f*1.83,f*2,.22,.047*g,x,0,'triangle');
-    if(i===2)voice(f*3,f*1.5,.20,.062*g,x,.07);
-    if(i===0||type===2)voice(f*1.8,f*1.36,.25,.079*g,x,.133);
-    if(type===1)voice(f,f*2.7,.45,.074*g,x,.025,'sine',.04);
+    // Each gesture gets the same pitch relationships on the way back,
+    // voiced as a whistle, a hollow knock, a coo, a trill, or a squeak.
+    const f=freq*(i===2?.75:1);
+    if(i===0){
+      voice(f*.79,f,.56,.14*g,x,0,'sine',.045);
+      voice(f*1.4,f*2,.31,.043*g,x,.026);
+      voice(f*2.8,f*1.2,.39,.042*g,x,0,'air',.047);
+    }else if(i===1){
+      voice(f*1.1,f,.31,.19*g,x);
+      voice(f*2.62,f*2,.18,.074*g,x,0,'triangle');
+      voice(1270,340,.125,.11*g,x,0,'air');
+    }else if(i===2){
+      voice(f*1.52,f,.53,.18*g,x,0,'sine',.025);
+      voice(f*2.5,f*1.5,.39,.054*g,x,.082,'triangle');
+    }else if(i===3){
+      voice(f*.82,f*1.17,.23,.076*g,x);
+      voice(f*1.19,f*1.5,.24,.051*g,x,.09);
+    }else{
+      voice(f*.63,f*1.08,.24,.12*g,x,0,'triangle');
+      voice(f*1.1,f*.75,.18,.092*g,x,.096);
+    }
+    if(type===2)voice(f*1.8,f*1.36,.25,.055*g,x,.133);
+    if(type===1)voice(f,f*2,.45,.065*g,x,.025,'sine',.04);
   }
   function step(x,g=1){
     voice(137,46,.55,.44*g,x,0,'sine',.005);
@@ -499,14 +527,15 @@ const sound=(()=>{
     if(!ac||!out)return;
     const old=out;
     old.gain.cancelScheduledValues(ac.currentTime);old.gain.setTargetAtTime(0,ac.currentTime,.015);
-    const id=++serial;
-    setTimeout(()=>{if(id===serial)volume(muted)},100);
+    // Disconnect scheduled tails too. A new tap gets a fresh channel immediately.
+    channel();
+    setTimeout(()=>old.disconnect(),160);
   }
   return {enable,volume,chirp,plip,bubbles,step,hush,voice,get muted(){return muted}};
 })();
 
 const particles=[],ripples=[],traces=[];
-let vent={x:0,y:0,s:1},hic=-10,tapTitle=-10;
+let vent={x:0,y:0,s:1},hic=-10;
 const inks=['#188a82','#ef7928','#9150b9','#ea5367','#61953a'];
 function scatter(x,y,n,what='dust',force=1,ink){
   const count=reduce?Math.ceil(n*.38):n;
@@ -622,6 +651,19 @@ function ribbon(points,col,alpha=1){
   oval(last.x,last.y,5*U,5*U,col);
   end()
 }
+// Each friend draws an exact, scaled copy. Fit the whole gesture into
+// a patch of air above the eyes. Screen orientation never changes its shape.
+function echoRibbon(d,a){
+  let xmin=0,xmax=0,ymin=0,ymax=0;
+  for(const p of a.pts){
+    xmin=min(xmin,p.x);xmax=max(xmax,p.x);ymin=min(ymin,p.y);ymax=max(ymax,p.y)
+  }
+  const scale=d.s*min(3,180/max(1,xmax-xmin),116/max(1,ymax-ymin));
+  const top=(d.pose?.py??d.y)-[99,116,146,73,109][d.id]*d.s;
+  const x=d.x+homeX[d.id]*d.s*d.dir-(xmin+xmax)*.5*scale;
+  const y=max(U*25-ymin*scale,top-ymax*scale-10*U);
+  traces.push({a,start:time,x,y,scale,col:inks[d.id]})
+}
 function trails(){
   for(let i=traces.length-1;i>=0;i--){
     const r=traces[i],u=time-r.start;
@@ -689,6 +731,7 @@ function drawTrack(){
   for(let i=0;i<8;i++){
     const pos=(i-3.5)*43,y=i%2?7:-5,col=i<n?inks[memory[i].lead]:'#a75a31';
     const beat=memory[i]&&memory[i]===pulse?arch((time-pulsed)/.47):0;
+    if(beat)halo(pos,y-11*beat,34*beat,34*beat,'#fffcdfff');
     at(pos,y-12*beat,i%2?1.82:1.26,.87+beat*.4);
     c.globalAlpha=n<=i?.23:1;
     print(0,2,1.08,0,'#fff3c9');
@@ -702,6 +745,25 @@ function drawTrack(){
     oval(0,0,26,26,grad(-24,22,'#ffeb89','#ffb523','#f68124'),0,'#fff3bb',3);
     shape('M-7 -12 Q-9 -13 -9 -9 L-9 10 Q-9 14 -5 12 L13 2 Q16 0 13 -2Z','#77401f');
     end()
+  }
+  end()
+}
+
+// In nap mode even the volcano dozes off. The fireflies never make a sound.
+function evening(){
+  rest=mix(rest,quiet?1:0,1-exp(-dt*(quiet?1.65:4)));
+  if(rest<.01)return;
+  c.save();
+  c.globalAlpha=rest;
+  c.fillStyle=grad(0,H,'#261755ac','#62346774','#33205791');
+  c.fillRect(0,0,W,H);
+  for(let i=0;i<42;i++){
+    const u=time*.45+i*78.23,amp=.5+.5*sin(u*3.4);
+    const x=(.5+.49*sin(1.38*i+.11*sin(u)))*W;
+    const y=(.46+.36*cos(12*i+.15*sin(u*2)))*H;
+    c.globalAlpha=rest*amp;
+    halo(x,y,22*U,22*U,'#ffe4679c');
+    oval(x,y,3.8*U,3.8*U,'#ffec7f');oval(x,y,2*U,2*U,'#fffde2')
   }
   end()
 }
@@ -853,6 +915,7 @@ function clearShow(){
 function sprout(){
   if(!memory.length||show)return;
   stopEcho();phrase.length=0;earned=true;
+  fruit=bug=null;
   const cues=arrange(memory.slice().sort((a,b)=>a.t-b.t));
   const lead=1.2;
   const length=max(...cues.map(({a,offset})=>offset+a.length))+lead+.92;
@@ -1175,11 +1238,12 @@ function crown(d){
 }
 function trick(d,a){
   if(d.count<3||d.count%2===0)return;
+  const count=d.count;
   // A repeated poke gets a small skit. A sweep still gets the stage to itself.
   later(.16,()=>{
     if(a.draw||d.sleep||show||!d.pose)return;
     const start=perch(d);
-    const skill=(d.id+floor((d.count-3)/2))%5;
+    const skill=(d.id+floor((count-3)/2))%5;
     if(skill===0){
       const other=dinos.find(o=>o!==d&&!o.sleep&&!o.egg);
       if(other){
@@ -1241,7 +1305,7 @@ const words={
   encore:['Kwiat prosi o bis!','Tap the flower for an encore!'],
   names:[['Fala','Tuptuś','Figa','Piórko','Okruszek'],['Wavy','Pip','Fig','Flicker','Crumb']]
 };
-let lang=0,captionKey='',captionUntil=0,focus=null,track,serial=0,echoAt=0,answering=false;
+let lang=0,captionKey='',captionUntil=0,focus=null,track,echoAt=0,answering=false;
 let pulse=null,pulsed=0,lastInput=0,steps=0;
 const fingers=new Map(), memory=[], phrase=[], jobs=[];
 const dinos=[0,1,2,3,4].map(id=>({
@@ -1292,8 +1356,8 @@ function resize(){
   dpr=min(window.devicePixelRatio||1,2,sqrt(3500000/(W*H)));
   canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);
   c.setTransform(dpr,0,0,dpr,0,0);c.lineJoin='round';c.lineCap='round';
-  U=tall?min(W/775,H/1200):min(W/1410,H/840);
-  const layout=tall?[[.244,.61,.90],[.49,.795,1.08],[.756,.608,.89]]:[[.228,.751,.93],[.494,.804,1.11],[.773,.751,1]];
+  U=tall?min(W/775,H/1355):min(W/1410,H/840);
+  const layout=tall?[[.244,.62,.9],[.49,.795,1.08],[.756,.616,.89]]:[[.228,.751,.93],[.494,.804,1.11],[.773,.751,1]];
   positionChicks();
   for(const d of dinos){
     if(d.id<3){
@@ -1327,9 +1391,8 @@ function later(delay,fn,tag='echo'){
 }
 function stopEcho(){
   for(let i=jobs.length-1;i>=0;i--)if(jobs[i].tag==='echo')jobs.splice(i,1);
-  essentialStop();
+  echoAt=0;answering=false;traces.length=0
 }
-function essentialStop(){echoAt=0;answering=false;traces.length=0}
 function setQuiet(value){
   quiet=value;
   for(const d of dinos){d.sleep=quiet;d.move=null}
@@ -1339,7 +1402,7 @@ function cancelTouches(){fingers.clear()}
 function reset(){
   jobs.length=memory.length=phrase.length=particles.length=traces.length=ripples.length=0;
   wipeVisitors();
-  pulse=focus=null;steps=0;hic=chime=rumble=-10;earned=false;clearShow();
+  pulse=focus=null;steps=0;rest=0;hic=chime=rumble=-10;earned=false;clearShow();
   for(const d of dinos){d.count=0;d.egg=d.id>2;d.born=d.crack=-10;d.nap=0}
   positionChicks();for(const d of dinos)placePerformer(d);
   cancelTouches();stopEcho();setQuiet(false);sound.hush();say('hello');lastInput=time
@@ -1368,8 +1431,7 @@ function move(d,a,direct=false,tag='echo'){
   const v=direct?.95:.53;
   sound.chirp(d.id,a.type,d.x/W,v);
   if(a.draw){
-    traces.push({a,start:time,x:d.pose?.px??d.x,y:(d.pose?.py??d.y)-89*d.s,
-      scale:d.s*.85*min(1,152/a.extent),col:inks[d.id]});
+    echoRibbon(d,a);
   }else if(a.type<2){
     later(a.type===0?.31:.62,()=>land(d,a,v),direct?'direct':tag)
   }else if(!direct)scatter(d.x,d.y-235*d.s,4,'star',.72,inks[d.id]);
@@ -1426,7 +1488,7 @@ function begin(id,x,y,selected){
   d.sleep=false;quiet=false;
   let type=chosen?(d.count++ + [1,0,2,1,0][d.id])%4:(y>H*.66?0:1);
   if(chosen&&!d.egg&&d.id!==3&&y>d.y-52*d.s)type=0;
-  const a={lead:d.id,t:time,type,draw:false,length:0,extent:1,pts:[{x:0,y:0,t:0}],tones:[],order:++serial};
+  const a={lead:d.id,t:time,type,draw:false,length:0,extent:1,pts:[{x:0,y:0,t:0}],tones:[]};
   fingers.set(id,{a,x,y,d,chosen,hold:false,noteAt:0,fxAt:0});
   ring(x,y,.62);
   if(d.egg){
@@ -1448,7 +1510,8 @@ function slide(id,x,y){
   if(!a.draw){a.draw=true;say('scribble')}
   const prev=a.pts[a.pts.length-1];
   if(q.t>9||hypot(q.x-prev.x,q.y-prev.y)<1)return;
-  if(q.t-prev.t<.009&&a.pts.length>1)a.pts.pop();
+  if(q.t-prev.t<.009&&a.pts.length>1&&hypot(q.x-prev.x,q.y-prev.y)<12)a.pts.pop();
+  if(a.pts.length>=1200)a.pts=a.pts.filter((_,i)=>!(i%2));
   a.extent=max(a.extent,delta);a.length=q.t;a.pts.push(q);
   if(time>=ptr.noteAt){
     const n=clamp(Math.round(9-y/H*7+x/W),1,10);
@@ -1571,7 +1634,7 @@ function frame(now){
     if(!d.egg){puppet(d);if(d.sleep)zeds(d);if(d.hat)crown(d)}
   }
   end();
-  fiddleheads();drawTrack();trails();floaters();drifting();mango();flutter()
+  fiddleheads();evening();drawTrack();trails();floaters();drifting();mango();flutter()
 }
 init();frame(performance.now());
 

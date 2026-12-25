@@ -16,7 +16,7 @@ try {
   const has=async text=>assert.ok((await page.locator('#caption').textContent()).includes(text),await page.locator('#caption').textContent());
   const press=async id=>page.locator(id).getAttribute('aria-pressed');
   const tall=w<=h;
-  await page.click('#mute');
+  if(!process.env.COVER)await page.click('#mute');
   await tap(.146,tall?.74:.81);
   await has('puka');
   await wait(600);assert.equal(await press('#dino4'),'true');
@@ -29,6 +29,7 @@ try {
   await page.mouse.up();
   await wait(890);await has('dolina');
   await wait(2120);await shot('festival');
+  if(process.env.COVER){await wait(975);await shot('joy');await wait(710);await shot('rainbow')}
   await page.waitForFunction(()=>document.querySelector('#bloom').disabled===false,null,{timeout:12000});
   await has('bis');await shot('complete');
   const flower=await page.locator('#bloom').boundingBox();

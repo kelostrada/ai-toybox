@@ -1,5 +1,5 @@
 const particles=[],ripples=[],traces=[];
-let vent={x:0,y:0,s:1},hic=-10,tapTitle=-10;
+let vent={x:0,y:0,s:1},hic=-10;
 const inks=['#188a82','#ef7928','#9150b9','#ea5367','#61953a'];
 function scatter(x,y,n,what='dust',force=1,ink){
   const count=reduce?Math.ceil(n*.38):n;
@@ -115,6 +115,19 @@ function ribbon(points,col,alpha=1){
   oval(last.x,last.y,5*U,5*U,col);
   end()
 }
+// Each friend draws an exact, scaled copy. Fit the whole gesture into
+// a patch of air above the eyes. Screen orientation never changes its shape.
+function echoRibbon(d,a){
+  let xmin=0,xmax=0,ymin=0,ymax=0;
+  for(const p of a.pts){
+    xmin=min(xmin,p.x);xmax=max(xmax,p.x);ymin=min(ymin,p.y);ymax=max(ymax,p.y)
+  }
+  const scale=d.s*min(3,180/max(1,xmax-xmin),116/max(1,ymax-ymin));
+  const top=(d.pose?.py??d.y)-[99,116,146,73,109][d.id]*d.s;
+  const x=d.x+homeX[d.id]*d.s*d.dir-(xmin+xmax)*.5*scale;
+  const y=max(U*25-ymin*scale,top-ymax*scale-10*U);
+  traces.push({a,start:time,x,y,scale,col:inks[d.id]})
+}
 function trails(){
   for(let i=traces.length-1;i>=0;i--){
     const r=traces[i],u=time-r.start;
@@ -182,6 +195,7 @@ function drawTrack(){
   for(let i=0;i<8;i++){
     const pos=(i-3.5)*43,y=i%2?7:-5,col=i<n?inks[memory[i].lead]:'#a75a31';
     const beat=memory[i]&&memory[i]===pulse?arch((time-pulsed)/.47):0;
+    if(beat)halo(pos,y-11*beat,34*beat,34*beat,'#fffcdfff');
     at(pos,y-12*beat,i%2?1.82:1.26,.87+beat*.4);
     c.globalAlpha=n<=i?.23:1;
     print(0,2,1.08,0,'#fff3c9');
@@ -195,6 +209,25 @@ function drawTrack(){
     oval(0,0,26,26,grad(-24,22,'#ffeb89','#ffb523','#f68124'),0,'#fff3bb',3);
     shape('M-7 -12 Q-9 -13 -9 -9 L-9 10 Q-9 14 -5 12 L13 2 Q16 0 13 -2Z','#77401f');
     end()
+  }
+  end()
+}
+
+// In nap mode even the volcano dozes off. The fireflies never make a sound.
+function evening(){
+  rest=mix(rest,quiet?1:0,1-exp(-dt*(quiet?1.65:4)));
+  if(rest<.01)return;
+  c.save();
+  c.globalAlpha=rest;
+  c.fillStyle=grad(0,H,'#261755ac','#62346774','#33205791');
+  c.fillRect(0,0,W,H);
+  for(let i=0;i<42;i++){
+    const u=time*.45+i*78.23,amp=.5+.5*sin(u*3.4);
+    const x=(.5+.49*sin(1.38*i+.11*sin(u)))*W;
+    const y=(.46+.36*cos(12*i+.15*sin(u*2)))*H;
+    c.globalAlpha=rest*amp;
+    halo(x,y,22*U,22*U,'#ffe4679c');
+    oval(x,y,3.8*U,3.8*U,'#ffec7f');oval(x,y,2*U,2*U,'#fffde2')
   }
   end()
 }
