@@ -1,0 +1,1 @@
+RedirectMatch 301 ^/ai/pancake-express$ https://api.kelostrada.pl/ai/pancake-express/
