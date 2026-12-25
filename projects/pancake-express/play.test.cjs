@@ -112,6 +112,21 @@ fs.mkdirSync('build',{recursive:true});
     await page.mouse.up();await step(1);
     for (const o of cups)assert((await state()).counts[o.id],'Missed sweep '+o.id);
     assert((await state()).trail>5);
+    await step(8);
+    assert((await state()).footprints>1,'Butter missed the trail');
+    await page.mouse.move(width*.13,height*.54);
+    await page.mouse.down();
+    for(let i=1;i<=9;i++){
+      await page.mouse.move(width*(.13+i*.08),height*(.54+.095*Math.sin(i)));
+      await step(2);
+    }
+    await page.mouse.up();
+    assert((await state()).tune>=3,'No melody after long sweep');
+    if(process.argv.includes('--shots'))await screen('butter');
+    await page.click('#again');await step(1);
+    assert.equal((await state()).tune,0);
+    assert.equal((await state()).footprints,0);
+    await page.click('#ride');await page.click('#ride');await step(1);
     for(const id of ['s0','s1','s2','s3','s4','pat','sis','bun','stack','wagon','pip']) {
       const was=(await state()).counts[id]||0;
       await tap(id);

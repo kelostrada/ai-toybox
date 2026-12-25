@@ -26,7 +26,8 @@ const script={
   sis:[['Mimi','Save a little for my brother!'],['Mimi','Zostawcie coś dla brata!']],
   stack:[['The leaning tower','Sticky on every floor.'],['Krzywa wieża','Lepi się na każdym piętrze.']],
   bee:[['Bumble','A tiny pilot on a very big errand.'],['Bzyk','Mały pilot w wielkiej sprawie.']],
-  napkin:[['Crumb trail','Draw a path for the tiniest feet.'],['Okruszki','Narysuj ścieżkę dla małych łapek.']],
+  napkin:[['Crumb trail','Tiny feet will follow your finger.'],['Okruszki','Małe stópki pobiegną za palcem.']],
+  skating:[['Skating lesson','That’s my favourite squiggle!'],['Ślizgawka','To mój ulubiony zawijas!']],
   bell:[['Breakfast bell','Someone heard us!'],['Dzwonek na śniadanie','Ktoś nas usłyszał!']],
   cups:[['The cup choir','Ding, dink, clink!'],['Chór filiżanek','Dzyń, dzyń, brzdęk!']],
   fruit:[['Berry bounce','A little higher!'],['Hop, hop!','Jeszcze wyżej!']],
@@ -46,10 +47,11 @@ const jokes=[
 const save=(k,v)=>{try {localStorage.setItem('pancake:'+k,v);}catch(_){}};
 const read=k=>{try{return localStorage.getItem('pancake:'+k);}catch(_){}};
 let pl=(new URLSearchParams(location.search).get('lang')||read('lang')||navigator.language).toLowerCase().startsWith('pl')?1:0;
-let L,train,floorArt,ratio,now=0,last=0,run=0,moving=false,started=false,boost=0,rest=0;
+let L,train,floorArt,ratio,now=0,last=0,run=0,moving=false,started=false,boost=0,rest=0,frameTime=0;
 let cart=[],banquet=[],party=-99,extras=0,lastBeat=-1,miles=0,lastSteam=-99,nextVisit=14,guest=null;
 let count={},touched={},flags={},callouts=[],bits=[],tosses=[],snacks=[],visits=0,patRun=-99;
 let headline=script.intro,until=0,pointers=new Map(),access={},hits=[],layers=[],locs=[],available=false;
+let skate=null,prints=[],melody=[],echoes=0;
 const t=id=>now-(touched[id]??-99);
 const taps=id=>count[id]||0;
 const bump=id=>{touched[id]=now; count[id]=taps(id)+1;};
@@ -91,7 +93,7 @@ function fit(){
   ratio=Math.min(2.5,devicePixelRatio||1,Math.sqrt(4000000/(w*h)));
   canvas.width=round(w*ratio);canvas.height=round(h*ratio);
   floorArt=bake(L,ratio);
-  bits=[];pointers.clear();
+  bits=[];pointers.clear();skate=null;prints=[];
   const {W,H,U,X,Y,plate,portrait}=L;
   snacks=(portrait?[
     ['coffee',105,189,1.18],['pinkCup',808,140,1.01],['tealCup',874,318,.84],
@@ -228,7 +230,7 @@ function airborne(){
 }
 function start(){moving=true;started=true;labels();}
 function park(){
-  moving=false;rest=0;boost=0;started=true;sound.clear();labels();
+  moving=false;boost=0;started=true;sound.clear();labels();
   narrate('rest',8);
 }
 function reset(){
@@ -236,7 +238,8 @@ function reset(){
   sound.clear(); run=miles=extras=visits=now=boost=rest=0;
   started=moving=false;lastSteam=party=patRun=-99;lastBeat=-1;
   callouts=[];tosses=[];bits=[];count={};flags={};touched={};guest=null;nextVisit=14;
-  cart=[];banquet=[];pointers.clear();narrate('intro',99);labels();draw();
+  cart=[];banquet=[];skate=null;prints=[];melody=[];echoes=0;
+  pointers.clear();narrate('intro',99);labels();draw();
 }
 function pickSwitch(i,val){
   const n=i*2+val;train.switches[i]=val;
@@ -369,6 +372,12 @@ function nextFrame(dt) {
   if(beat!==lastBeat){
     lastBeat=beat;
     sound.wheel(beat,cart,pan(train.locate().x));
+    if(echoes&&melody.length&&beat%2) {
+      const j=(beat>>1)%melody.length;
+      sound.tone('pluck',melody[j],.069,pan(locs[1].x),0,.53);
+      if(!locs[1].hidden)burst(locs[1].x,locs[1].y-91,3,'spark',.69);
+      if(j===melody.length-1)echoes--;
+    }
   }
 }
 
@@ -469,6 +478,54 @@ function station(i){
     g.restore();
   });
 }
+// A trail is a tiny musical score. Butter pursues the finger with a short
+// elastic delay. A long stroke leaves a tune on the train's next two bars.
+function follow(p,x,y){
+  if(reduced)return;
+  if(!p.route){
+    const home=L.stops[5];
+    skate=p.route={x:skate?.x??home.x,y:skate?.y??home.y-48,marks:[],
+      birth:now,tail:now,step:0,walked:0,sounded:-1,lastX:x,lastY:y,returning:false};
+    p.notes=[];
+    patRun=-99;
+  }
+  if(skate!==p.route)return;
+  const marks=skate.marks;
+  if(marks.length>42)marks.shift();
+  marks.push({x,y});
+  skate.tail=now;
+  if(skate.returning)skate.returning=false;
+}
+function skater(home,dt){
+  if(!skate)return null;
+  const b=skate;
+  let target=b.marks[0],distance=0;
+  if(!target&&now>b.tail+.42)b.returning=true;
+  if(b.returning)target=home;
+  if(target){
+    const dx=target.x-b.x,dy=target.y-b.y;
+    distance=hypot(dx,dy);
+    const step=min(distance,dt*(b.returning?800:610+min(1300,distance*2+b.marks.length*36)));
+    if(distance>0){
+      b.x+=dx*step/distance;b.y+=dy*step/distance;
+      b.walked+=step;
+    }
+    if(b.walked>29&&!b.returning){
+      const sign=b.step++%2?-1:1,ang=Math.atan2(dy,dx);
+      prints.push({x:b.x-12*sign*sin(ang),y:b.y+10*sign*cos(ang),ang,time:now});
+      b.walked=0;
+      if(now-b.sounded>.14){
+        b.sounded=now;
+        sound.tone('wood',b.step%2?7:5,.063,pan(b.x),0,.217,4);
+      }
+    }
+    if(distance<step+1){
+      if(b.returning){skate=null;bump('s5');burst(home.x,home.y,6,'crumb');return null;}
+      b.marks.shift();
+    }
+  }
+  return {x:b.x,y:b.y,air:b.returning?min(1,distance/105)*44:0};
+}
 function butter(){
   const o=L.stops[5],a=now-patRun,walk=clamp(a/3.15,0,1);
   const distance=min(...locs.map(v=>v.stop===5?hypot(v.x-o.x,(v.ground-o.y)*1.47):1000));
@@ -485,15 +542,28 @@ function butter(){
     disk(pt.x+(j%2?7:-7),pt.y,9,5,'#c67b19');disk(pt.x+(j%2?7:-7),pt.y-2,8,5,'#ffec61');
     g.globalAlpha=1;
   }
-  const pos=where(walk),w=walk<1,fx=w?abs(sin(a*13)):0;
-  layer(pos.y+49,()=>{
+  prints=prints.filter(pt=>now-pt.time<3.51).slice(-90);
+  for(const stamp of prints){
+    g.save();g.translate(stamp.x,stamp.y);g.rotate(stamp.ang);
+    g.globalAlpha=clamp(3.51-(now-stamp.time),0,.89);
+    disk(-1,1,11,6,'#b17a22');disk(-1,-1,10,6,'#ffec61');
+    for(let i=-1;i<=1;i++)disk(13-abs(i)*1.5,i*5,2.4,2.4,'#ffef84');
+    g.restore();
+  }
+  const drawn=skater(where(1),frameTime);
+  const pos=drawn||where(walk),w=drawn||walk<1,fx=w?abs(sin(now*13)):0;
+  layer(drawn?L.H+5:pos.y+49,()=>{
     if(w)shadow(g,pos.x,pos.y,45,19,.49);
-    sprite('pat'+(w?floor(a*7)%2:0),pos.x,pos.y-22*fx-3*cos(now*3),1.51,(w?.23:.063)*sin(now*(w?15:2.4)));
+    sprite('pat'+(w?floor(now*7)%2:0),pos.x,pos.y-22*fx-3*cos(now*3)-(pos.air||0),1.51,(w?.23:.063)*sin(now*(w?15:2.4)));
   });
-  hit('pat',pos.x,pos.y-21,55,50,()=>{
+  if(!drawn)hit('pat',pos.x,pos.y-21,55,50,()=>{
     swing(5);narrate('pat');
     if(taps('s5')%2===0)toss('pat1',pos,center,1.36,1.15,223,1,()=>{sprinkle(5);bump('stack');sound.tone('pluck',7);});
   },script.pat[pl][0],5);
+  else hit('pat',pos.x,pos.y-21,42,38,()=>{
+    burst(pos.x,pos.y-24,8,'heart');
+    sound.tone('pluck',9,.113,pan(pos.x),0,.38,5);
+  },script.pat[pl][0],1);
 }
 function friend(side){
   const {plate:p,size:s,portrait}=L;
@@ -716,6 +786,7 @@ function draw(){
   for(let i=0;i<6;i++)station(i);
   layers.sort((a,b)=>a.depth-b.depth);for(const l of layers)l.fn();
   airborne();particles();
+  frameTime=0;
   if(!available)return;
   accessButtons();
 }
@@ -763,7 +834,7 @@ function railAt(x,y){
 function stroke(p,x,y,first=false){
   const o=find(x,y);
   if(o){
-    if(!p.seen.has(o.id)){
+    if(!p.seen.has(o.id)&&!(o.id==='pat'&&p.route)){
       p.seen.add(o.id);o.fn();
     }
   }else if(first){
@@ -772,14 +843,19 @@ function stroke(p,x,y,first=false){
     else{
       narrate(rail?'track':'napkin');
       sound.tone(rail?'wood':'felt',5+floor(8*x/L.W),.156,pan(x));
+      if(!rail)follow(p,x,y);
     }
     burst(x,y,10,rail?'spark':'crumb');
   }
   if(!first&&hypot(x-p.px,y-p.py)>19){
+    if(!p.route)follow(p,p.px,p.py);
+    follow(p,x,y);
     p.px=x;p.py=y;
     burst(x,y,3,'trail',.73);
     if(now-p.at>.083){
-      p.at=now;sound.tone('pluck',5+clamp(floor(9*(.75*x/L.W+.25*(1-y/L.H))),0,8),.096,pan(x),0,.64);
+      const m=5+clamp(floor(9*(.75*x/L.W+.25*(1-y/L.H))),0,8);
+      p.at=now;sound.tone('pluck',m,.096,pan(x),0,.64);
+      if(p.notes&&p.notes.length<8)p.notes.push(m);
     }
   }
 }
@@ -806,7 +882,14 @@ canvas.addEventListener('pointermove',e=>{
   for(let i=1;i<=n;i++)stroke(p,p.x+(x-p.x)*i/n,p.y+(y-p.y)*i/n);
   p.x=x;p.y=y;
 });
-for(const what of ['pointerup','lostpointercapture','pointercancel'])canvas.addEventListener(what,e=>pointers.delete(e.pointerId));
+for(const what of ['pointerup','lostpointercapture','pointercancel'])canvas.addEventListener(what,e=>{
+  const p=pointers.get(e.pointerId);
+  if(p?.notes?.length>=3){
+    melody=p.notes;echoes=2;
+    if(p.seen.size<2)narrate('skating');
+  }
+  pointers.delete(e.pointerId);
+});
 for(const type of ['contextmenu','gesturestart','selectstart','dblclick'])document.addEventListener(type,e=>e.preventDefault());
 $('ride').onclick=()=>{
   if(!available)return;
@@ -827,7 +910,7 @@ function frame(stamp){
   const ms=stamp-last;
   if(ms>=(moving||bits.length>8||tosses.length||guest?22:47)&&!document.hidden) {
     const dt=last?min(.083,ms*.001):0;last=stamp;
-    nextFrame(dt);draw();
+    frameTime=dt;nextFrame(dt);draw();
   }
   requestAnimationFrame(frame);
 }
@@ -835,7 +918,8 @@ function frame(stamp){
 if(new URLSearchParams(location.search).has('test'))window.breakfast=()=>({
   now,moving,started,run,cart:[...cart],banquet:[...banquet],party,rest,visits,extras,choices:[...train.switches],
   counts:{...count},section:train.index,distance:train.d,muted:sound.muted,pl,guest:guest?.kind,
-  turns:{...flags},trail:bits.length,objects:hits.map(o=>({id:o.id,x:o.x*L.scale,y:o.y*L.scale}))
+  turns:{...flags},trail:bits.length,footprints:prints.length,tune:melody.length,
+  objects:hits.map(o=>({id:o.id,x:o.x*L.scale,y:o.y*L.scale}))
 });
 Promise.all(trays.map((file,i)=>new Promise((resolve,reject)=>{
   const img=images[i]=new Image();
