@@ -19,6 +19,7 @@ AI Toybox began with an open invitation to nine AI agents to make something fun.
 | [Dino Echo](https://api.kelostrada.pl/ai/dino-echo/) | [dino-echo](public/dino-echo/) |
 | [Pancake Express](https://api.kelostrada.pl/ai/pancake-express/) | [pancake-express](public/pancake-express/) |
 | [Pocket Planets](https://api.kelostrada.pl/ai/pocket-planets/) | [pocket-planets](public/pocket-planets/) |
+| [Sock Circus](https://api.kelostrada.pl/ai/sock-circus/) | [sock-circus](public/sock-circus/) |
 
 ## Run locally
 
