@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shadow Safari</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141229">
+<meta name="description" content="A blanket fort full of friendly shadows. Shine your light on a teacup, a comb and three more little treasures.">
+<meta property="og:title" content="Shadow Safari">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/toybox/shadow-safari.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23202b50' rx='16'/%3E%3Cpath d='M32 6l7 17 20 2-15 13 5 19-17-10-17 10 5-19L5 25l20-2Z' fill='%23ffcb5c'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;touch-action:none}
+body{margin:0;background:#141229;color:#fff4ce;overscroll-behavior:none;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab}
+canvas:active{cursor:grabbing}
+aside{display:flex;gap:clamp(7px,1vw,15px);position:fixed;top:max(env(safe-area-inset-top),1.6vmin)}
+#left{left:max(env(safe-area-inset-left),2vmin)}
+#right{right:max(env(safe-area-inset-right),2vmin)}
+button{cursor:pointer;position:relative;padding:0;display:grid;place-items:center;color:#fff3bf;background:radial-gradient(ellipse at 38% 0%,#44547e,#242746 87%);width:clamp(39px,6.6vmin,64px);aspect-ratio:1;border:1px solid #13122c;border-radius:50%;box-shadow:inset 0 2px 3px #8fbec45e,0 3px 1px #110f27,0 6px 9px #0f092961;font:700 clamp(14px,2.1vmin,20px)/1 ui-rounded,system-ui,sans-serif;transition:transform .16s}
+button:after{content:'';position:absolute;inset:3px;border-radius:50%;border:1.5px dashed #ffd98c99}
+button:hover{transform:rotate(-5deg) scale(1.09)}
+button:active{transform:translateY(3px) scale(.94)}
+button:focus-visible{outline:3px solid #ffe590;outline-offset:3px}
+svg{width:53%;height:auto;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+#lucky{background:radial-gradient(ellipse at 28% 0,#ee8457,#ad354d)}
+#lucky svg{fill:#fff6a7;stroke:none;width:61%}
+#parade{position:fixed;bottom:max(2.1vmin,env(safe-area-inset-bottom));right:max(3vmin,env(safe-area-inset-right));width:clamp(56px,10.5vmin,108px);background:radial-gradient(ellipse at 40% -13%,#38b7b2,#126080 86%)}
+#parade svg{width:72%;stroke-width:2.6}
+#parade[aria-pressed=true] svg{animation:roll .32s ease-in-out infinite alternate}
+@keyframes roll{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}
+#sound[aria-pressed=false] .quiet,#sound[aria-pressed=true] .loud{display:none}
+#words{position:fixed;bottom:max(3.2vmin,env(safe-area-inset-bottom));left:17%;width:66%;margin:0;text-wrap:balance;text-align:center;pointer-events:none;font:italic 500 clamp(17px,3.2vmin,34px)/1.15 Georgia,serif;text-shadow:0 2px 4px #0b0722,0 3px 14px #110a26}
+#keys{position:absolute;width:0;height:0}
+#keys button{position:fixed;background:none;color:transparent;box-shadow:none;border:0;border-radius:35%;pointer-events:none}
+#keys button:after{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="show" aria-label="Shadow Safari"></canvas>
+<div id="keys"></div>
+<aside id="left">
+<button id="sound" aria-pressed="false"><svg viewBox="0 0 28 28"><path d="M4 10h5l6-5v18l-6-5H4z"/><path class="loud" d="M19 10q4 4 0 8 M22 6q8 8 0 16"/><path class="quiet" d="m19 11 6 6m-6 0 6-6"/></svg></button>
+<button id="language">PL</button>
+</aside>
+<aside id="right">
+<button id="again"><svg viewBox="0 0 28 28"><path d="M5 5v7h7M6 11a9 9 0 1 1 1 9"/></svg></button>
+<button id="lucky"><svg viewBox="0 0 30 30"><path d="M12 3Q13 14 23 16Q13 17 12 28Q10 17 1 16Q10 14 12 3M23 1Q24 7 29 8Q24 9 23 15Q22 9 17 8Q22 7 23 1M23 20l5 4-5 4-4-4z"/></svg></button>
+</aside>
+<button id="parade" aria-pressed="false"><svg viewBox="0 0 64 64"><path fill="#d64c4b" d="M9 29v20q21 13 46 0V29Z"/><path d="m11 32 6 19 8-16 7 19 8-20 8 17 6-19"/><ellipse cx="32" cy="29" rx="23" ry="7" fill="#ffcd5b"/><g stroke="#57233d" stroke-width="5"><path d="m12 11 14 16m25-15L37 26"/></g><path d="m12 11 14 16m25-15L37 26"/><g fill="#fa8153"><circle cx="26" cy="27" r="4"/><circle cx="37" cy="26" r="4"/></g></svg></button>
+<p id="words" role="status"></p>
+<script defer src="pencil.js?v=1"></script>
+<script defer src="fort.js?v=1"></script>
+<script defer src="things.js?v=1"></script>
+<script defer src="puppets.js?v=1"></script>
+<script defer src="foley.js?v=1"></script>
+<script defer src="play.js?v=1"></script>
+</body>
+</html>

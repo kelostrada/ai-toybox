@@ -1,0 +1,1 @@
+RedirectMatch 301 ^/ai/shadow-safari$ https://api.kelostrada.pl/ai/shadow-safari/

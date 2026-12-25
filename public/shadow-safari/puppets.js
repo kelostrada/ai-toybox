@@ -15,9 +15,9 @@
     place(x,y,0,r/10);
     if (a.blink || a.squint) snip('M-9 0 Q0 -11 9 0',3.6);
     else {
-      cut(()=>oval(0,0,10,11.5,ink));
-      oval(2+a.lookX*2,1+a.lookY*2,6.6,8,ink);
-      pin(3+a.lookX*2,-2+a.lookY*2,2.4);
+      cut(()=>oval(0,0,11.8,12.7,ink));
+      oval(1+a.lookX*1.9,.45+a.lookY*1.65,7,8.5,ink);
+      pin(2+a.lookX*2,-2+a.lookY*2,2.7);
       if (lash) snip('M5 -8 l4 -5 M8 -4 l6 -3',2.4);
     }
     end();
@@ -47,24 +47,24 @@
     line('M0 0 Q-38 2 -41 37 T-59 70',ink,5);
     path('M-52 62 Q-76 60 -70 87 Q-63 81 -57 80 Q-48 77 -52 62',ink); end();
     feet(a,[-73,-35,27,64],39,30,65);
-    place(0,0,0,1,.75+.25*m);
+    place(0,0,0,1-.21*m,.75+.1*m);
     path('M-106 -54 C-105 9 -96 78 -24 80 Q55 86 79 25 Q90 -5 81 -54 Q-10 -81 -106 -54Z',ink);
     oval(-12,-54,94,15,ink);
     if (m<.86) cut(()=>oval(-12,-55,85,9*(1-smooth(.25,.86,m)),ink));
     end();
-    oval(-28,-3,83*m,79*m,ink);
+    oval(-24,2,88*m,78*m,ink);
     place(44,-24,-.085*sin(2*t)*m-.28*blow+.12*wig);
     oval(0,0,62*m,64*m,ink);
     const lift=sin(2*t+.9)*9+wig*18-blow*37-balance*14+12*a.lookY;
     const tx=mix(38,142+5*flap-8*blow,m), ty=mix(40,-69+lift,m);
     const h=new Path2D();
     h.moveTo(30,-23);
-    h.bezierCurveTo(121,-53+46*m,119,51+24*m,tx,ty);
+    h.bezierCurveTo(121,-53+96*m,119+18*m,51-2*m,tx,ty);
     line(h,ink,15+10*m);
     // A broad root and a little flared trumpet bell.
     place(48,0,0,m);
-    path('M-5 -54 Q16 -43 34 -12 Q53 13 77 10 L74 33 Q36 37 2 48 L-27 53Z',ink); end();
-    place(tx,ty,.57*m,m);
+    path('M-2 -38 Q21 -4 53 5 L58 32 Q31 31 1 43 L-27 53Z',ink); end();
+    place(tx,ty,.13*m,m);
     box(-18,-6,36,13,6,ink);
     snip('M-8 12 L4 12 M-9 19 L0 19',2); end();
     place(0,0,0,m);
@@ -90,12 +90,12 @@
     path('M10 -23 C-36 -30 -96 -14 -104 -78 Q-125 -64 -108 -15 Q-89 33 8 40Z',ink);
     for(let i=0;i<4;i++) star(-31-i*20,-18-i*i*1.6,10,ink,3,-i*.17);
     end();
-    feet(a,[-84,-46,5,45],16,22,32);
+    feet(a,[-74,-46,5,38],25,20,50);
     // The spine and all fourteen teeth survive the transformation.
     place(-108,0,0,1-.23*m,1);
     box(0,-18,207,24,11,ink);
     for(let i=0;i<14;i++) {
-      let x=9+i*14.35, h=54-(15+10*cos(i*.8+t*4))*m;
+      let x=9+i*14.35, h=59+(6+8*cos(i*.8+t*4))*m;
       path('M'+x+' -10 l'+(1+3*m)+' -'+h+' q3 -10 7 0 L'+(x+12)+' -10Z',ink);
     }
     end();
@@ -121,10 +121,10 @@
   }
   function rabbit(a) {
     const {m,t,u,wig,act}=a;
-    place(-9,-5,0);
+    place(-9,9,0);
     // A sock folded around the heel. Its ribbed cuff splits into ears.
     place(-23,33,.12*(1-m),1);
-    box(-24,-123,64,150-35*m,24,ink);
+    box(-24,-123+56*m,64,150-66*m,24,ink);
     if (m<.99) {
       box(-30,-137,76,29*(1-m),7,ink);
       for(let j=0;j<2;j++) snip('M-22 '+(-97+j*12)+' h58',4*(1-m));
@@ -158,13 +158,13 @@
   function peacock(a) {
     const {m,t,u,act,wig}=a;
     place(-12,40,0);
-    const fan=m*(1+.08*wig+.04*sin(t*3)-(act===2?.72*u:0));
+    const fan=m*(1.015+.05*wig+.024*sin(t*3)-(act===2?.72*u:0));
     // The same loops rotate about the ferrule.
     for(let i=-6;i<=6;i++){
       const bend=1+u*.06*sin(t*9+i*.9);
       place(0,0,i*(.054+.184*fan)+.02*sin(t*2+i)*m,.86+.18*fan,bend);
       const h=140+12*cos(i*.4)+fan*8;
-      const plume='M0 0 Q-47 -'+h+' 0 -'+h+' Q47 -'+h+' 0 0Z';
+      const plume='M0 0 Q-31 -'+h+' 0 -'+h+' Q31 -'+h+' 0 0Z';
       path(plume,m>.32?ink:null,ink,3+3*m);
       if(m>.32) {
         cut(()=>oval(0,-h+23,12*m,17*m,ink));
@@ -178,10 +178,12 @@
     feet(a,[-10,16],14,6,42);
     oval(0,2,57,32,ink);
     place(24,-6,.05*sin(t*3)+.28*wig+(act===1?.48*u:0));
-    path('M-27 17 C26 -25 -6 -60 24 -81 L47 -75 C16 -30 67 21 4 34Z',ink);
-    oval(33,-76,27,24,ink); path('M52 -82 Q78 -85 79 -67 L50 -71Z',ink);
+    const neck='M-27 17 C26 -25 -6 -60 24 -81 L47 -75 C16 -30 67 21 4 34Z';
+    snip(neck,10);path(neck,ink);
+    cut(()=>oval(33,-76,32,29,ink));
+    oval(33,-76,27,24,ink); snip('M52 -82 Q78 -85 79 -67 L50 -71',9);path('M52 -82 Q78 -85 79 -67 L50 -71Z',ink);
     for(let i=-1;i<=1;i++) {
-      line('M30 -91 l'+(i*14-3)+' -25',ink,3.5); oval(27+i*14,-116,5,7,ink,i*.6);
+      snip('M30 -97 l'+(i*14-3)+' -19',8);pin(27+i*14,-116,8);line('M30 -91 l'+(i*14-3)+' -25',ink,3.5); oval(27+i*14,-116,5,7,ink,i*.6);
     }
     eye(41,-78,9,a,true);
     snip('M4 -18 Q22 -42 12 -52',3); end();
