@@ -576,4 +576,3 @@ if doing('friends'):
     shoot('jam',1.84,.435,184)
     with group(r=(0,0,-.245)):butterdish()
     shoot('dish',1.981,.196,177)
-
