@@ -1622,7 +1622,7 @@
         // asleep, except when nobody is looking
         if (q < 0.7) P.glowAt(c, 88, 78, 44, '255,206,100', 0.3 * sin((q / 0.7) * PI));
       },
-      gag: { d: 5.4, say: ['Roar. Quietly.', 'Dinosaurs should be asleep by eight.'], sound: [[0.4, 'paper'], [1.2, 'snore'], [3.1, 'pop'], [4.25, 'giggle']] },
+      gag: { d: 5.4, say: ['Roar. Quietly.', 'Dinosaurs should be asleep by eight.'], sound: [[0.4, 'paper'], [1.2, 'snore', 39], [3.1, 'pop'], [4.25, 'giggle']] },
     });
   })();
 

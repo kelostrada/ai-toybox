@@ -1,12 +1,13 @@
 # /// script
 # dependencies = ["pillow", "numpy", "scipy"]
 # ///
-"""Turns the renders into picture sheets for the game.   uv run pack.py house|sprites|rooms|fun|drapes [names...]   (then: uv run pack.py index)
+"""Turns the renders into picture sheets for the game.   uv run pack.py house|sprites|rooms|fun|days [names...]   (then: uv run pack.py index)
 
 house    final/out/*.png          -> public/quiet-hours/art/{house,ground,spill,light}-<kind>.webp
 sprites  final/s/*.png            -> public/quiet-hours/art/s-<file>.webp, one sheet per file in sprites/
 rooms    final/<room>/*.png       -> public/quiet-hours/art/r-<room>.webp (small, for the whole house) and public/quiet-hours/art/r-<room>-hi.webp (for leaning in)
 fun      what cutouts.py made      -> public/quiet-hours/art/r-<room>-fun.webp (the room without them, and them without the room)
+days     what daylight.py made     -> public/quiet-hours/art/day-rooms.webp (all of them, small), public/quiet-hours/art/d-<room>-hi.webp (one each, big) and public/quiet-hours/art/day-folk.webp (everybody who lives here once more, small)
 index    gathers art/packed/*.json into public/quiet-hours/js/art-index.js
 """
 import sys, os, json, glob, subprocess
@@ -151,6 +152,23 @@ def fun(names):
         s.save(82)
 
 
+MINI = 3
+
+
+def days(names):
+    lo, folk = Sheet('day-rooms', 2048, 4), Sheet('day-folk', 2048, 4)
+    for r in sorted(d for d in os.listdir(j('final')) if os.path.exists(j('final', d, 'day.png'))):
+        D = j('final', r); im = Image.open(os.path.join(D, 'day.png')).convert('RGBA'); ppu = im.width / 168; hi = Sheet(f'd-{r}-hi', 1400, 4)
+        lo.add('day:' + r, resize(im, LO / ppu), ox=0, oy=0, k=LO, edge=True); hi.add('day@' + r, im, ox=0, oy=0, k=round(ppu, 4), edge=True)
+        f = os.path.join(D, 'day-front.png')
+        if os.path.exists(f):
+            for s, z, k in ((lo, ':', LO), (hi, '@', ppu)): a, x, y = trim(resize(Image.open(f).convert('RGBA'), k / ppu)); s.add(f'day{z}{r}:front', a, ox=round(x / k, 3), oy=round(y / k, 3), k=round(k, 4))
+        if not names or r in names: hi.save(80)
+        for k, v in json.load(open(j('out', r + '-cut.json')))['cuts'].items():
+            a = Image.open(os.path.join(D, f'cut-{k}.png')).convert('RGBA'); a, x, y = trim(resize(a, MINI * 168 / a.width)); folk.add(f'{r}:mini-{k}', a, ox=round(x / MINI, 3), oy=round(y / MINI, 3), k=MINI)
+    lo.save(82); folk.save(84)
+
+
 def index(_):
     A = {'sheets': {}, 'sprites': {}}
     for f in sorted(glob.glob(os.path.join(PK, '*.json'))): d = json.load(open(f)); A['sheets'].update(d['sheets']); A['sprites'].update(d['sprites'])
@@ -158,7 +176,7 @@ def index(_):
     # a compact row per picture: sheet, x, y, w, h, ox, oy, k, and the rest if there is any
     S_ = list(A['sheets']); rows = {n: [S_.index(v['s']), v['x'], v['y'], v['w'], v['h'], v['ox'], v['oy'], v['k'], *([{q: v[q] for q in ('stride', 'pts', 'glow') if q in v}] if any(q in v for q in ('stride', 'pts', 'glow')) else [])] for n, v in A['sprites'].items()}
     open(p, 'w').write('/* Where every picture is. Written by art/pack.py */\n(window.QH = window.QH || {}).ART = ' + json.dumps({'sheets': [[n, A['sheets'][n]['w'], A['sheets'][n]['h']] for n in S_], 'at': rows}, separators=(',', ':')) + ';\n')
-    tot = sum(v['size'] for v in A['sheets'].values()); print(f'{len(S_)} sheets, {len(rows)} pictures, {tot / 1e6:.1f} MB; at the start {sum(v["size"] for k, v in A["sheets"].items() if not k.endswith(("-hi", "-fun"))) / 1e6:.1f} MB')
+    tot = sum(v['size'] for v in A['sheets'].values()); print(f'{len(S_)} sheets, {len(rows)} pictures, {tot / 1e6:.1f} MB; at the start {sum(v["size"] for k, v in A["sheets"].items() if not k.endswith(("-hi", "-fun")) and not k.startswith("day-")) / 1e6:.1f} MB')
 
 
-if __name__ == '__main__': {'house': house, 'sprites': sprites, 'rooms': rooms, 'fun': fun, 'index': index}[sys.argv[1]](sys.argv[2:])
+if __name__ == '__main__': {'house': house, 'sprites': sprites, 'rooms': rooms, 'fun': fun, 'days': days, 'index': index}[sys.argv[1]](sys.argv[2:])

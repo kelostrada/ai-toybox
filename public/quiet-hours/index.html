@@ -13,14 +13,14 @@
 <meta property="og:title" content="Quiet hours">
 <meta property="og:description" content="You forgot your keys. Throw a snowball at a window. Somebody might let you in.">
 <meta property="og:url" content="https://api.kelostrada.pl/ai/quiet-hours/">
-<meta property="og:image" content="https://api.kelostrada.pl/ai/quiet-hours/card.jpg?v=7f072d6">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/quiet-hours/card.jpg?v=2eecae1">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A miniature apartment house on a snowy night, a puppet behind every lit window. Two girls stand outside with snowballs.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f2f6b'/%3E%3Cpath d='M7 25V12q9-7 18 0v13z' fill='%23ffd074'/%3E%3Cpath d='M16 8v17M7 16.5h18' stroke='%231f2f6b' stroke-width='2.5'/%3E%3Cpath d='M5.5 26h21' stroke='%23fff6e6' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="icon.png?v=7f072d6">
-<link rel="manifest" href="manifest.json?v=7f072d6">
+<link rel="apple-touch-icon" href="icon.png?v=2eecae1">
+<link rel="manifest" href="manifest.json?v=2eecae1">
 <link rel="preload" href="fonts/quiet-voice.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   /* Subsets of Sofia Sans Condensed and Sorts Mill Goudy; see fonts/OFL.txt */
@@ -53,10 +53,10 @@
   .street::before, .street::after { content: ""; position: absolute; inset: 0; z-index: -1; transition: opacity .6s; background: linear-gradient(to top, rgba(10, 18, 48, .72), rgba(10, 18, 48, 0)); }
   .street::after { opacity: 0; inset: -34px 0 0 0; background: linear-gradient(to top, rgba(10, 18, 48, .92), rgba(10, 18, 48, .74) 55%, rgba(10, 18, 48, 0)); }
   .near .street::after { opacity: 1; }
-  .day .street::before { background: linear-gradient(to top, rgba(255, 246, 232, .8), rgba(255, 246, 232, 0)); }
+  .day .street::before { background: linear-gradient(to top, rgba(255, 246, 232, .66), rgba(255, 246, 232, .24) 50%, rgba(255, 246, 232, 0) 84%); }
   .day .street::after { background: linear-gradient(to top, rgba(255, 246, 232, .94), rgba(255, 246, 232, .78) 55%, rgba(255, 246, 232, 0)); }
 
-  #caption { display: flex; align-items: center; gap: 14px; min-height: 58px; max-width: 640px; color: var(--words); transition: color 1.6s; }
+  #caption { display: flex; align-items: center; gap: 14px; min-height: 58px; max-width: 640px; color: var(--words); transition: color .2s; }
   #caption p { margin: 0; display: flex; flex-direction: column; gap: 3px; }
   #caption.in p, #caption.in #plaque { animation: arrive .42s cubic-bezier(.2, .7, .2, 1) both; }
   @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
@@ -83,6 +83,10 @@
   #controls #enter, #controls #again { display: none; background: linear-gradient(#ffcb5c, #e08f24 78%); color: #4a2410; box-shadow: inset 0 0 0 2.5px #e59a30, inset 0 0 0 4.4px rgba(255, 250, 235, .95), inset 0 7px 8px 3px rgba(255, 255, 255, .25), 0 3px 0 #96560e, 0 6px 12px rgba(5, 8, 30, .5); animation: call 1.7s ease-in-out infinite; }
   @keyframes call { 50% { transform: translateY(-4px); } }
   .open #controls #enter, .morning #controls #again { display: grid; }
+  /* As long as hardly anybody is up, nobody needs to be sent to bed, and it might as well be morning. */
+  #controls #sun { display: none; background: linear-gradient(#ffcb5c, #e08f24 78%); color: #4a2410; box-shadow: inset 0 0 0 2.5px #e59a30, inset 0 0 0 4.4px rgba(255, 250, 235, .95), inset 0 7px 8px 3px rgba(255, 255, 255, .25), 0 3px 0 #96560e, 0 6px 12px rgba(5, 8, 30, .5); }
+  .night.asleep #controls #sun { display: grid; }
+  .night.asleep #controls #hush { display: none; }
   .tutti #bells, .tutti #hush, .open #bells, .dawn #bells, .dawn #hush, .morning #bells, .morning #hush, .dawn #gift { display: none; }
   #mute .off, .mute #mute .on, #lean .out, .near #lean .in { display: none; }
   .mute #mute .off, .near #lean .out { display: inline; }
@@ -130,6 +134,7 @@
     <button type="button" id="gift"><svg viewBox="0 0 24 24"><path d="M3.4 8.600h17.200v4H3.400zM5 12.600h14V21H5zM12 8.600V21M12 8.600C8 8.600 6.600 6.800 7.200 5 8 2.800 11.400 3.400 12 8.600c.6-5.200 4-5.800 4.800-3.600.6 1.800-.8 3.600-4.800 3.600"/></svg></button>
     <button type="button" id="bells"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M5.400 16.800c1.700-1.700 1.600-3.900 1.700-6.200.1-3.200 2.100-5.200 4.900-5.200s4.800 2 4.900 5.200c.1 2.300 0 4.500 1.700 6.200z"/><path d="M12 5.300V3.400M10.200 19.500a2 2 0 0 0 3.600 0M2.600 9.300c.2-1.700.8-3 2-4.200M21.400 9.300c-.2-1.700-.8-3-2-4.200"/></svg></button>
     <button type="button" id="hush"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M18.600 14.800A7.800 7.800 0 0 1 9 5a7.900 7.900 0 1 0 9.600 9.800z"/><path d="M14.200 4.200h4.200l-4.200 4.600h4.200M19.200 10.400h2.200l-2.200 2.500h2.200" stroke-width="1.700"/></svg></button>
+    <button type="button" id="sun"><svg viewBox="0 0 24 24"><circle class="f" fill-opacity=".3" cx="12" cy="12" r="4.300"/><path d="M12 2.800v2.200M12 19v2.200M2.800 12H5M19 12h2.200M5.500 5.500l1.500 1.500M17 17l1.500 1.500M18.500 5.500L17 7M7 17l-1.500 1.500"/></svg></button>
     <button type="button" id="lean"><svg viewBox="0 0 24 24"><circle class="f" fill-opacity=".2" cx="10.300" cy="10.300" r="6.500"/><path d="M15.200 15.200l5.400 5.400M7.500 10.300h5.600"/><path class="in" d="M10.300 7.500v5.600"/></svg></button>
     <button type="button" id="mute"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M3.600 9.400h3.600L12 5.200v13.600l-4.800-4.200H3.600z"/><path class="on" d="M15.400 9a4.400 4.400 0 0 1 0 6M18 6.400a8 8 0 0 1 0 11.200"/><path class="off" d="M15.600 9.600l5 5M20.600 9.600l-5 5"/></svg></button>
     <button type="button" id="tongue">PL</button>
@@ -138,33 +143,52 @@
 <p class="plain">This browser cannot draw the house. A newer one can.<br>Ta przeglądarka nie potrafi narysować domu. Nowsza da radę.</p>
 <noscript><p class="plain">Quiet hours needs JavaScript to draw the house and play the music.</p></noscript>
 
-<script>window.QH = { TAG: '?v=7f072d6' };</script>
+<script>
+  window.QH = { TAG: '?v=2eecae1' };
+  // Thirty scripts, and one may get lost on a bad line. Then start again: what has arrived already need not come twice.
+  addEventListener('error', (e) => {
+    if (e.target.tagName !== 'SCRIPT' || !/^js\//.test(e.target.getAttribute('src')) || QH.lost) return;
+    QH.lost = true;
+    try {
+      const n = +sessionStorage.quietHoursAgain || 0;
+      sessionStorage.quietHoursAgain = n + 1;
+      if (n < 12) setTimeout(() => location.reload(), 200 + 300 * n);
+    } catch (e) {}
+  }, true);
+</script>
 <!-- the music -->
-<script src="js/score.js?v=7f072d6"></script>
-<script src="js/synth.js?v=7f072d6"></script>
-<script src="js/fx.js?v=7f072d6"></script>
-<script src="js/reader.js?v=7f072d6"></script>
-<script src="js/engine.js?v=7f072d6"></script>
+<script src="js/score.js?v=2eecae1"></script>
+<script src="js/synth.js?v=2eecae1"></script>
+<script src="js/fx.js?v=2eecae1"></script>
+<script src="js/fx2.js?v=2eecae1"></script>
+<script src="js/reader.js?v=2eecae1"></script>
+<script src="js/engine.js?v=2eecae1"></script>
 <!-- the house and everybody in it -->
-<script src="js/puppet.js?v=7f072d6"></script>
-<script src="js/cast.js?v=7f072d6"></script>
-<script src="js/plan.js?v=7f072d6"></script>
-<script src="js/gl.js?v=7f072d6"></script>
-<script src="js/art-index.js?v=7f072d6"></script>
-<script src="js/art.js?v=7f072d6"></script>
-<script src="js/bits.js?v=7f072d6"></script>
-<script src="js/flats.js?v=7f072d6"></script>
-<script src="js/windows.js?v=7f072d6"></script>
-<script src="js/silly.js?v=7f072d6"></script>
-<script src="js/sky.js?v=7f072d6"></script>
-<script src="js/stage.js?v=7f072d6"></script>
-<script src="js/street.js?v=7f072d6"></script>
+<script src="js/puppet.js?v=2eecae1"></script>
+<script src="js/cast.js?v=2eecae1"></script>
+<script src="js/plan.js?v=2eecae1"></script>
+<script src="js/gl.js?v=2eecae1"></script>
+<script src="js/art-index.js?v=2eecae1"></script>
+<script src="js/art.js?v=2eecae1"></script>
+<script src="js/bits.js?v=2eecae1"></script>
+<script src="js/flats.js?v=2eecae1"></script>
+<script src="js/windows.js?v=2eecae1"></script>
+<script src="js/silly.js?v=2eecae1"></script>
+<script src="js/sky.js?v=2eecae1"></script>
+<script src="js/stage.js?v=2eecae1"></script>
+<script src="js/street.js?v=2eecae1"></script>
 <!-- everything else -->
-<script src="js/play.js?v=7f072d6"></script>
-<script src="js/props.js?v=7f072d6"></script>
-<script src="js/treats.js?v=7f072d6"></script>
-<script src="js/visitors.js?v=7f072d6"></script>
+<script src="js/play.js?v=2eecae1"></script>
+<script src="js/props.js?v=2eecae1"></script>
+<script src="js/treats.js?v=2eecae1"></script>
+<script src="js/visitors.js?v=2eecae1"></script>
+<!-- the day after -->
+<script src="js/morning.js?v=2eecae1"></script>
+<script src="js/secret.js?v=2eecae1"></script>
+<script src="js/commute.js?v=2eecae1"></script>
+<script src="js/daystreet.js?v=2eecae1"></script>
+<script src="js/day.js?v=2eecae1"></script>
 <!-- the night -->
-<script src="js/main.js?v=7f072d6"></script>
+<script src="js/main.js?v=2eecae1"></script>
 </body>
 </html>

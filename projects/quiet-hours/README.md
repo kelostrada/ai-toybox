@@ -4,6 +4,8 @@
 
 It is a toy for small children, so everything answers when it is touched. Tap a window to wake whoever lives there, and tap again to see something silly happen to them. Tap the moon, the snowman, the bench, the sled, the tree, the drainpipe and the front door. Tap whatever falls out of the presents, and one of the two girls in the street comes to eat it, hug it, drum on it or ride on it. Keep a finger on a window to say good night.
 
+Then it is seven in the morning, and quiet hours are over. Mr. Osgood, who has been waiting for this all night, marches along the street with the biggest drum in the world until everybody is up. They have breakfast, which goes wrong when you touch it, and leave for work one after the other, each in their own way: the bathtub has wheels, the bed has mice. Have a look at what goes on in the flats while they are out. In the street there is an ice-cream van, a snow plough, a penguin in goal, a family of ducks who take their time and a snowball that is far too big. When you have had enough, the tram brings everybody home and it is night again. If you can't wait for the morning, press the sun: it is there while the house is asleep.
+
 A pinch, the wheel or <kbd>Z</kbd> leans in, <kbd>Esc</kbd> steps back, <kbd>S</kbd> brings a surprise and <kbd>M</kbd> turns the sound off. The house speaks English and Polish. It picks the browser's language, and `?lang=pl` or `?lang=en` picks for you.
 
 ## Run locally
@@ -23,7 +25,7 @@ and visit [localhost:8000/quiet-hours/](http://localhost:8000/quiet-hours/).
 | Files in `js/` | What they do |
 | --- | --- |
 | `score.js` | The music: harmony, the tune, and what each of the 24 residents plays. Plain arithmetic, no sound. |
-| `synth.js`, `fx.js`, `kitchen.js` | Every instrument and every noise, worked out from scratch. `kitchen.js` runs the other two in a worker. |
+| `synth.js`, `fx.js`, `fx2.js`, `kitchen.js` | Every instrument and every noise, worked out from scratch: the instruments, the night and the day. `kitchen.js` runs the others in a worker. |
 | `engine.js` | Hands the sounds to the loudspeaker on time, and muffles them behind closed windows. |
 | `reader.js` | Tells a picture what its resident has just played and what comes next. |
 | `cast.js` | Every name and caption, in both languages. |
@@ -33,6 +35,9 @@ and visit [localhost:8000/quiet-hours/](http://localhost:8000/quiet-hours/).
 | `silly.js` | The skits: people who blow up like a balloon, turn into a duck or dance the conga. |
 | `stage.js`, `sky.js`, `bits.js`, `puppet.js` | The camera, the light and the order things are painted in; the sky and the snow; small things drawn by hand. |
 | `street.js`, `props.js`, `treats.js`, `visitors.js`, `play.js` | The two girls, everything that can be touched, what they do with the toys, and who comes by. |
+| `morning.js`, `secret.js` | What goes on in the flats by day, while people are at home and while they are not. |
+| `commute.js`, `daystreet.js` | How everybody gets to work, and what else comes along the street. |
+| `day.js` | Decides who gets up, leaves and comes home, and when. |
 | `main.js` | Fingers, captions and the course of the night. Start here. |
 
 A few ideas hold it together:
@@ -42,7 +47,7 @@ A few ideas hold it together:
 - **The house was photographed once in daylight, and once more for every lamp.** The night is the first picture in blue plus all the others, each as bright as its lamp happens to be. That is how an amber window warms the snow on the sill next door.
 - **Every flat is a miniature stage.** One picture shows it at rest, and small patches laid over it show every other pose. [art/README.md](art/README.md) tells how they are made.
 
-In the browser console, `QH.debug.ring()` wakes the whole house and `QH.debug.prank('piano', 'balloon')` plays one skit in one flat (`QH.SUITS` lists them). `?awake=all` starts with everybody up except Milo in his blanket tent, on the right of the second floor. Wake him, and the end of the night begins.
+In the browser console, `QH.debug.ring()` wakes the whole house and `QH.debug.prank('piano', 'balloon')` plays one skit in one flat (`QH.SUITS` lists them). `QH.debug.morning()` makes it morning, and once everybody is up, `QH.debug.day.leave('piano', QH.clock())` sends somebody to work and `QH.debug.visitors.run('van')` calls the ice-cream van. `?awake=all` starts with everybody up except Milo in his blanket tent, on the right of the second floor. Wake him, and the end of the night begins.
 
 After any change to the published files, run `node projects/quiet-hours/tools/stamp.mjs`. Caches keep scripts and pictures for hours, so `index.html` asks for them by an address that changes with their contents.
 
@@ -52,14 +57,14 @@ Made with Node 20 or newer. The first three need no packages.
 
 ```sh
 node --test projects/quiet-hours/test/score.mjs   # everybody has a part, the same bar is the same music, hardly anything clashes
-node --test projects/quiet-hours/test/sound.mjs   # every sound comes out audible and finite, and the singers are in tune
+node --test projects/quiet-hours/test/sound.mjs   # every sound comes out audible and finite, just as the scenes ask for it, and the singers are in tune
 node projects/quiet-hours/tools/balance.mjs       # how loud each flat is on its own
 ```
 
 The others open the page in Google Chrome. Install the driver once with `npm install --no-save playwright-core`, in this folder.
 
 ```sh
-node projects/quiet-hours/test/browser.mjs        # plays with it; add --skits, --play 3 or --night for more
+node projects/quiet-hours/test/browser.mjs        # plays with it; add --day, --skits, --play 3 or --night for more
 node projects/quiet-hours/tools/card.mjs          # the sharing picture
 ```
 

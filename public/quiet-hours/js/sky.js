@@ -81,6 +81,7 @@
       this.windows = [];
       this.bell = { hit: -99, v: 0 };
       this.first = { x: 0, y: 0, r: 20, hit: -99, spin: 0, v: 0, at: [-99, -99] };
+      this.sun = { x: 0, y: 0, r: 40, face: 'smile', until: 0, bob: -9, spin: 0, turbo: -9, shades: 0, dance: -9, at: [-999, -999] };
       this.mill = { a: 0, v: 0.35 };
       this.aurora = 0;
       this.auroraWant = 0;
@@ -133,6 +134,11 @@
       f.r = roomy ? clamp(min(gap * 0.13, vh * 0.036), 13, 30) : clamp(top * 0.11, 12, 24);
       f.x = roomy ? min(vw - f.r * 1.8, vw - gap * 0.5) : vw * 0.15;
       f.y = roomy ? max(f.r * 2.4, vh * 0.2) : max(f.r * 2.4, top * 0.46);
+      // By day the sun has that place.
+      const s = this.sun;
+      s.r = roomy ? clamp(min(vw, vh) * 0.066, 26, max(28, gap * 0.29)) : clamp(top * 0.27, 26, 64);
+      s.x = roomy ? min(vw - s.r * 1.5, vw - gap * 0.5) : max(s.r * 1.7, vw * 0.18);
+      s.y = roomy ? max(s.r * 1.9, vh * 0.2) : max(s.r * 1.8, top * 0.46);
       this.phase = QH.moonPhase(Date.now());
       this.town = this.streets();
       this.night = null;
@@ -186,6 +192,7 @@
       if (sa > 0) this.drawStars(g, t, sa);
       this.drawMoon(g, art, t, d);
       this.drawFirst(g, art, t, dt, d);
+      this.drawSun(g, art, t, dt, d);
       this.drawClouds(g, art, t, dt, d);
       // the town stands in the house's units
       g.push();
@@ -254,11 +261,13 @@
 
     drawMoon(g, art, t, d) {
       const m = this.moon,
-        a = clamp(1 - d * 0.9, 0.1, 1),
+        low = m.low || 0;
+      if (low >= 1) return;
+      const a = clamp(1 - d * 0.9, 0.1, 1) * (1 - low),
         b = t - m.bob,
         hop = b >= 0 && b < 1.4 ? sin(b * 9) * exp(-b * 3) : 0,
         x = m.x + m.dx,
-        y = m.y + m.dy + d * 30 - hop * m.r * 0.16,
+        y = m.y + m.dy + d * 30 - hop * m.r * 0.16 + low * low * this.vh * 0.8,
         k = m.r / 48,
         lit = (1 - cos(this.phase * TAU)) / 2;
       g.glow(x, y, m.r * 5.6, [0.5, 0.58, 0.95], 0.2 * a * (0.35 + 0.65 * lit));
@@ -266,7 +275,7 @@
       // by day it is still there, only very pale
       const p = clamp(d * 1.5 - 0.4, 0, 1),
         c = [lerp(1.18, 1.0, p), lerp(1.12, 1.12, p), lerp(0.98, 1.9, p)],
-        o = { lit: 0, tint: c, sx: k * (1 + hop * 0.05), sy: k * (1 - hop * 0.05), rot: -0.14 + hop * 0.12, a: lerp(1, 0.5, p) };
+        o = { lit: 0, tint: c, sx: k * (1 + hop * 0.05), sy: k * (1 - hop * 0.05), rot: -0.14 + hop * 0.12, a: lerp(1, 0.5, p) * (1 - low) };
       if (!art.draw('moon-' + m.face, x, y, o)) QH.bits.draw(g, 'disc', x, y, m.r * 2.04, m.r * 2.04, c, 1, { rot: 0 });
       if (lit < 0.97 && p < 1) {
         // on a moonless night it keeps its face in the dark
@@ -305,13 +314,44 @@
       const c = cos(f.spin);
       art.draw('foilstar-0', x, y, { lit: 0, tint: [1.55, 1.4, 1.05], a, sx: k * (abs(c) < 0.1 ? 0.1 : c), sy: k, rot: -swing });
     }
+    // The sun comes up behind the town, wide awake, and looks at everybody.
+    drawSun(g, art, t, dt, d) {
+      const s = this.sun,
+        u = clamp((d - 0.42) / 0.5, 0, 1);
+      s.at = [-999, -999];
+      if (u <= 0) return;
+      const b = t - s.bob,
+        hop = b >= 0 && b < 2 ? sin(b * 9) * exp(-b * 2.6) : 0,
+        j = t - s.dance,
+        jig = j >= 0 && j < 2.6 ? sin(j * 12.5) * 0.16 : 0,
+        x = s.x,
+        y = lerp(this.rest.sy(this.L.GY) * 0.86, s.y, ease(u)) - hop * s.r * 0.16 - abs(jig) * s.r * 0.6,
+        k = s.r / 43,
+        w = k * (1 + 0.035 * sin(t * 2.1) + 0.1 * abs(hop));
+      s.at = [x, y];
+      s.spin += dt * (0.13 + 4 * exp(-max(0, t - s.turbo) * 1.1) * (t - s.turbo < 5 ? 1 : 0));
+      g.glow(x, y, s.r * 7.5, [1.1, 0.8, 0.42], 0.3 * u);
+      g.glow(x, y, s.r * 3, [1.2, 0.92, 0.5], 0.4 * u);
+      art.draw('sun-rays', x, y, { lit: 0, rot: s.spin, sx: w, sy: w, tint: [1.1, 1.04, 0.95] });
+      const o = { lit: 0, tint: [1.12, 1.08, 1.02], sx: k * (1 + hop * 0.05), sy: k * (1 - hop * 0.05), rot: hop * 0.12 + jig + 0.04 * sin(t * 0.9) };
+      if (!art.draw('sun-' + s.face, x, y, o) && !art.draw('sun-smile', x, y, o)) QH.bits.draw(g, 'disc', x, y, s.r * 2, s.r * 2, [1.3, 1.02, 0.4], 1, { rot: 0 });
+      if (s.shades) {
+        const a = clamp((t - s.shades) / 0.5, 0, 1),
+          z = k * 2.25;
+        art.draw('shades', x + sin(o.rot) * s.r * 0.12, y - s.r * 0.12 - (1 - ease(a)) * s.r * 2.6, { lit: 0, tint: [1.1, 1.1, 1.1], sx: z, sy: z, rot: o.rot + (1 - a) * 1.4, a: min(1, a * 4) });
+      }
+    }
+    overSun(x, y) {
+      const s = this.sun;
+      return this.stage.dawn > 0.7 && hypot(x - s.at[0], y - s.at[1]) < s.r * 1.45;
+    }
     overFirst(x, y) {
       const f = this.first;
       return this.stage.dawn < 0.6 && hypot(x - f.at[0], y - f.at[1]) < max(30, f.r * 1.7);
     }
     overMoon(x, y) {
       const m = this.moon;
-      return hypot(x - m.x - m.dx, y - m.y - m.dy) < m.r * 1.25;
+      return !m.low && hypot(x - m.x - m.dx, y - m.y - m.dy) < m.r * 1.25;
     }
 
     drawClouds(g, art, t, dt, d) {
@@ -330,6 +370,15 @@
           j = t - (q.hit || -9),
           jig = j > 0 && j < 1.2 ? sin(j * 14) * exp(-j * 3.4) : 0;
         q.at = [x, y, 62 * s * q.k];
+        // by daylight one can see that some of them are sheep
+        if (d > 0.75 && !q.face && q.p !== 'cloud-a' && art.has('cloudsheep-0', 6)) {
+          const v = clamp((d - 0.75) / 0.2, 0, 1),
+            z = s * q.k * 1.5,
+            m = (q.way || 1) * z;
+          q.sheep = true;
+          art.draw('cloudsheep-' + (t - (q.hit || -9) < 1.3 ? 1 : 0), x, y + 2 * sin(t * 1.3 + q.v * 5) - 16 * abs(jig), { lit: 0, tint: [1.02 * c[0] + 0.1, 1.02 * c[1] + 0.1, 1.02 * c[2] + 0.1], a: v, sx: m * (1 + jig * 0.1), sy: z * (1 - jig * 0.1), rot: jig * 0.1 });
+          if (v >= 1) continue;
+        } else q.sheep = false;
         art.draw(p, x, y + 18 * s * q.k, { lit: 0, tint: [c[0] + w[0] * 0.5, c[1] + w[1] * 0.5, c[2] + w[2] * 0.5], a: 0.94, sx: s * q.k * (1 + puff + jig * 0.06), sy: s * q.k * (1 + puff - jig * 0.06), rot: jig * 0.05 });
       }
     }

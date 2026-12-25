@@ -1,9 +1,10 @@
 // Every sound is worked out from scratch, so every sound can go wrong. Run with: node --test projects/quiet-hours/test/sound.mjs
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { QH, RATE, START, awake } from '../tools/load.mjs';
 
-const { SOUNDS, LOOPS, makeSound, mtof } = QH.synth;
+const { SOUNDS, LOOPS, HALF, makeSound, mtof } = QH.synth;
 
 // One example of each kind of event that comes up in 64 bars, and then the noises of the street.
 const examples = new Map();
@@ -24,6 +25,39 @@ for (const [kind, event] of examples)
     assert.ok(peak > 0.01, `silent (peak ${peak})`);
     assert.ok(peak < 1.6, `far too loud (peak ${peak})`);
   });
+
+// What the scenes ask for, read from their source: [when, 'name', which one, how loud] and noise('name', x, { m: which one }).
+// A sound that needs a note and does not get one is made of NaN, and a browser that has to play that stays silent for good.
+const js = new URL('../../../public/quiet-hours/js/', import.meta.url);
+const asked = new Map();
+for (const file of readdirSync(js)) {
+  if (['score.js', 'synth.js', 'fx.js', 'fx2.js', 'engine.js', 'kitchen.js', 'art-index.js'].includes(file)) continue;
+  const source = readFileSync(new URL(file, js), 'utf8');
+  const ask = (name, which, at) => {
+    const m = which === undefined ? undefined : Number(which);
+    // (a note that is worked out on the spot can't be read from here)
+    if (!SOUNDS[name] || Number.isNaN(m)) return;
+    const key = m === undefined ? name : `${name} ${m}`;
+    if (!asked.has(key)) asked.set(key, { name, m, at: `${file}:${source.slice(0, at).split('\n').length}` });
+  };
+  for (const x of source.matchAll(/\[[^[\]'"]+,\s*'([a-z]+\d?)'\s*(?:,\s*([^,\]]+))?\s*[,\]]/g)) ask(x[1], x[2], x.index);
+  for (const x of source.matchAll(/\.noise\(\s*'([a-z]+\d?)'\s*,[^,;]+(?:,\s*\{([^}]*)\})?\s*\)/g))
+    ask(x[1], x[2]?.match(/\bm: ([^,}]+)/)?.[1], x.index);
+}
+
+test(`the ${asked.size} noises the scenes ask for`, () => {
+  assert.ok(asked.size > 200, 'hardly any found');
+  for (const [key, { name, m, at }] of asked) {
+    const event = QH.solo(name, { m });
+    let peak = 0;
+    for (const x of SOUNDS[name](HALF.has(name) ? RATE / 2 : RATE, event)) {
+      assert.ok(Number.isFinite(x), `${key} (${at}) is not made of numbers`);
+      peak = Math.max(peak, Math.abs(x));
+    }
+    assert.ok(peak > 0.01, `${key} (${at}) is silent`);
+    if (/mtof\(e\.m|m: e\.m/.test(SOUNDS[name])) assert.ok(event.m === undefined || event.m >= 30, `${key} (${at}) is too low for anybody to hear`);
+  }
+});
 
 for (const kind of Object.keys(LOOPS))
   test(`loop: ${kind}`, () => {

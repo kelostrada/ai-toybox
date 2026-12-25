@@ -95,12 +95,16 @@
       k.fillStyle = f;
       k.fillText(text, 0, 0);
       w = { tex: g.texture(c), k: len / 150 };
-      if (words.size > 60) {
-        for (const v of words.values()) g.drop(v.tex);
-        words.clear();
-      }
+      // room for more, but not at the expense of whatever is being said just now
+      if (words.size > 60)
+        for (const [name, old] of words)
+          if (performance.now() - old.used > 4000) {
+            g.drop(old.tex);
+            words.delete(name);
+          }
       words.set(key, w);
     }
+    w.used = performance.now();
     const a = q.a === undefined ? 1 : q.a,
       hh = size * 1.5,
       ww = hh * w.k,
@@ -140,6 +144,16 @@
     bodies.set(key, b);
     return b;
   }
+  // By day they go to work on what they sit on, so even at home it is on wheels: picture, and where its feet are.
+  const SEAT = {
+    leak: ['seat-arm', 105, 114],
+    piano: ['seat-stool', 84, 114],
+    accordion: ['seat-stool', 71, 114],
+    novelist: ['seat-office', 78, 114],
+    morse: ['seat-office', 70, 114],
+    cello: ['seat-chair', 78, 114]
+  };
+  QH.SEAT = SEAT;
   class Fun {
     constructor(w, name, t, game, o) {
       this.w = w;
@@ -182,6 +196,7 @@
     /* what there is to draw */
 
     // The room, with nobody in it. It may be turned over, stretched and pushed about.
+    // (By day it is another picture, see art/daylight.py.)
     room(o) {
       const { g, art, id } = this,
         q = o || {},
@@ -193,9 +208,12 @@
       g.turn(q.rot || 0);
       g.scale(k * (q.sx || 1), k * (q.sy || 1));
       g.move(-CX, -CY);
-      art.draw(id + (this.near ? '@' : ''), 0, 0, lit);
-      art.draw(id + ':gone-' + (q.gone || 0), 0, 0, lit);
-      this.w.R.pose(this.s, (l, i) => theirs(id, l) || art.draw(id + z + l + '-' + i, 0, 0, lit));
+      if (this.w.day) art.draw('day' + z + id, 0, 0, lit);
+      else {
+        art.draw(id + (this.near ? '@' : ''), 0, 0, lit);
+        art.draw(id + ':gone-' + (q.gone || 0), 0, 0, lit);
+        this.w.R.pose(this.s, (l, i) => theirs(id, l) || art.draw(id + z + l + '-' + i, 0, 0, lit));
+      }
       g.pop();
     }
     // Somebody. x, y: how far from where they usually are; s, sx, sy: how big; way: -1 looks the other way;
@@ -205,7 +223,10 @@
         q = o || {};
       let n = id + ':cut-' + pose;
       if (!art.at[n]) n = id + ':cut-' + (pose = 'rest');
-      if (!art.has(n, 3)) return false;
+      // By day everybody is about at once: from afar a smaller picture will do.
+      const m = id + ':mini-' + pose;
+      if (this.w && this.w.day && (!this.near || !art.has(n, 3)) && art.has(m, 1)) n = m;
+      else if (!art.has(n, 3)) return false;
       const b = body(art, id, pose),
         [px, py] = b[q.on || 'feet'],
         s = q.s || 1,
@@ -215,7 +236,13 @@
       g.turn(q.rot || 0);
       g.scale(s * (q.sx || 1) * (q.way || 1) * (1 + v), s * (q.sy || 1) * (1 - v));
       g.move(-px, -py);
-      art.draw(n, 0, 0, { lit: q.lit || 0, tint: q.tint || this.tint, a: q.a, crop: q.crop });
+      const how = { lit: q.lit || 0, tint: q.tint || this.tint, a: q.a, crop: q.crop },
+        seat = this.w && this.w.day && !q.up && SEAT[id];
+      if (seat) art.draw(seat[0], seat[1], seat[2], how);
+      if (q.behind) q.behind(b.face, b);
+      art.draw(n, 0, 0, how);
+      // hats, foam, pancakes: whatever moves along with them
+      if (q.wear) q.wear(b.face, b);
       g.pop();
       return true;
     }
@@ -223,11 +250,11 @@
     me(pose, o) {
       const q = o || {},
         ok = this.who(this.id, pose, q);
-      if (!q.free && this.art.at[this.id + ':front'] && abs(q.x || 0) < 26 && abs(q.y || 0) < 34 && abs((q.s || 1) - 1) < 0.3) this.front();
+      if (!q.free && this.art.at[this.id + ':front'] && !(this.w.day && q.up) && abs(q.x || 0) < 26 && abs(q.y || 0) < 34 && abs((q.s || 1) - 1) < 0.3) this.front();
       return ok;
     }
     front() {
-      const n = this.id + ':front';
+      const n = this.w.day ? 'day' + (this.near ? '@' : ':') + this.id + ':front' : this.id + ':front';
       if (this.art.at[n]) this.art.draw(n, 0, 0, { lit: 0, tint: this.tint });
     }
     pic(name, x, y, o) {
@@ -405,7 +432,7 @@
     hiccup: {
       d: 4.1,
       noise: [[0.15, 'hic', 0], [0.55, 'thud', 0, 0.4], [1.15, 'hic', 0], [1.62, 'thud', 0, 0.6], [2.15, 'hic', 1], [2.32, 'crash', 0, 0.5], [2.5, 'gasp'], [3.2, 'slide', 1], [3.42, 'thud'], [3.5, 'giggle', 1]],
-      say: { en: ['Hic!', 'They say a good fright helps. Try it.'], pl: ['Hik! Hik! HIK!', 'Podobno pomaga, jak ktoś przestraszy. Spróbujcie!'] },
+      say: { en: ['Hic!', 'They say a good fright helps. Try it.'], pl: ['Hyk! Hyk! HYK!', 'Podobno pomaga, jak ktoś przestraszy. Spróbujcie!'] },
       inside(f, u) {
         const b = f.b,
           top = b.y0 + 13;
@@ -450,7 +477,7 @@
           x = b.face[0];
         if (a > 0 && a < 1.2) f.bits(11, a, x, 4, 34, (i, X, Y, r, s) => f.pic('lump-' + (i % 3), X, Y + 4, { sx: s * 0.4, sy: s * 0.34, rot: r, tint: mix(f.tint, [1.1, 1.05, 1], 0.4) }));
         const side = x < CX ? 1 : -1,
-          say = pl() ? 'HIK!' : 'HIC!';
+          say = pl() ? 'HYK!' : 'HIC!';
         f.shout(say, x + side * 38, 40, 14, u - 0.15, 0.55, { c: BLUE });
         f.shout(say, x + side * 42, 32, 18, u - 1.15, 0.6, { c: GREEN });
         f.shout(say, x + side * 50, 44, 25, u - 2.15, 0.9, { c: RED });
@@ -1242,6 +1269,8 @@
   };
   const my = (b) => b.mid[1];
   QH.SKITS = SKITS;
+  // for whoever writes more of them (morning.js, secret.js)
+  QH.kit = { seg, hill, over, jelly, plop, mix, body, pl, W, H, CX, CY, RED, BLUE, PINK, GREEN, YELLOW: '#ffd23f' };
 
   /* ---------- what happens to whom ---------- */
 
@@ -1281,7 +1310,7 @@
     for (let i = 0; i < l.length; i++) {
       const n = l[w.turn++ % l.length];
       if (!n) return '';
-      if (!art.has(w.id + ':cut-rest', 1)) return '';
+      if (!art.has(w.id + (w.day ? ':mini-rest' : ':cut-rest'), 1)) return '';
       const d = SKITS[n];
       if (w.sealed && (d.open || d.face)) continue;
       if (n === 'swap' && !game.partner(w.id)) continue;

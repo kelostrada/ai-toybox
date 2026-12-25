@@ -39,6 +39,9 @@
         moon.until = t + secs;
       },
       step(t, dt) {
+        // (it has the day off)
+        const off = add.day && add.day.on ? 1 : 0;
+        moon.low = clamp((moon.low || 0) + clamp(off - (moon.low || 0), -dt / 3, dt / 7), 0, 1);
         moon.cap += ((this.bare ? 0 : 1) - moon.cap) * (1 - exp(-dt / 0.2));
         if (moon.cap < 0.01 && this.bare) moon.cap = 0;
         if (this.bare && t > this.bare + 34) this.bare = 0;
@@ -1058,9 +1061,11 @@
             return u < 1;
           },
           draw(g, art, T) {
-            art.draw('balloon-trip', this.x, this.y, { rot: 0.05 * sin(T * 0.9) + 0.1 * wob(T - (this.hit || -9), 7, 1.5), lit: 2, tint: [3.2, 3, 2.8], sx: K, sy: K });
-            const f = max(0, 1 - (T - (this.hit || -9)) / 0.8);
-            g.glow(this.x, this.y - 30 * K, 40 * K, [1.6, 0.8, 0.25], 0.12 + 0.6 * f);
+            // (by night there is a lamp in it)
+            const l = [3.2, 3, 2.8].map((c) => lerp(c, 1.25, stage.dawn)),
+              f = max(0, 1 - (T - (this.hit || -9)) / 0.8);
+            art.draw('balloon-trip', this.x, this.y, { rot: 0.05 * sin(T * 0.9) + 0.1 * wob(T - (this.hit || -9), 7, 1.5), lit: 2, tint: l, sx: K, sy: K });
+            g.glow(this.x, this.y - 30 * K, 40 * K, [1.6, 0.8, 0.25], 0.12 * (1 - stage.dawn) + 0.6 * f);
           },
           over(X, Y) {
             return abs(X - this.x) < 44 * K && Y < this.y + 10 && Y > this.y - 122 * K;
@@ -1258,6 +1263,13 @@
     E.wind = {
       need: [],
       go(t) {
+        if (add.day && add.day.on) {
+          // by day it does not come from the moon
+          play.noise('whizz', middle(), { v: 0.6, rate: 0.5 });
+          play.gust(side(), 1.5);
+          play.tell('gust', 4, 0);
+          return 4;
+        }
         add.moon.awake = t + 12;
         add.moon.sneeze(t);
         return 6;
@@ -1342,7 +1354,10 @@
     /* ---------- who is next ---------- */
 
     const GRAND = ['sleigh', 'bear', 'unicorn', 'dach', 'carol', 'dragon', 'santa', 'fireworks', 'balloon', 'aurora', 'penguin', 'ball'],
-      SMALL = ['hedgehog', 'squirrel', 'parade', 'wind', 'ginger', 'rabbits', 'pigeons', 'owl', 'neon', 'post', 'cellar', 'roof', 'comet', 'dark'];
+      SMALL = ['hedgehog', 'squirrel', 'parade', 'wind', 'ginger', 'rabbits', 'pigeons', 'owl', 'neon', 'post', 'cellar', 'roof', 'comet', 'dark'],
+      // by day (most of these live in daystreet.js)
+      GRAND2 = ['van', 'plough', 'kulig', 'goal', 'bigball', 'ducks', 'war', 'tram', 'dach', 'unicorn', 'balloon'],
+      SMALL2 = ['hedgehog', 'squirrel', 'wind', 'ginger', 'rabbits', 'pigeons', 'post', 'roof'];
     const shuffle = (l) => {
       const a = l.slice();
       for (let i = a.length - 1; i > 0; i--) {
@@ -1351,21 +1366,27 @@
       }
       return a;
     };
-    let grand = [],
-      small = [];
+    const ALL = { night: [GRAND, SMALL], day: [GRAND2, SMALL2] },
+      bag = { night: [[], []], day: [['van', 'plough', ...shuffle(GRAND2.slice(2))], []] };
     const V = (add.visitors = {
       E,
       busy: 0,
       next: 0,
       // Something happens now. `big` asks for one of the better ones.
       surprise(big) {
-        const t = play.clock();
+        const t = play.clock(),
+          D = add.day,
+          sun = !!(D && D.on);
+        // (first they have to get up; and in the evening the tram has the street to itself)
+        if (sun ? !D.calm || D.eve : play.phase() === 'morning') return null;
+        const when = sun ? 'day' : 'night';
         for (let tries = 0; tries < 26; tries++) {
-          if (!grand.length) grand = shuffle(GRAND);
-          if (!small.length) small = shuffle(SMALL);
-          const list = big || random() < 0.45 ? grand : small,
+          const n = big || random() < (sun ? 0.7 : 0.45) ? 0 : 1;
+          if (!bag[when][n].length) bag[when][n] = shuffle(ALL[when][n]);
+          const list = bag[when][n],
             name = list.shift(),
             e = E[name];
+          if (!e) continue;
           if (!has(...e.need) || (e.ok && !e.ok())) {
             list.push(name);
             continue;
@@ -1374,7 +1395,7 @@
           if (!d) continue;
           this.last = name;
           this.busy = t + d;
-          this.next = t + d + between(16, 34);
+          this.next = t + d + (sun ? between(8, 18) : between(16, 34));
           return name;
         }
         return null;

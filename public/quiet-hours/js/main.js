@@ -92,6 +92,7 @@
     cap.classList.add('in');
   }
   const about = (id, awake) => {
+    if (day.on) return day.about(id);
     const { flat } = stage.L.cells[id],
       out = stage.windows[id].away && QH.T.out[id];
     if (out) return { flat, title: out[0], line: out[1] };
@@ -136,9 +137,34 @@
   QH.treats(play, add);
   QH.skyplay(play, add);
   const visitors = QH.visitors(play, add, game);
+  // everything that happens after seven (day.js)
+  Object.assign(game, {
+    silly: null,
+    settle: (k) => settle(k),
+    inBed,
+    comeOut: () => comeOut(),
+    night: () => again(),
+    prank: (id, name, t) => prank(id, name, t),
+    toss: (x, y, v, then) => toss(x, y, v, then)
+  });
+  const silly = (game.silly = {
+    stage, play,
+    get awake() {
+      return day.on ? day.homes() : [...perf.awake];
+    },
+    // Somebody to change places with.
+    partner(id) {
+      const T = clock(),
+        l = this.awake.filter((o) => o !== id && !stage.windows[o].away && !stage.windows[o].busy(T) && stage.art.has(o + (day.on ? ':mini-rest' : ':cut-rest'), 3));
+      return l.length ? QH.pick(l) : null;
+    }
+  });
+  if (QH.commute) QH.commute(play, add);
+  if (QH.daystreet) QH.daystreet(play, add);
+  const day = QH.daytime(play, add, game);
   // whoever has left through the window
   stage.on('front', (g, art, t) => {
-    for (const w of stage.order) if (w.fun) w.outside(g, art, t);
+    for (const w of stage.order) if (w.fun || w.life) w.outside(g, art, t);
   });
 
   /* ---------- waking and hushing ---------- */
@@ -218,18 +244,6 @@
 
   /* ---------- something silly (silly.js) ---------- */
 
-  const silly = {
-    stage, play,
-    get awake() {
-      return [...perf.awake];
-    },
-    // Somebody to change places with.
-    partner(id) {
-      const T = clock(),
-        l = [...perf.awake].filter((o) => o !== id && !stage.windows[o].away && !stage.windows[o].busy(T) && stage.art.has(o + ':cut-rest', 3));
-      return l.length ? QH.pick(l) : null;
-    }
-  };
   function prank(id, name, t) {
     const w = stage.windows[id],
       q = stage.L.cells[id],
@@ -363,6 +377,10 @@
       t = clock();
     switch (o.kind) {
       case 'window':
+        if (day.on) {
+          day.poke(o.id, o.x, o.y);
+          return '';
+        }
         if (perf.awake.has(o.id) && !stage.windows[o.id].aimed) {
           if (stage.windows[o.id].hit > t) return '';
           tickle(o.id, o.x, o.y);
@@ -378,7 +396,7 @@
         else add.door.tap(t);
         return '';
       case 'home':
-        if (phase === 'morning' && inBed()) comeOut();
+        if (phase === 'morning' && inBed() && !day.eve) comeOut();
         else add.home(t);
         return '';
       case 'bakery':
@@ -396,12 +414,19 @@
       case 'first':
         toss(x, y, 0, (u) => add.first.hit(u));
         return '';
+      case 'sun':
+        toss(x, y, 0, (u) => add.sun.hit(u));
+        return '';
       case 'cloud': {
         const c = add.cloud.on;
         toss(x, y, 0, (u) => add.cloud.hit(c, u));
         return '';
       }
       case 'sky':
+        if (day.on) {
+          day.sky(t, x, y);
+          return '';
+        }
         add.star.touch(X, Y, t, 60);
         return 'sky';
       case 'town':
@@ -579,6 +604,9 @@
       stage.lamp.mine.want = 0;
       engine.play('lampoff', { pan: 0.4 });
     });
+    at(E + 3 * BAR, () => day.fetch());
+    // seven o'clock
+    at(E + 10 * BAR + 6, rise);
     at(E + 10 * BAR + 2, () => {
       phase = 'morning';
       settle('morning');
@@ -587,8 +615,18 @@
       lock = null;
     });
   }
+  // (and if the pictures of the day are still on their way, a little later)
+  let late = 0;
+  function rise() {
+    if (phase !== 'morning' || day.on) return;
+    day.fetch();
+    if (!day.ready() && late++ < 40) return void at(clock() + 0.5, rise);
+    late = 0;
+    day.begin(clock());
+  }
   // Nobody can sleep with all that snow outside.
   function comeOut() {
+    if (!inBed()) return;
     const t = clock();
     play.noise('jingle', stage.L.home.x + 27, { m: 0 });
     play.noise('giggle', stage.L.home.x + 40, { m: 0, in: 0.1 });
@@ -605,9 +643,36 @@
       engine.play('shutdoor', { v: 0.6 });
     });
   }
+  // Somebody cannot wait for the morning.
+  function daybreak() {
+    if (phase !== 'night' || day.on) return;
+    const t = clock();
+    agenda = [];
+    ringing = 0;
+    for (const id of [...perf.awake]) dim(id, t, true);
+    phase = 'morning';
+    // (as if the night had been and gone)
+    show = { from: t - 99, end: t - 60, in: t - 21 };
+    stage.back();
+    stage.lamp.post.want = 0;
+    stage.lamp.mine.want = 0;
+    add.bakery.open(t, 0);
+    engine.play('twinkle', { v: 0.8 });
+    say('early', 6);
+    settle('morning');
+    day.fetch();
+    for (const k of street.kids) if (!k.busy) k.play(['cheer-0', 'cheer-1'], t, 1.4, { fps: 5 });
+    at(t + 2.6, rise);
+  }
+  // By day it takes a tram and a sunset to get there; whoever presses twice is there at once.
+  function another() {
+    if (day.on) day.evening(clock());
+    else again();
+  }
   function again() {
     agenda = [];
     show = null;
+    if (day.on) day.stop();
     phase = 'night';
     ringing = 0;
     told = { half: 1, gags: told.gags };
@@ -629,7 +694,7 @@
     if (show) {
       const a = clamp((t - show.from) / (show.end - show.from), 0, 1),
         b = show.in ? clamp((t - show.in) / (9 * BAR), 0, 1) : 0;
-      want = 0.17 * ease(a) + 0.83 * (0.55 * ease(min(1, b * 1.6)) + 0.45 * ease(b));
+      want = (0.17 * ease(a) + 0.83 * (0.55 * ease(min(1, b * 1.6)) + 0.45 * ease(b))) * day.light;
     }
     stage.dawn += clamp(want - stage.dawn, -dt / 2.6, dt / 3);
   }
@@ -844,7 +909,9 @@
       return;
     }
     calling = t + 1.6;
-    visitors.surprise(true);
+    if (visitors.surprise(true)) return;
+    play.sparks(stage.L.W * 0.5, stage.L.GY - 60, 18, null, 130);
+    play.noise('pop', stage.L.W * 0.5, { m: 2 });
   }
   function mute(b) {
     engine.mute(b);
@@ -861,7 +928,8 @@
   press2('bells', ring);
   press2('hush', hush);
   press2('lean', lean);
-  press2('again', again);
+  press2('again', another);
+  press2('sun', daybreak);
   press2('enter', goHome);
   press2('gift', surprise);
   press2('mute', () => mute(!engine.muted));
@@ -880,6 +948,7 @@
     name('hush', ui.hush);
     name('lean', stage.close ? ui.step : ui.lean);
     name('again', ui.again);
+    name('sun', ui.sun);
     name('enter', ui.enter);
     name('gift', ui.surprise);
     name('mute', engine.muted ? ui.off : ui.on);
@@ -937,6 +1006,7 @@
           engine.start();
           lately = clock();
           if (perf.awake.has(id) && !stage.windows[id].aimed && (phase === 'night' || phase === 'open')) goodnight(id);
+          else if (day.on) day.poke(id);
           else knock(id);
         });
         b.addEventListener('focus', () => {
@@ -982,6 +1052,7 @@
   /* ---------- the clock that runs it all ---------- */
 
   let nextPlace = 0,
+    burnt = 0, // when more than one or two of them were last up
     tf = '',
     mood = '';
   function frame() {
@@ -996,11 +1067,12 @@
       s = readers.astronomer;
     press(now);
     carried(now, dt);
-    QH.safe(() => street.step(now, dt, n));
+    QH.safe(() => street.step(now, dt, day.calm ? 14 : n));
     QH.safe(() => street.arrive(now));
     if (phase === 'open' && street.osgood > 0) street.osgood = min(1, street.osgood + dt / 0.7);
     QH.safe(() => play.step(now, dt));
     QH.safe(() => visitors.step(now, dt));
+    QH.safe(() => day.step(now, dt));
     hint(now);
     // nobody has touched anything for a good while, and it is cold
     if (phase === 'open' && now - lately > 80) goHome();
@@ -1045,8 +1117,9 @@
         stage.dawn
       );
       if (stage.there) idle();
+      if (n > 2) burnt = now;
       const b = document.body.classList,
-        want = [phase, stage.dawn > 0.5 ? 'day' : '', stage.close ? 'near' : '', engine.muted ? 'mute' : '', stage.there ? 'here' : ''].filter(Boolean).join(' ');
+        want = [phase, now > burnt + 2.5 ? 'asleep' : '', day.eve ? 'eve' : '', stage.dawn > 0.5 ? 'day' : '', stage.close ? 'near' : '', engine.muted ? 'mute' : '', stage.there ? 'here' : ''].filter(Boolean).join(' ');
       if (want !== mood) {
         mood = want;
         b.value = want;
@@ -1057,7 +1130,9 @@
       stage.art.tidy((name) => name.endsWith('-hi'), stage.art.thrifty ? 3 : 5, 12);
       stage.art.tidy((name) => name.endsWith('-fun'), stage.art.thrifty ? 6 : 12, 20);
       // costumes of people who were only passing by
-      stage.art.tidy((name) => /^s-(carol|santa|critters|wonders|bakery|girlplay)$/.test(name), 2, 50);
+      stage.art.tidy((name) => /^s-(carol|santa|critters|wonders|bakery|girlplay)$/.test(name), day.on ? 6 : 2, 50);
+      // what only the night needs, and what only the day does
+      stage.art.tidy((name) => (day.on ? /^r-[a-z]+$/ : /^(day-|s-(wheels|morning|daystreet)$)/).test(name), 0, 40);
     }
   }
 
@@ -1122,7 +1197,7 @@
   }
   // For anybody who opens the console to see what is under the floorboards: try QH.debug.ring().
   QH.debug = {
-    perf, engine, stage, street, readers, play, add, visitors, knock, tickle, prank: (id, name) => prank(id, name, clock()), goodnight, ring, hush, again, finale, goHome, comeOut, light, dim, at, say, surprise, lean, game,
+    perf, engine, stage, street, readers, play, add, visitors, day, knock, tickle, prank: (id, name) => prank(id, name, clock()), goodnight, ring, hush, again, finale, goHome, comeOut, light, dim, at, say, surprise, lean, game,
     tap(x, y) {
       return poke(look(stage.cam.sx(x), stage.cam.sy(y)));
     },
@@ -1136,8 +1211,24 @@
     get agenda() {
       return agenda;
     },
+    // Straight to seven o'clock.
+    morning() {
+      agenda = [];
+      for (const id of [...perf.awake]) dim(id, clock(), true);
+      const t = clock();
+      phase = 'morning';
+      show = { from: t - 99, end: t - 60, in: t - 60 };
+      stage.dawn = 1;
+      stage.lamp.post.want = 0;
+      street.home.who = 1;
+      for (const k of street.kids) Object.assign(k, { x: stage.L.door.x + 34, gone: 1, home: t - 9, goal: stage.L.door.x + 34 });
+      add.bakery.open(t, 0);
+      settle('morning');
+      rise();
+    },
     // Skip ahead in whatever is going on.
     skip(v) {
+      for (const a of day.line) a.t -= v;
       if (show) {
         show.from -= v;
         show.end -= v;
@@ -1147,4 +1238,8 @@
     }
   };
   boot();
+  // everything has arrived (see index.html)
+  try {
+    sessionStorage.removeItem('quietHoursAgain');
+  } catch (e) {}
 })();

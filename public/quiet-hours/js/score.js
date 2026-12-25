@@ -693,11 +693,93 @@
     return out;
   };
 
+  /* ---------- the band by day ---------- */
+
+  // After seven the same sixteen bars have their boots on: eight steps to the bar
+  // instead of four, and the tune goes round among the toys. Four who are not any
+  // of the neighbours, so nobody has to be at home for them to play.
+  const BAND = {};
+  // Two rounds of sixteen bars, two bars at a time: who has the tune, whether the
+  // drum marches along, and how much of the rest there is. It has to be able to go on all day,
+  // so every now and then most of them put their instruments down.
+  const PROGRAMME = [
+    [['pan', 0], 1, 1],
+    [['pan', 0], 1, 1],
+    [['toypiano', 12], 1, 1],
+    [['toypiano', 12], 1, 1],
+    [['la', 12], 0, 1],
+    [['marimba', 0], 0, 1],
+    [['glock', 24], 1, 1],
+    [['pan', 0, 'glock', 24], 1, 1],
+    [['marimba', 0], 0, 0.6],
+    [['harp', 12], 0, 0.6],
+    [[], 0, 0.6],
+    [['toypiano', 12], 0, 0.8],
+    [['pan', 0, 'la', 12], 1, 1],
+    [['glock', 24], 1, 1],
+    [['toypiano', 12, 'pan', 0], 1, 1],
+    [['la', 12, 'glock', 24], 1, 1]
+  ];
+  const programme = (x) => PROGRAMME[(((x.bar >> 1) % 16) + 16) % 16];
+  const LOUD = { pan: 0.92, toypiano: 0.52, la: 0.6, marimba: 0.56, glock: 0.62, harp: 0.66 };
+  // Where the twelve eighths of a bar go when somebody marches to them.
+  const boots = (e) => Math.floor(e / 3) * 6 + [0, 3, 5][e % 3];
+
+  BAND.drum = (x) => {
+    if (programme(x)[1] || x.parade) return [0, 12].map((g) => ({ g, d: 12, k: 'march', v: 0.5 }));
+    // only a finger on the rim
+    return [0, 6, 12, 18].map((g) => ({ g: g + 5, d: 1, k: 'needle', m: g % 4, v: 0.4 }));
+  };
+  BAND.oom = (x) =>
+    [0, 6, 12, 18].map((g) => {
+      const c = g < 12 ? x.c0 : x.c1,
+        root = near(c.bass, 43),
+        m = g % 12 === 0 ? root : near((c.bass + 7) % 12, root - 2),
+        soft = programme(x)[2] < 1;
+      return { g, d: 3, k: soft ? 'pizz' : 'toot', m, v: soft ? 0.4 : g % 12 ? 0.52 : 0.64 };
+    });
+  BAND.pah = (x) => {
+    const out = [],
+      v = 0.34 * programme(x)[2];
+    for (const g of [3, 9, 15, 21]) for (const m of soft(g < 12 ? x.c0 : x.c1, 62, 3)) out.push({ g, d: 2, k: 'marimba', m, v });
+    // and a small stumble into the next line
+    if (x.bar % 4 === 3) out.push({ g: 23, d: 1, k: 'marimba', m: near(x.next.bass, 67) + 1, v: 0.3 });
+    return out;
+  };
+  BAND.tune = (x) => {
+    const out = [],
+      who = programme(x)[0];
+    for (let i = 0; i < who.length; i += 2) {
+      const k = who[i],
+        up = who[i + 1],
+        v = LOUD[k] * (i ? 0.7 : 1),
+        put = (g, m, q) => g < 24 && out.push({ g, d: 3, k, m: m + up, v: v * q });
+      for (const [e, l, m] of TUNE[x.b]) {
+        const g = boots(e),
+          d = boots(e + l) - g;
+        put(g, m, 1);
+        if (i || d < 6) continue;
+        // On a toy a long note is over too soon, so it is played again, with a turn in it.
+        const c = g + 3 < 12 ? x.c0 : x.c1,
+          way = x.r();
+        put(g + 3, m, 0.6);
+        put(g + 5, way < 0.4 ? scaleNote(c, m, 1) : way < 0.7 ? scaleNote(c, m, -1) : m, 0.5);
+        if (d >= 12) {
+          const l2 = g + 6 < 12 ? x.c0 : x.c1;
+          put(g + 6, m, 0.85);
+          put(g + 9, scaleNote(l2, m, 2), 0.6);
+          if (d > 12) put(g + 12, m, 0.8);
+        }
+      }
+    }
+    return out;
+  };
+
   /* ---------- the performance ---------- */
 
   const RESIDENTS = Object.keys(P);
   const SALT = {};
-  RESIDENTS.forEach((id, i) => {
+  RESIDENTS.concat(Object.keys(BAND)).forEach((id, i) => {
     SALT[id] = 101 + i * 37;
   });
 
@@ -708,6 +790,7 @@
     constructor() {
       this.awake = new Set();
       this.finale = false;
+      this.parade = false; // somebody is marching up and down outside
       this.solo = null; // bar -> id that insists on the tune (just woken)
       this.store = new Map(); // bar -> { roles, parts: Map }
     }
@@ -767,10 +850,11 @@
         fill: roles.fill === id,
         spark: roles.spark === id,
         finale: this.finale,
+        parade: this.parade,
         first: !!(opts && opts.first),
         has: (o) => this.awake.has(o)
       };
-      const list = P[id](x);
+      const list = (P[id] || BAND[id])(x);
       list.sort((a, c) => a.g - c.g);
       slot.parts.set(id, list);
       return list;
@@ -801,6 +885,14 @@
     }
     setFinale(on, t) {
       this.finale = on;
+      this.turn(t);
+    }
+    setParade(on, t) {
+      this.parade = on;
+      this.turn(t);
+    }
+    // From the next bar on everything is decided again.
+    turn(t) {
       const bar = this.bar(t);
       for (const [k, s] of this.store)
         if (k > bar) {
@@ -819,6 +911,8 @@
   QH.CARRIERS = CARRIERS;
   QH.PARTS = P;
   QH.PART_IDS = RESIDENTS;
+  // how loud each of them is
+  QH.BAND = { drum: 3, oom: 1.9, pah: 1.6, tune: 2.2 };
   QH.Performance = Performance;
   if (typeof module !== 'undefined') module.exports = QH;
 })(typeof window !== 'undefined' ? window : globalThis);

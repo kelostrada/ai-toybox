@@ -225,6 +225,28 @@
       }
       // Go there and pick it up.
       *fetch() {
+        const { k, toy } = this;
+        if (toy.from) {
+          // it comes flying
+          const [x0, y0] = toy.from,
+            t0 = this.now,
+            d = 0.5;
+          toy.from = null;
+          this.way = x0 >= k.x ? 1 : -1;
+          this.loose = false;
+          this.pose(k, 'lift', d + 0.25);
+          this.look = (g, art, t) => {
+            const u = clamp((t - t0) / d, 0, 1),
+              [x1, y1] = grip(k, 'in', t, this.kind, 1);
+            draw(art, this.kind, lerp(x0, x1, u), lerp(y0, y1, u) - 150 * u * (1 - u), t, { rot: this.way * PI * 2 * u });
+          };
+          yield d;
+          this.look = null;
+          this.take('in');
+          this.noise('pop', k, { m: 1, v: 0.6 });
+          yield 0.25;
+          return;
+        }
         yield* this.near(15 * this.k.big);
         this.pose(this.k, 'pick', 0.45);
         yield 0.26;
@@ -296,15 +318,15 @@
     // Any of the toys, in somebody's hands. `on`: it stands there; otherwise (x, y) is its middle.
     function draw(art, kind, x, y, t, o) {
       const K = add.TOY[kind],
-        s = o.size === undefined ? 1 : o.size,
+        s = (o.size === undefined ? 1 : o.size) * (K.size || 1),
         way = o.way || 1,
         rot = o.rot || 0;
-      let p = 'toy-' + kind;
+      let p = K.pic || 'toy-' + kind;
       if (kind === 'teddy') p += '-' + (floor(t * 4) & 1);
       else if (kind === 'jack') p += '-' + (o.frame || 0);
       else if (kind === 'dancer') p += '-' + (o.frame === undefined ? floor(t * 7) % 4 : o.frame);
       else if (kind === 'robot') p += '-' + (o.frame === undefined ? floor(t * 5) & 1 : o.frame);
-      const mid = K.mid ? (o.on ? -7 * s : 0) : o.on ? 0 : K.tall * 0.46 * s;
+      const mid = K.pic ? 5 * s : K.mid ? (o.on ? -7 * s : 0) : o.on ? 0 : K.tall * 0.46 * s;
       art.draw(p, x - sin(rot) * mid, y + cos(rot) * mid, { rot, sx: s * way, sy: s });
     }
     // Scraps of something, `c` is their colour.
@@ -1522,6 +1544,19 @@
     };
     add.treat.WAYS = WAYS;
     add.treat.going = going;
+    // Somebody throws it to her, from there: she catches it, and off it goes.
+    add.treat.hand = (kind, k, from) => {
+      const t = play.clock(),
+        ways = WAYS[kind];
+      if (!free(k) || !play.art.has('ada-pick', 1)) return false;
+      const toy = add.toy(kind, k.x, k.y - 1, t, { y: k.y, vy: 1 });
+      toy.from = from;
+      if (turns[kind] === undefined) turns[kind] = floor(random() * ways.length);
+      going.push(new Treat(toy, k, t, ways[turns[kind]++ % ways.length]));
+      return true;
+    };
+    // what the treats of the day need as well (daystreet.js)
+    add.treat.kit = { spot, grip, draw, scraps };
 
     // Whoever is not in it doesn't stand in front of it either. (`clear`: from where to
     // where it goes on, if that is more than the place where she stands)

@@ -1,4 +1,4 @@
-// The score and the synthesiser don't need a browser. This loads them into Node.
+// The score, the synthesiser and the engine that lies between them load without a browser. This does it in Node.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const js = new URL('../../../public/quiet-hours/js/', import.meta.url);
 
 globalThis.QH = {};
-for (const file of ['score.js', 'synth.js', 'fx.js']) require(fileURLToPath(new URL(file, js)));
+for (const file of ['score.js', 'synth.js', 'fx.js', 'fx2.js', 'engine.js']) require(fileURLToPath(new URL(file, js)));
 export const { QH } = globalThis;
 
 export const RATE = 48000;

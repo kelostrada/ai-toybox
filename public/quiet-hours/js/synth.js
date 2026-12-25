@@ -10,7 +10,8 @@
   const TAU = Math.PI * 2;
   const SIX = QH.SIX || 1 / 6;
 
-  const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  // (whoever forgets to say which note gets an A)
+  const mtof = (m) => 440 * Math.pow(2, ((m === undefined ? 69 : m) - 69) / 12);
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
   function rng(seed) {
@@ -1456,8 +1457,11 @@
     return e.k + ':' + (e.m === undefined ? 0 : e.m) + ':' + (e.pot || 0) + long + soft;
   }
   function makeSound(sr, e) {
-    const rate = HALF.has(e.k) ? sr / 2 : sr;
-    return { data: SOUNDS[e.k](rate, e), rate };
+    const rate = HALF.has(e.k) ? sr / 2 : sr,
+      data = SOUNDS[e.k](rate, e);
+    // A single sample that is not a number would silence every filter behind it for good.
+    for (let i = 0; i < data.length; i++) if (!Number.isFinite(data[i])) data[i] = 0;
+    return { data, rate };
   }
 
   QH.synth = { SOUNDS, LOOPS, LEVEL, HALF, courtyard, soundKey, makeSound, mtof, rng };

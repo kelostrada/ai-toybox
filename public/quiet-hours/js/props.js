@@ -643,6 +643,53 @@
         play.tell('head', 6, 25);
       },
       draw(g, art, t) {
+        // by day: nothing but a puddle, or up in the air
+        const m = this.melted(t),
+          z = this.airborne(t);
+        if (m > 0 || z > 0) {
+          const X = this.X,
+            y = this.y,
+            wet = ease(clamp((m - 0.35) / 0.65, 0, 1));
+          if (wet > 0) art.draw('ice', X, y + 1, { sx: 1.05 * wet, sy: 1.25 * wet, a: wet });
+          g.push();
+          g.move(X, y);
+          g.scale(1 + 0.6 * m, 1 - 0.93 * m);
+          g.move(-X + (z ? 14 * sin(t * 2.1) : 0), -y - z);
+          this.paint(g, art, t, z, m);
+          g.pop();
+          if (m > 0) this.leftovers(art, t, m);
+        } else this.paint(g, art, t, z);
+      },
+      // What does not melt goes down with him, and floats.
+      leftovers(art, t, m) {
+        const X = this.X,
+          y = this.y,
+          q = m > 0.98 ? 1 : 0,
+          at = (n, x0, y0, r0, x1, y1, r1, i, o) => {
+            if (!art.at[n]) return;
+            const e = ease(clamp(m * 1.15 - i * 0.03, 0, 1));
+            art.draw(n, X + lerp(x0, x1, e), y + lerp(y0, y1, m) + q * 1.3 * sin(t * 2.6 + i * 1.9), { rot: lerp(r0, r1, e) + q * 0.06 * sin(t * 2.1 + i * 2.3), ...(o || {}) });
+          };
+        at('parasol', 21, -36, 0.1, 30, -31, 0.42, 0, { sx: 1.55, sy: 1.55 });
+        at('snowman-arm-l', -13.5, -49, 0.1, -25, -3, -0.55, 1);
+        at('snowman-arm-r', 13.5, -49, -0.1, 27, -2, 0.75, 2);
+        at('snowman-hat', -1, -75, -0.12, -11, -6, -0.3, 3);
+        if (this.cap) at('moon-cap', 2, -62, 0.1, -8, -20, -0.2, 3, { sx: 0.36, sy: 0.36 });
+        at('snowman-nose', 0, -66, 0, 17, -4, -0.7, 4);
+        at('shades', 0, -69.5, 0, 9, -9, 0.1, 5, { sx: 0.95, sy: 0.95 });
+      },
+      // How much of him has melted, 0 … 1.
+      melted(t) {
+        const u = t - (this.melt || -99);
+        return u < 0 || u > 5 ? 0 : u < 2.6 ? ease(u / 2.6) : u < 4 ? 1 : 1 - clamp(u - 4, 0, 0.22) / 0.22;
+      },
+      // How high his parasol has taken him.
+      airborne(t) {
+        const u = t - (this.flight || -99);
+        return u < 0 || u > 6.5 ? 0 : 250 * sin((PI * u) / 6.5) ** 1.4;
+      },
+      // (m: how much of him is water. Then his things are drawn elsewhere)
+      paint(g, art, t, z, m) {
         const x = this.X,
           y = this.y,
           w = wob(t - this.hit, 15, 3),
@@ -655,12 +702,15 @@
             const q = sway * (dy / -40);
             art.draw(n, x + dx * cos(q) - dy * sin(q) * 0.6, y + dy * squash, { rot: (r || 0) + sway * (dy / -46), ...(o || {}) });
           };
-        QH.shadow(g, x, y, 34, 0.6, stage.dawn);
+        QH.shadow(g, x, y + z, 34, 0.6 * clamp(1 - z / 200, 0.2, 1), stage.dawn);
+        const c = this.cool ? ease(clamp((t - this.cool) / 0.5, 0, 1)) : 0;
+        // (his umbrella for the sun)
+        if (c > 0 && !m) art.draw('parasol', x + 21, y - 10 - 26 * c + (z ? 0 : 1.5 * sin(t * 1.1)), { sx: 1.55 * c, sy: 1.55 * c, rot: 0.1 + sway + (z ? 0.12 * sin(t * 2.1) : 0) });
         put('snowman-base', 0, 0, 0, { sy: 2 - squash });
         const wave = t - (this.wave || -9) < 2 ? 0.5 + 0.4 * sin(t * 12) : jig * 0.45 * sin(b);
-        put('snowman-arm-l', -13.5, -49, 0.1 - wave * jig);
+        if (!m) put('snowman-arm-l', -13.5, -49, 0.1 - wave * jig);
         put('snowman-mid', 0, -30.5);
-        put('snowman-arm-r', 13.5, -49, -0.1 - wave);
+        if (!m) put('snowman-arm-r', 13.5, -49, -0.1 - wave);
         const o = this.off;
         let hx = 0,
           hy = -56,
@@ -687,6 +737,7 @@
           };
         const f = o && !o.back ? 'wide' : t < this.until ? this.face : jig ? 'happy' : t % 6 < 0.15 ? 'happy' : this.glance(t);
         art.at['snowman-head-' + f] ? on('snowman-head-' + f, 0, 10) : on('snowman-head-smile', 0, 10);
+        if (m) return;
         if (this.nose) {
           const n = t - (this.noseAt || -9),
             s = n < 0.4 ? ease(n / 0.4) : 1;
@@ -702,6 +753,11 @@
           on('snowman-hat', -1, -9 - hop, -0.12);
           art.draw('moon-cap', cx + 2, lerp(-300, cy + 4 - hop, n), { rot: 0.1 + q, sx: 0.36, sy: 0.36 });
         } else on('snowman-hat', -1, -9 - hop, -0.12 + (H < 0.7 && H > 0 ? H * 9 : 0));
+        if (c > 0) {
+          const A = a + q * 1.4,
+            down = 40 * (1 - c);
+          art.draw('shades', cx + 3 * sin(A), cy - 3.5 - down, { rot: A, sx: 0.95, sy: 0.95, a: c });
+        }
       },
       glance(t) {
         const k = street.kids[0].x + street.kids[1].x;
@@ -712,8 +768,31 @@
         return abs(x - this.X) < 30 && y < this.y + 8 && y > this.y - 98;
       },
       tap(t, x, y) {
+        if (this.melted(t) || this.airborne(t)) return play.noise('squeak', this.X, { m: 0 });
         this.hit = t;
         if (this.off) return this.mend(t);
+        // by day he knows two more tricks
+        if (this.cool) {
+          const n = (this.sunny = (this.sunny || 0) + 1);
+          if (n % 3 === 1) {
+            this.melt = t;
+            play.noise('slurp', this.X, { m: 1 });
+            play.noise('drip', this.X, { m: 75, in: 1.2 });
+            play.noise('drip', this.X, { m: 70, in: 1.9 });
+            play.noise('boing', this.X, { m: 1, in: 4 });
+            play.in(4, (T) => (this.hit = T));
+            return play.tell('melt', 5, 20);
+          }
+          if (n % 3 === 2) {
+            this.flight = t;
+            play.noise('fwoosh', this.X, { v: 0.6 });
+            play.noise('whoo', this.X, { in: 0.2, v: 0.7 });
+            play.noise('thud', this.X, { in: 6.45 });
+            play.in(6.5, (T) => ((this.hit = T), street.crumbs(this.X, this.y, T, 18, 60)));
+            for (const q of street.kids) if (!q.busy) q.play(['point'], t + 0.4, 2.6, { way: this.X > q.x ? 1 : -1 });
+            return play.tell('float', 5, 20);
+          }
+        }
         const k = this.taps++ % 5;
         play.tell('snowman', 6, 90);
         if (k === 0) {
@@ -1435,6 +1514,9 @@
       ball: { tall: 14, r: 8, voice: ['boing', 1], mid: true },
       orange: { tall: 11, r: 6, voice: ['pop', 2] },
       sweet: { tall: 9, r: 8, voice: ['paper', 0] },
+      // (these only come out of the ice-cream van: daystreet.js)
+      cone: { tall: 22, r: 8, voice: ['slurp', 0], pic: 'cone', size: 1.3, day: true },
+      lolly: { tall: 16, r: 7, voice: ['slurp', 0], pic: 'lolly', size: 1.35, day: true },
       'balloon-red': { tall: 34, r: 12, voice: ['pop', 4], fly: true },
       'balloon-yellow': { tall: 34, r: 12, voice: ['pop', 5], fly: true },
       'balloon-blue': { tall: 34, r: 12, voice: ['pop', 3], fly: true }
@@ -1488,12 +1570,12 @@
           // now and then it says: here I am
           const n = (T + this.k) % 6,
             here = n < 0.5 && !this.with && this.z === 0 && T - this.hit > 5 ? sin((n / 0.5) * PI) : 0;
-          const s = min(1, (T - this.born) * 6) * (this.with ? 1 : clamp((this.end - T) * 2, 0, 1)),
+          const s = min(1, (T - this.born) * 6) * (this.with ? 1 : clamp((this.end - T) * 2, 0, 1)) * (K.size || 1),
             u = T - this.hit,
             w = wob(u, 17, 3.4) + here * sin(n * 40) * 0.7,
             y = this.y - this.z;
-          let p = 'toy-' + kind,
-            r = kind === 'orange' || kind === 'ball' ? this.a : 0.12 * w,
+          let p = K.pic || 'toy-' + kind,
+            r = kind === 'orange' || kind === 'ball' ? this.a : K.pic ? 0.12 * w + (this.z > 0 ? this.a : 0.2 * sin(this.k)) : 0.12 * w,
             dy = 0;
           if (kind === 'teddy') p += '-' + (u < 2.4 ? floor(T * 4) & 1 : 0);
           else if (kind === 'jack') p += '-' + (u < 0.12 ? 1 : u < 3 ? 2 : 0);
@@ -1541,7 +1623,7 @@
     }
     add.toy = toy;
     add.TOY = TOY;
-    add.TOYS = Object.keys(TOY);
+    add.TOYS = Object.keys(TOY).filter((n) => !TOY[n].day);
     add.treat = () => false;
     function balloon(kind, x, y, t) {
       play.art.want('s-girlplay', 3);
@@ -1822,6 +1904,12 @@
         QH.bits.draw(g, 'dent', p.x + p.w / 2, p.y - 1, 5, 5, [0.3, 0.25, 0.2], 1, { rot: 0, lit: 1 });
         g.blot(p.x + p.w / 2 + 3, p.y + 21, 30, 17, [0.01, 0.006, 0.02], 0.4);
         art.draw('plaque-' + QH.lang, p.x + p.w / 2, p.y - 2, { rot: r });
+        // from seven o'clock on there is another one in front of it
+        if (this.sunny && t > this.sunny) {
+          const u = min(1, (t - this.sunny) / 0.45),
+            bye = add.day && add.day.eve ? clamp((t - add.day.eve - 1) / 0.5, 0, 1) : 0;
+          if (bye < 1) art.draw('sign-day-' + QH.lang, p.x + p.w / 2, p.y - 2 - 130 * (1 - u) * (1 - u) + 90 * bye * bye, { rot: r * 1.15 + 0.5 * wob(t - this.sunny - 0.45, 9, 2.2) + bye * 0.8, a: min(1, u * 4) * (1 - bye) });
+        }
       },
       over(x, y) {
         const p = play.L.plaque;
@@ -1832,7 +1920,11 @@
         this.hit = t;
         play.noise('creak', p.x, { m: 0 });
         play.noise('clank', p.x, { in: 0.24, v: 0.7 });
-        play.tell('osgood', 4, 60);
+        if (this.sunny) {
+          play.noise('sparkle', p.x, { in: 0.3 });
+          play.notes(p.x + p.w / 2, p.y, 5);
+          play.say('sign', 6);
+        } else play.tell('osgood', 4, 60);
       },
       gust(t) {
         this.hit = t;

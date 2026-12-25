@@ -35,6 +35,16 @@
     cello: 0.26,
     shower: 0.3
   };
+  // In the house these play whole lines, or notes that are held. From the street everybody gets one note.
+  const HELD = { cello: 5, tenor: 5, trumpet: 4, theremin: 6, reeds: 3, glass: 4, beep: 1, faraway: 2 };
+  function solo(k, o) {
+    const d = (o && o.d) || HELD[k],
+      m = o && o.m;
+    if (!d) return { k, m };
+    if (k === 'reeds') return { k, chord: [m || 58, (m || 58) + 4, (m || 58) + 7], d, push: 1 };
+    if (k === 'glass' || k === 'beep' || k === 'faraway') return { k, m: m || 70, d, g: 0 };
+    return { k, notes: [{ g: 0, d, m: m || 57, v: 0.85 }] };
+  }
   const LOOPS = { wind: 0.05, water: 0.026, crackle: 0.1, ether: 0.016, birds: 0.09, purr: 0.2 };
 
   // The time of day, to the millisecond. A laptop that has been asleep wakes up
@@ -66,6 +76,7 @@
       this.cooked = 0;
       this.dropped = 0;
       this.held = [];
+      this.players = []; // who of the band is playing
       this.born = clock();
       try {
         // a phone that is on silent still plays: this is the thing being played with
@@ -143,6 +154,10 @@
       this.world = this.channel(0, 0.24);
       for (const id of QH.PART_IDS)
         this.strips[id] = Object.assign(this.channel(0, RING[id] === undefined ? 0.2 : RING[id]), { from: 0, live: new Set() });
+      for (const id in QH.BAND) {
+        const s = (this.strips[id] = Object.assign(this.channel(0, 0.13), { from: 0, live: new Set() }));
+        s.inp.gain.value = 0;
+      }
     }
     channel(pan, ring) {
       const c = this.ctx,
@@ -327,7 +342,7 @@
     // Things that will be wanted before long. [[name, m], ...]
     stock(list, secs) {
       const t = clock() + (secs || 6);
-      list.forEach(([k, m], i) => QH.synth.SOUNDS[k] && this.order({ k, m }, t + i * 0.05));
+      list.forEach(([k, m], i) => QH.synth.SOUNDS[k] && this.order(solo(k, { m }), t + i * 0.05));
       this.serve();
     }
     // The same sound a little higher or lower, if that one is ready.
@@ -375,7 +390,7 @@
       return true;
     }
     long(e) {
-      return !!(e.notes || e.chord || e.k === 'snore');
+      return !!(e.notes || e.chord || e.k === 'snore' || e.k === 'march');
     }
     // Somebody is about to be up at time `t`: their first bar may already be under way.
     wake(id, t) {
@@ -410,12 +425,33 @@
         }
       this.late = this.late.filter((q) => q.id !== id);
     }
-    // One sound from the street. o: m, v, at, pan, lp
+    // The four of the band who play from time `t` on; everybody else stops.
+    band(list, t) {
+      const was = this.players,
+        c = this.ctx;
+      this.players = list.slice();
+      if (!c) return;
+      for (const id in QH.BAND) {
+        const s = this.strips[id],
+          on = list.includes(id);
+        if (on === was.includes(id)) continue;
+        const w = max(c.currentTime, this.when(t));
+        s.inp.gain.cancelScheduledValues(c.currentTime);
+        s.inp.gain.setTargetAtTime(on ? QH.BAND[id] : 0, max(c.currentTime, w - 0.02), on ? 0.01 : 0.2);
+        if (on) {
+          s.from = t;
+          const bar = floor(t / BAR);
+          for (const b of [bar, bar + 1]) for (const e of this.perf.events(id, b)) this.order(e, max(t, b * BAR + e.g * SIX));
+        }
+      }
+      this.serve();
+    }
+    // One sound from the street. o: m, v, d (sixths of a second, for what can be held), at, pan, lp
     play(k, o) {
       const c = this.ctx;
       if (!c || !this.on) return;
       o = o || {};
-      const e = { k, m: o.m },
+      const e = solo(k, o),
         at = o.at || clock();
       if (c.state !== 'running') {
         if (this.held.length < 24) this.held.push([k, { ...o, at }]);
@@ -484,7 +520,7 @@
       this.settle();
       const t = clock(),
         to = t + (ahead || AHEAD);
-      for (const id of this.perf.awake) {
+      for (const id of [...this.perf.awake, ...this.players]) {
         const s = this.strips[id];
         if (s.shut) continue;
         if (s.from < t - 0.3) s.from = t;
@@ -524,7 +560,7 @@
       const c = this.ctx;
       if (!c || !this.on) return;
       const now = c.currentTime;
-      const crowd = 0.6 + 0.7 * exp(-(max(1, n) - 1) / 2.2);
+      const crowd = 0.6 + 0.7 * exp(-(max(1, n + this.players.length) - 1) / 2.2);
       this.sum.gain.setTargetAtTime(crowd, now, 0.4);
       for (const { id, pan, near, open, off } of list) {
         const s = this.strips[id];
@@ -549,5 +585,6 @@
     }
   }
   QH.Engine = Engine;
+  QH.solo = solo;
   QH.clock = clock;
 })(typeof window !== 'undefined' ? window : globalThis);

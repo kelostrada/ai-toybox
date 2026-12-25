@@ -269,7 +269,13 @@ void main() {
       return tex;
     }
     drop(tex) {
-      if (tex && tex.t) this.gl.deleteTexture(tex.t);
+      if (!tex || !tex.t) return;
+      if (this.now === tex.t) {
+        // (some of it may still be waiting to be drawn)
+        this.flush();
+        this.now = null;
+      }
+      this.gl.deleteTexture(tex.t);
       this.held = null;
     }
     // Somewhere to draw that is not the screen.

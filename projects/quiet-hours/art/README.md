@@ -1,6 +1,6 @@
 # The workshop
 
-Everything one sees in Quiet hours is a small model, built and lit by Python in [Blender](https://www.blender.org/) and photographed there: 24 furnished flats with whoever lives in them, the house and its street, and more than four hundred cut-out pictures of everything that moves about. This folder has all the sources. The game shows the photographs as flat pictures, so nobody who plays it needs Blender.
+Everything one sees in Quiet hours is a small model, built and lit by Python in [Blender](https://www.blender.org/) and photographed there: 24 furnished flats with whoever lives in them, by lamplight and once more in the morning sun, the house and its street, and almost six hundred cut-out pictures of everything that moves about. This folder has all the sources. The game shows the photographs as flat pictures, so nobody who plays it needs Blender.
 
 The pictures that are in use are in [public/quiet-hours/art/](../../../public/quiet-hours/art/). You only need this folder to change one of them or to add a new one.
 
@@ -8,6 +8,7 @@ The pictures that are in use are in [public/quiet-hours/art/](../../../public/qu
 | --- | --- |
 | Shapes, materials, light and people | `kit.py`, `people.py`, `props.py`, `outdoor.py` |
 | The flats, and the stage directions that say which pose is up when | `rooms/`, `flats/`, explained in [ROOMS.md](ROOMS.md) |
+| The same flats by day, when everybody is out | `daylight.py`, with the sun in `day.py` |
 | Everything that moves about on its own, from the girls to the moon | `sprites/`, explained in [FIGURES.md](FIGURES.md) |
 | The house, its street and its lamps | `outside.py` |
 | The residents without their room, for the skits | `cutouts.py` |
@@ -38,6 +39,16 @@ node check.cjs accordion                          # do the stage directions fit 
 uv run pack.py rooms accordion && uv run pack.py fun accordion && uv run pack.py index
 sh flats.sh                                       # flats/*.js become js/flats.js
 ```
+
+By day the room and the people are two pictures, and the game puts them together. The room needs one more photograph:
+
+```sh
+./blender.sh daylight.py accordion --draft        # a quick look: out/day/accordion.png
+./blender.sh daylight.py accordion
+uv run pack.py days accordion && uv run pack.py index
+```
+
+The small pictures of all the flats share a sheet by day. So the first time, take one of every flat (`daylight.py accordion,astronomer,...`, and `cutouts.py` likewise) before packing.
 
 ## Change a figure
 

@@ -43,6 +43,8 @@
       this.gag = null;
       this.fun = null; // something silly that is going on in here (silly.js)
       this.due = 0; // when the snowball that starts it gets here
+      this.day = null; // by daylight: { open } (day.js). There is no lamp on then, but the sun is in the room,
+      this.life = null; // and something is always going on in it: a Fun that has no end
       this.up = 0;
       this.pic = null;
       this.tex = { t: null, w: 0, h: 0 };
@@ -65,7 +67,12 @@
       };
       const a = t - this.hit,
         z = t - this.off;
-      if (this.awake) {
+      if (this.day) {
+        const o = this.day.open;
+        this.lamp = max(0, this.lamp - dt * 4);
+        go('cur', o ? 0 : 1, o ? 0.1 : 0.14);
+        go('sash', o && !this.sealed && !this.day.glass ? 1 : 0, 0.13);
+      } else if (this.awake) {
         if (this.slam && t >= this.slam) {
           go('sash', 0, 0.028);
         } else if (a >= 0) {
@@ -97,7 +104,7 @@
       return (this.away && this.R.out) || this.R.gag;
     }
     busy(t) {
-      return !!((this.gag && t < this.gag.t + this.gag.d) || (this.fun && t < this.fun.t + this.fun.d) || t < this.due);
+      return !!((this.gag && t < this.gag.t + this.gag.d) || (this.fun && t < this.fun.t + this.fun.d) || (this.life && t < this.life.until) || t < this.due);
     }
     // Something funny happens in here. Returns how long it takes.
     tickle(t) {
@@ -143,6 +150,7 @@
     /* `s` is this resident's Reader, already moved to now; `amb` the light outside, `px` how many
        pixels a unit is on the screen, `turn` whether it is this window's turn to repaint its steam. */
     draw(g, art, s, t, amb, dawn, px, turn) {
+      if (this.day) return this.sunlit(g, art, s, t, amb, dawn, px);
       const { q, R, id, lamp, cur, sash } = this,
         x = q.x,
         y = q.y,
@@ -162,13 +170,7 @@
         lit.tint = [amb[0] * day + e, amb[1] * day + e, amb[2] * day + e];
         const fun = this.awake && this.fun && t >= this.fun.t ? this.fun : null;
         if (!fun) art.draw(id + k, x, y, lit);
-        if (q.arch) {
-          // under a round head there is a little more wall than there is picture
-          const p = art.patch(id + k),
-            c = lit.tint;
-          if (p) g.face(p.t, x, y - 15, p.u0, p.v0, x + W, y - 15, p.u1, p.v0, x + W, y + 0.5, p.u1, p.v0, x, y + 0.5, p.u0, p.v0, c[0] * 0.5, c[1] * 0.44, c[2] * 0.46, 1, 0, 0);
-          g.fade(x, y - 15, W, 15, INK, 0.7, INK, 0.1);
-        }
+        if (q.arch) this.vault(g, art, id + k, lit.tint);
         if (this.awake || lamp > 0.01) {
           if (fun) this.act(g, art, fun, s, t, near, lit.tint);
           else R.pose(s, (l, i) => art.draw(id + sep + l + '-' + i, x, y, lit));
@@ -199,6 +201,36 @@
       this.glaze(g, art, t, amb, dawn);
     }
 
+    // Under a round head there is a little more wall than there is picture.
+    vault(g, art, name, c) {
+      const { x, y } = this.q,
+        p = art.patch(name);
+      if (p) g.face(p.t, x, y - 15, p.u0, p.v0, x + W, y - 15, p.u1, p.v0, x + W, y + 0.5, p.u1, p.v0, x, y + 0.5, p.u0, p.v0, c[0] * 0.5, c[1] * 0.44, c[2] * 0.46, 1, 0, 0);
+      g.fade(x, y - 15, W, 15, INK, 0.7, INK, 0.1);
+    }
+    // The same room by daylight, whether anybody is at home or not.
+    sunlit(g, art, s, t, amb, dawn, px) {
+      const { q, id, cur } = this,
+        { x, y } = q;
+      s.gag = -1;
+      s.away = false;
+      if (cur < 0.99 && art.has('day:' + id, 1)) {
+        const near = px > 3.3 && art.has('day@' + id, 0),
+          name = (near ? 'day@' : 'day:') + id,
+          v = lerp(0.42, 1.08, dawn),
+          tint = [amb[0] * v, amb[1] * v * 1.06, amb[2] * v * 1.06],
+          fun = this.fun && t >= this.fun.t ? this.fun : this.life;
+        if (fun) this.act(g, art, fun, s, t, near, tint);
+        else art.draw(name, x, y, { lit: 0, tint });
+        if (q.arch) this.vault(g, art, name, tint);
+        g.fade(x, y - 1, W, 9, INK, 0.42, INK, 0, 0);
+        g.fade(x, y, 4, H, INK, 0.3, INK, 0, 1);
+        g.fade(x + W - 4, y, 4, H, INK, 0, INK, 0.3, 1);
+      } else g.fade(x, y - (q.arch ? 15 : 1), W, H + (q.arch ? 16 : 2), DARK, 1, [DARK[0] * 2.4, DARK[1] * 2.4, DARK[2] * 2.4], 1);
+      this.cloth(g, art, t, amb);
+      this.glaze(g, art, t, amb, dawn);
+    }
+
     // Whatever happens in this room has to stay in this room: the house has more than one hole.
     act(g, art, fun, s, t, near, tint) {
       const { x, y } = this.q,
@@ -213,6 +245,7 @@
         fun.def.inside(fun, u);
       } catch (e) {
         console.warn('quiet hours:', this.id, fun.name, e);
+        if (this.life === fun) this.life = null;
         this.fun = null;
       }
       g.stack.length = n;
@@ -221,8 +254,8 @@
     }
     // And what does not stay there is drawn in front of the house.
     outside(g, art, t) {
-      const f = this.fun;
-      if (!f || !f.def.outside || !f.g || t < f.t || !this.awake) return;
+      const f = this.fun && t >= this.fun.t ? this.fun : this.day && this.life;
+      if (!f || !f.def.outside || !f.g || !this.awake) return;
       g.push();
       g.move(this.q.x, this.q.y);
       f.within = false;

@@ -2,8 +2,9 @@
 //   npm install --no-save playwright-core
 //   node projects/quiet-hours/test/browser.mjs             about a minute, in Google Chrome
 //   node projects/quiet-hours/test/browser.mjs --skits     also everything silly that can happen, in every flat
-//   node projects/quiet-hours/test/browser.mjs --play 3    also three minutes of touching anything at any moment
-//   node projects/quiet-hours/test/browser.mjs --night     also a whole night until the morning
+//   node projects/quiet-hours/test/browser.mjs --day       also a day: all of the breakfasts, everybody's way to work, the whole street
+//   node projects/quiet-hours/test/browser.mjs --play 3    also three minutes of touching anything at any moment, by night and by day
+//   node projects/quiet-hours/test/browser.mjs --night     also a whole night until the morning, and round again
 //   QH_BROWSER=webkit node ...                             the same in Safari's engine
 //   QH_URL=https://... node ...                            the same with a page on the web
 import { open, serve, sleep, visit } from '../tools/page.mjs';
@@ -39,6 +40,24 @@ const spot = (page, where) =>
     return [stage.cam.sx(x), stage.cam.sy(y)];
   }, String(where));
 
+// One sound that is not made of numbers, and a browser stays silent for good. So is there still something to hear?
+const heard = (page) =>
+  page.evaluate(async () => {
+    const { engine } = QH.debug;
+    if (!engine.ctx) return false;
+    const ear = engine.ctx.createAnalyser();
+    const sound = new Float32Array(ear.fftSize);
+    engine.out.connect(ear);
+    let loudest = 0;
+    for (let i = 0; i < 50 && loudest < 0.01; i++) {
+      if (i % 10 === 0) engine.play('boing', { m: 1 });
+      await new Promise((done) => setTimeout(done, 100));
+      ear.getFloatTimeDomainData(sound);
+      for (const x of sound) if (x > loudest) loudest = x;
+    }
+    return loudest >= 0.01;
+  });
+
 const site = await serve();
 
 /* ---------- with a mouse and a keyboard ---------- */
@@ -58,7 +77,8 @@ const site = await serve();
   await says(page, /Locked/, 'the front door is locked');
   await click((L) => [L.at.snowman.x, L.at.snowman.y - 30]);
   await says(page, /Not a resident/, 'the snowman is not a resident');
-  await click((L, street) => [street.cat.x, street.cat.y - 12]);
+  // (it does not wait for anybody)
+  for (let i = 0; i < 6 && !/Nobody’s cat|“/.test(await caption(page)); i++) await click((L, street) => [street.cat.x, street.cat.y - 12]);
   await says(page, /Nobody’s cat|“/, 'nobody’s cat');
   check((await awake(page)) === start, 'none of that wakes anybody', await awake(page));
 
@@ -186,52 +206,175 @@ if (wants('skits')) {
   await browser.close();
 }
 
-/* ---------- anything can happen at any moment ---------- */
-if (wants('play')) {
-  const minutes = Number(process.argv[process.argv.indexOf('--play') + 1]) || 3;
-  const { browser, page, problems } = await open({ width: 1200, touch: true });
-  await visit(page, site.url, 'lang=en&awake=all');
-  const odd = await page.evaluate(async (minutes) => {
-    const { stage, street, add, perf } = QH.debug;
-    const { L } = stage;
-    const any = (list) => list[Math.floor(Math.random() * list.length)];
-    const window_ = (id) => QH.debug.tap(L.cells[id].x + 30 + Math.random() * 110, L.cells[id].y + 30 + Math.random() * 70);
-    const toys = ['sweet', 'orange', 'teddy', 'duck', 'drum', 'train', 'robot', 'jack', 'dancer', 'kite', 'sock', 'boot', 'ball'];
-    const things = [
-      [34, () => window_(any([...perf.awake, 'clock']))],
-      [10, () => window_(any(L.order))],
-      [16, () => add.toy(any(toys), 40 + Math.random() * (L.W - 80), L.GY + 30 + Math.random() * 50, QH.clock(), { vx: 0, vy: -60, y: L.GY + 50 })],
-      [18, () => any([{ tap() {} }, ...street.actors.filter((a) => a.kind === 'toy' && !a.with && !a.eaten)]).tap(QH.clock(), 0, 0)],
-      [4, () => add.sled.tap(QH.clock())],
-      [2, () => add.bench.tap(QH.clock())],
-      [5, () => add.kid(any(street.kids), QH.clock())],
-      [2, () => QH.debug.tap(stage.box.x0 + Math.random() * (stage.box.x1 - stage.box.x0), stage.box.y0 + Math.random() * (stage.box.y1 - stage.box.y0))],
-      [1, () => QH.debug.hush()],
-      [1, () => QH.debug.ring()],
-      [1, () => QH.debug.tap(L.door.x + L.door.w / 2, L.GY - 30)],
-      [1, () => (stage.close ? stage.back() : stage.leanIn(any(L.order)))],
-    ];
-    const odd = new Set();
+/* ---------- one day, most of it in fast motion ---------- */
+if (wants('day')) {
+  const { browser, page, problems } = await open({ width: 1180, height: 820 });
+  await visit(page, site.url);
+  await page.click('#sun');
+  await says(page, /Already/, 'the sun gets up early if somebody asks');
+  check(await until(page, () => QH.debug.day.on, null, 40), 'seven o’clock');
+  const up = await page.evaluate(async () => {
+    const { day, visitors } = QH.debug;
+    for (const end = performance.now() + 60000; !day.calm && performance.now() < end; ) await new Promise(requestAnimationFrame);
+    const { calm } = day;
+    // From now on nobody comes or goes unless we say so. (The street wakes up a frame later, and might send a tram for them.)
+    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
+    day.next = visitors.next = Infinity;
     time.hold();
-    for (let t = 0; t < minutes * 60; ) {
-      let dice = Math.random() * things.reduce((sum, [weight]) => sum + weight, 0);
-      things.find(([weight]) => (dice -= weight) < 0)[1]();
-      const wait = 0.15 + Math.random() * 1.1;
-      await time.go(wait, 1 / 15);
-      t += wait;
-      for (const kid of street.kids) {
-        if (![kid.x, kid.y, kid.lift, kid.tilt || 0].every(Number.isFinite)) odd.add(`${kid.name} is nowhere`);
-        if (!kid.treat && !kid.seat && !add.sled.has(kid) && kid.lift > 0.01) odd.add(`${kid.name} floats`);
-      }
-      for (const { id, fun } of stage.order.map((w) => ({ id: w.id, fun: w.fun }))) if (fun && QH.clock() > fun.t + fun.d + 1.5) odd.add(`${fun.name} does not end in ${id}`);
+    return calm;
+  });
+  check(up, 'the drum gets everybody up');
+
+  // Show every scene once, in all the flats at the same time, and touch it.
+  for (const [what, list, title] of [['home', 'MORNING', 'whatever they do in the morning goes wrong'], ['secret', 'SECRETS', 'so does whatever happens when nobody is at home']]) {
+    const still = await page.evaluate(
+      async ([what, list]) => {
+        const { day, stage } = QH.debug;
+        const still = [];
+        for (let n = Math.max(...Object.values(QH[list]).map((names) => names.length)); n > 0; n--) {
+          for (const { id } of stage.order) day.live(id, what);
+          await time.go(1.5);
+          const seen = stage.order.filter(({ id, life }) => life && life.def.tap && !day.oops(id, QH.clock(), 84, 60)).map(({ life }) => life.name);
+          still.push(...seen);
+          await time.go(7);
+        }
+        return still;
+      },
+      [what, list]
+    );
+    check(!still.length && !problems.length, title, { still, problems: problems.splice(0) });
+  }
+
+  // Twice is funny. After that they think of something else.
+  const stuck = await page.evaluate(async () => {
+    const { day, stage } = QH.debug;
+    const some = stage.order.filter(({ id }) => QH.MORNING[id].length > 1);
+    const first = some.map(({ id }) => day.live(id, 'home').name);
+    for (let i = 0; i < 2; i++) {
+      for (const { id } of some) day.oops(id, QH.clock(), 84, 60);
+      await time.go(7, 1 / 15);
     }
-    return [...odd];
-  }, minutes);
-  check(!odd.length && !problems.length, `${minutes} minutes of touching everything`, { odd, problems });
+    return some.filter(({ life }, i) => life.name === first[i]).map(({ id }) => id);
+  });
+  check(!stuck.length && !problems.length, 'and after the second time they do something else', { stuck, problems: problems.splice(0) });
+
+  const lost = await page.evaluate(async () => {
+    const { day, stage } = QH.debug;
+    const lost = [];
+    const wait = async (ids, where) => {
+      for (let i = 0; i < 200 && ids.some((id) => day.flat[id].where !== where); i++) await time.go(0.5, 1 / 15);
+      lost.push(...ids.filter((id) => day.flat[id].where !== where).map((id) => `${id} is not ${where}`));
+    };
+    const all = stage.L.order.filter((id) => day.flat[id].where === 'home');
+    const missing = stage.L.order.filter((id) => id !== 'broom' && !all.includes(id)).map((id) => `${id} was not at home but ${day.flat[id].where}`);
+    for (let i = 0; i < all.length; i += 4) {
+      const some = all.slice(i, i + 4);
+      for (const id of some) day.leave(id, QH.clock());
+      await wait(some, 'out');
+      for (const id of some) day.back(id, QH.clock());
+      await wait(some, 'home');
+    }
+    return [...missing, ...lost];
+  });
+  check(!lost.length && !problems.length, 'all of them get to work and home again', { lost, problems: problems.splice(0) });
+
+  for (const name of ['van', 'plough', 'kulig', 'goal', 'bigball', 'ducks', 'war', 'tram']) {
+    const [came, left] = await page.evaluate(async (name) => {
+      const { visitors, street } = QH.debug;
+      const busy = () => street.actors.some((a) => a.byday) || street.kids.some((kid) => kid.treat);
+      visitors.run(name);
+      let came = false;
+      for (let i = 0; i < 20 && !came; i++) (came = busy()), await time.go(0.5, 1 / 15);
+      // (the match goes on for as long as somebody wants to play, so stop in time)
+      for (let i = 0; i < 200 && busy(); i++) {
+        if (i < 24 && i % 6 === 0) street.actors.filter((a) => a.byday && a.tap).forEach((a) => a.tap(QH.clock(), a.x, a.y - 40));
+        await time.go(0.5, 1 / 15);
+      }
+      return [came, !busy()];
+    }, name);
+    check(came && left && !problems.length, `${name}: comes, can be touched and goes again`, { came, left, problems: problems.splice(0) });
+  }
+
+  await page.evaluate(() => time.run());
+  check(await heard(page), 'and it can still be heard');
+  await page.click('#again', { force: true });
+  await says(page, /getting dark/, 'evening');
+  check(await until(page, () => QH.debug.phase === 'night', null, 40), 'and the night begins again', await page.evaluate(() => QH.debug.phase));
+  check(problems.length === 0, 'no errors all day', problems);
   await browser.close();
 }
 
-/* ---------- one whole night ---------- */
+/* ---------- anything can happen at any moment ---------- */
+for (const time_ of wants('play') ? ['night', 'day'] : []) {
+  const minutes = Number(process.argv[process.argv.indexOf('--play') + 1]) || 3;
+  const { browser, page, problems } = await open({ width: 1200, touch: true });
+  await visit(page, site.url, 'lang=en&awake=all');
+  await page.mouse.click(600, 5); // no page may make a noise before it has been touched
+  if (time_ === 'day') {
+    await page.evaluate(() => QH.debug.morning());
+    await until(page, () => QH.debug.day.calm, null, 90);
+  }
+  const odd = await page.evaluate(
+    async ([minutes, byDay]) => {
+      const { stage, street, add, perf, day } = QH.debug;
+      const { L } = stage;
+      const any = (list) => list[Math.floor(Math.random() * list.length)] || { tap() {} };
+      const touch = (thing) => thing.tap(QH.clock(), thing.x, thing.y - 40);
+      const window_ = (id) => QH.debug.tap(L.cells[id].x + 30 + Math.random() * 110, L.cells[id].y + 30 + Math.random() * 70);
+      const toys = ['sweet', 'orange', 'teddy', 'duck', 'drum', 'train', 'robot', 'jack', 'dancer', 'kite', 'sock', 'boot', 'ball'];
+      const always = [
+        [10, () => window_(any(L.order))],
+        [16, () => add.toy(any(toys), 40 + Math.random() * (L.W - 80), L.GY + 30 + Math.random() * 50, QH.clock(), { vx: 0, vy: -60, y: L.GY + 50 })],
+        [18, () => touch(any(street.actors.filter((a) => a.kind === 'toy' && !a.with && !a.eaten)))],
+        [4, () => add.sled.tap(QH.clock())],
+        [2, () => add.bench.tap(QH.clock())],
+        [5, () => add.kid(any(street.kids), QH.clock())],
+        [2, () => QH.debug.tap(stage.box.x0 + Math.random() * (stage.box.x1 - stage.box.x0), stage.box.y0 + Math.random() * (stage.box.y1 - stage.box.y0))],
+        [1, () => (stage.close ? stage.back() : stage.leanIn(any(L.order)))],
+      ];
+      const night = [
+        [34, () => window_(any([...perf.awake, 'clock']))],
+        [1, () => QH.debug.hush()],
+        [1, () => QH.debug.ring()],
+        [1, () => QH.debug.tap(L.door.x + L.door.w / 2, L.GY - 30)],
+      ];
+      const morning = [
+        [20, () => window_(any(L.order))],
+        [12, () => touch(any(add.commute.list.filter((c) => c.phase === 'go')))],
+        [12, () => touch(any(street.actors.filter((a) => a.byday && a.tap)))],
+        [3, () => day.osgood && touch(day.osgood)],
+        [3, () => add.sun.hit(QH.clock())],
+        [3, () => add.snowman.tap(QH.clock(), add.snowman.X, add.snowman.y - 40)],
+        [3, () => QH.debug.visitors.surprise(true)],
+        [1, () => add.rooster.tap(QH.clock())],
+      ];
+      const things = [...always, ...(byDay ? morning : night)];
+      const odd = new Set();
+      time.hold();
+      for (let t = 0; t < minutes * 60; ) {
+        let dice = Math.random() * things.reduce((sum, [weight]) => sum + weight, 0);
+        things.find(([weight]) => (dice -= weight) < 0)[1]();
+        const wait = 0.15 + Math.random() * 1.1;
+        await time.go(wait, 1 / 15);
+        t += wait;
+        for (const kid of street.kids) {
+          if (![kid.x, kid.y, kid.lift, kid.tilt || 0].every(Number.isFinite)) odd.add(`${kid.name} is nowhere`);
+          if (!kid.treat && !kid.seat && !add.sled.has(kid) && kid.lift > 0.01) odd.add(`${kid.name} floats`);
+          if (kid.hide && !kid.treat) odd.add(`${kid.name} has vanished`);
+        }
+        for (const { id, fun } of stage.order.map((w) => ({ id: w.id, fun: w.fun }))) if (fun && QH.clock() > fun.t + fun.d + 1.5) odd.add(`${fun.name} does not end in ${id}`);
+      }
+      return [...odd];
+    },
+    [minutes, time_ === 'day']
+  );
+  check(!odd.length && !problems.length, `${minutes} minutes of touching everything by ${time_}`, { odd, problems });
+  await page.evaluate(() => time.run());
+  check(await heard(page), 'and it can still be heard');
+  await browser.close();
+}
+
+/* ---------- one whole night, and round again ---------- */
 if (wants('night')) {
   const { browser, page, problems } = await open({ width: 1180, height: 820 });
   await visit(page, site.url);
@@ -243,9 +386,10 @@ if (wants('night')) {
   await page.click('#enter', { force: true }); // it won't keep still
   await phase('dawn', 20);
   await phase('morning', 120);
-  await sleep(4000);
+  check(await until(page, () => QH.debug.day.on, null, 40), 'and at seven it is day');
+  check(await heard(page), 'and it can still be heard');
   await page.click('#again', { force: true });
-  await phase('night', 20);
+  await phase('night', 40);
   check(problems.length === 0, 'no errors all night', problems);
   await browser.close();
 }

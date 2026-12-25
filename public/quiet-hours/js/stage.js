@@ -15,6 +15,8 @@
   const { lerp, clamp, ease } = P;
   const { sin, cos, PI, floor, ceil, min, max, abs, exp, hypot, sqrt } = Math;
   const { OW, OH } = QH.dim;
+  // what the ground looks like where nobody has painted it
+  const SNOW = [0.672, 0.695, 0.746];
 
   /* ---------- the camera ---------- */
 
@@ -615,8 +617,12 @@
         there = this.walls(kind).every((n) => art.has(n, 0));
       this.there = there;
       const { x0, x1, y1 } = this.box;
-      g.rect(x0 - 50, L.GY - 60, x1 - x0 + 100, y1 - L.GY + 400, [0.62, 0.68, 0.84], 1, 2);
+      g.rect(x0 - 50, L.GY - 60, x1 - x0 + 100, y1 - L.GY + 400, SNOW, 1, 2);
       art.draw('ground-' + kind, 0, 0, { lit: 2 });
+      // (the picture ends somewhere, the snow does not)
+      const e = art.at['ground-' + kind],
+        end = e ? e[6] + e[4] / e[7] : 0;
+      if (e && end < y1) g.fade(x0 - 50, end - 60, x1 - x0 + 100, 60.5, SNOW, 0, SNOW, 1, 0, 2);
       // rooms
       this.order.forEach((w, i) => {
         w.seen = this.visible(w.q);
