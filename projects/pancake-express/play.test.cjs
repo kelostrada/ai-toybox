@@ -138,6 +138,39 @@ fs.mkdirSync('build',{recursive:true});
       const n=(await state()).counts;
       assert((id==='pat'?n.s5:n[id])>was,'No response from '+id+' '+JSON.stringify(n));
     }
+    if(process.argv.includes('--extras')){
+      await page.click('#again');await step(1);
+      await tap('sugar');await tap('sugar');await step(12);
+      assert.equal((await state()).stowaway,true);
+      await page.click('#ride');await step(1);
+      await tap('lady');await step(40);await tap('lady');
+      assert.equal((await state()).guest,3);
+      await page.click('#again');await step(1);
+      await page.click('#ride');await step(1);await page.click('#ride');
+      for(let kind=0;kind<5;kind++){
+        await page.click('#bell');await step(24);
+        assert.equal((await state()).guest,kind);
+        await tap('guest');await tap('guest');await step(5);
+        assert.equal((await state()).counts.guest,2*(kind+1));
+      }
+      await page.click('#again');await step(1);
+      await tap('sw0');await step(29);
+      const before=await state();
+      await page.setViewportSize({width:height,height:width});
+      await page.waitForTimeout(137);
+      const after=await state();
+      assert.equal(after.section,before.section);
+      assert.deepEqual(after.choices,before.choices);
+      await step(33);assert.deepEqual((await state()).cart,[1]);
+      await page.goto(target+'?test');
+      await page.waitForFunction(()=>window.breakfast&&breakfast().objects.length>15);
+      assert.equal((await state()).pl,1);
+      assert.equal((await state()).muted,true);
+      await page.click('#mute');await step(1);
+      await page.waitForTimeout(91);
+      assert((await sound())[1]>.0001,'No sound after unmute');
+      console.log(at,'sugar, five visitors, turn in motion, language and mute memory, sound recovery OK');
+    }
     assert.deepEqual(errors,[]);
     console.log(at,'switches, repeat, pause, replay, visitor, swipe, props and passengers OK');
   } finally {if(errors.length)console.log(errors);await browser.close();}

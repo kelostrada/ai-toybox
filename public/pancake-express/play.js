@@ -29,6 +29,14 @@ const script={
   fast:[['Milo, the driver','One more turn of the key!'],['Milo, maszynista','Jeszcze raz przekręcamy kluczyk!']],
   wagon:[['Wobble carriage','One more pancake? Surely it fits.'],['Wagon chybotek','Jeszcze jeden? Zmieści się!']],
   pip:[['Pip','I packed my own eggshell.'],['Pik','Skorupkę mam własną.']],
+  sugar:[['The Sugar Twins','The shorter one is the older one.'],['Bliźniaki Cukierki','Ten mniejszy jest starszy.']],
+  hitch:[['A stowaway!','There’s room under my hat.'],['Gapowicz!','Pod czapką jest miejsce.']],
+  scarves:[['Mimi’s new hat','Is it my colour?'],['Nowa czapka Mimi','Do twarzy mi?']],
+  chimes:[['A little round','One cup starts, the others follow.'],['Mały kanon','Kto zacznie, kto powtórzy?']],
+  lady:[['Dot','A picnic under a pancake.'],['Kropka','Piknik pod naleśnikiem.']],
+  butterBoat:[['Admiral Butter','My boat has a very runny middle.'],['Admirał Masło','Mój okręt ma płynny środek.']],
+  saucer:[['Flying saucer','Fresh from the Milky Way.'],['Latający spodek','Prosto z Drogi Mlecznej.']],
+  tickle:[['A ticklish engine','My chimney has the hiccups!'],['Łaskotki','Komin ma czkawkę!']],
   bun:[['Bun','My ears are listening for syrup.'],['Kic','Słyszę, jak kapie syrop.']],
   sis:[['Mimi','Save a little for my brother!'],['Mimi','Zostawcie coś dla brata!']],
   stack:[['The leaning tower','Sticky on every floor.'],['Krzywa wieża','Lepi się na każdym piętrze.']],
@@ -60,6 +68,7 @@ let count={},touched={},flags={},callouts=[],bits=[],tosses=[],snacks=[],visits=
 let headline=script.intro,until=0,pointers=new Map(),access={},hits=[],layers=[],locs=[],available=false;
 let skate=null,prints=[],melody=[],echoes=0;
 let meal=[],plates=[],parade=0;
+let stowaway=false,bugsAway=false;
 const t=id=>now-(touched[id]??-99);
 const taps=id=>count[id]||0;
 const bump=id=>{touched[id]=now; count[id]=taps(id)+1;};
@@ -122,6 +131,8 @@ function fit(){
 }
 function sprite(name,x,y,k=1,angle=0,flip=1){
   if(name==='cupTea'){cup(x,y,k,2,angle);return;}
+  if(name==='cube'){cube(x,y,k,angle);return;}
+  if(name==='dot'){ladybird(x,y,k,angle);return;}
   const [page,sx,sy,w,h,s,ax,ay]=art[name];
   g.save();g.translate(x,y);
   if(angle)g.rotate(angle);
@@ -174,6 +185,43 @@ function cup(x,y,k,i,a=0){
       g.fill();g.scale(.73,.73);
     }g.restore();
   } else{for(let j=0;j<4;j++)disk(-17+11*j,-50-j*4,4,2.4,'#edc3ab');}
+  g.restore();
+}
+// A pair of sugar lumps with different feet. They turn when they're startled.
+function cube(x,y,k,angle=0,baby=false){
+  g.save();g.translate(x,y);g.rotate(angle);g.scale(k,k);
+  const accent=baby?'#dc3f20':'#15658b';
+  for(const d of [-1,1]){
+    disk(10*d,-2,8,5.7,accent);
+    g.save();g.translate(19*d,-23);
+    g.rotate(d*.68+sin(now*8)*.21);
+    disk(0,0,4.7,10,'#e1ac6d');g.restore();
+  }
+  rounded(g,-20,-39,40,36,9,'#b67339');
+  rounded(g,-20,-41,40,35,7,grad(0,-29,26,['#fffdf4','#fff4d9','#e9b880']));
+  rounded(g,-19,-44,38,16,6,'#fffef1');
+  for(let i=0;i<19;i++)disk(-15+i*19%31,-32-i*5%11,.7,.56,'#e1cea0');
+  const blink=(now+(baby?2.16:.052))%3.8<.19;
+  for(const d of [-1,1]){
+    disk(d*8,-21,2.38,blink?.57:3.26,'#321a10');
+    disk(d*13,-16,3,1.8,'#f89579');
+  }
+  disk(0,-15,2.01,2.37,accent);g.restore();
+}
+function ladybird(x,y,k,angle=0){
+  g.save();g.translate(x,y);g.rotate(angle);g.scale(k,k);
+  for(const d of [-1,1]){
+    for(let i=-1;i<=1;i++)disk(17*d,i*11,7,3.8,'#34222c');
+    line(7*d,-16,16*d,-32,2.1,'#291922');disk(d*16,-31,3,3,'#2c1a21');
+  }
+  disk(0,-14,16,17,'#372333');disk(0,3,21,21,'#2d1f24');
+  for(const d of [-1,1]){
+    disk(d*6,-23,5,4.8,'#ffffe9');disk(d*6,-24,2.7,3,'#342027');
+    g.save();g.translate(d*9,2);g.rotate(-.27*d);
+    disk(0,0,10.6,20,grad(0,0,18,['#ff8650','#ee260d','#a12114']));
+    for(const i of [-1,0,1])disk(2*(i?1:-1)*d,i*10,3.29,3.8,'#341d21');
+    disk(-3,-13,2.77,2.43,'#fff1c2');g.restore();
+  }
   g.restore();
 }
 function fork(x,y,s,a){
@@ -247,6 +295,7 @@ function reset(){
   started=moving=false;lastSteam=party=patRun=-99;lastBeat=-1;
   callouts=[];tosses=[];bits=[];count={};flags={};touched={};guest=null;nextVisit=14;
   cart=[];banquet=[];meal=[];plates=[];parade=0;skate=null;prints=[];melody=[];echoes=0;
+  stowaway=bugsAway=false;
   pointers.clear();narrate('intro',99);labels();draw();
 }
 function pickSwitch(i,val){
@@ -270,7 +319,7 @@ function swing(i,auto=false){
     for(let n=0;n<6;n++)timer(.086*n,()=>{
       const pt=L.stops[0];steam(pt.x,pt.y-117,(n%2?1:-1)*57);
     });
-    if(turn===1)for(let n=0;n<3;n++)timer(.15*n,()=>toss('berry',a,()=>snacks[0],1.3,1.05,172,1,v=>clink(0,true)));
+    if(turn===1)for(let n=0;n<3;n++)timer(.15*n,()=>toss('cube',a,()=>snacks[n],1.03,1.07,172,1,()=>clink(n,true)));
     if(turn===2)timer(.41,()=>{sound.whistle(.5,7);bump('s0');});
   }else if(i===1||i===3){
     const to=turn===1?()=>friend(i===1?-1:1):turn===2?()=>locs[2]:center;
@@ -383,10 +432,21 @@ function clink(i,auto=false){
   if(i<=2) {
     sound.tone('cup',6+i+(c-1)%3,.19,pan(o.x),0,1.53);
     burst(o.x,o.y-70*o.size,6,'spark');
-    if(!auto&&c%3===0) {
-      timer(.207,()=>clink((i+1)%3,true));timer(.414,()=>clink((i+2)%3,true));
+    if(!auto){
+      const clicked='mug'+i;
+      bump(clicked);
+      if(taps(clicked)%3===2){
+        const x=o.x,y=o.y-44;
+        const neighbour=(i+1)%3;
+        toss('cube',{x,y},()=>snacks[neighbour],1.18,.92,119,1,d=>{
+          burst(d.x,d.y-45,6,'spark');clink(neighbour,true);
+        });
+        narrate('sugar');
+      }else if(taps(clicked)%3===0){
+        for(let j=1;j<=5;j++)timer(.188*j,()=>clink((i+j)%3,true));
+        narrate('chimes');
+      }else narrate('cups');
     }
-    if(!auto)narrate('cups');
   } else if(o.name==='fork'){
     for(let j=0;j<4;j++)sound.tone('cup',8+j,.105,pan(o.x),j*.072,.819);
     burst(o.x,o.y-36,4);narrate('fork');
@@ -400,8 +460,8 @@ function clink(i,auto=false){
   }
 }
 function visit(auto=false,kind){
-  const n=kind??visits%3;visits++;
-  guest={birth:now,kind:n,flipped:n%2===1,cycle:0,stay:12};
+  const n=kind??visits%5;visits++;
+  guest={birth:now,kind:n,flipped:n%2===1,cycle:0,stay:n===4?14:12};
   if(!auto){sound.tone('cup',10,.171,0,0,1.8);sound.tone('cup',8,.147,0,.15,1.1);narrate('bell');}
   nextVisit=run+24;
 }
@@ -538,7 +598,7 @@ function follow(p,x,y){
   if(!p.route){
     const home=L.stops[5];
     skate=p.route={x:skate?.x??home.x,y:skate?.y??home.y-48,marks:[],
-      birth:now,tail:now,step:0,walked:0,sounded:-1,lastX:x,lastY:y,returning:false};
+      tail:now,step:0,walked:0,sounded:-1,returning:false};
     p.notes=[];
     patRun=-99;
   }
@@ -660,7 +720,17 @@ function family(){
       const k=taps(id);
       sound.tone('flute',d<0?8:10,.109,pan(f.x),0,.41,k%2?4:-4);
       timer(.115,()=>sound.tone('flute',9,.082,pan(f.x),0,.33,-2));
-      if(k%2===0){
+      if(k%3===0){
+        const pair=d<0?[3,1]:[1,3];
+        narrate('scarves');
+        for(let n=0;n<2;n++)timer(n*.22,()=>{
+          toss('cake',center(),()=>friend(n?1:-1),.46,.75,134,n?-1:1,pt=>{
+            const who=n?'bun':'sis';
+            bump('cap'+who);flags[who]=pair[n];
+            burst(pt.x,pt.y-98,5);sound.tone('wood',7+2*n,.14,pan(pt.x));
+          });
+        });
+      }else if(k%3===2){
         const pal=d<0?'bun':'sis';
         toss(d<0?'berry':'strawberry',f,()=>friend(-d),1.55,1.13,255,d,pt=>{
           bump(pal);flags[pal]=d<0?1:3;sound.tone('cup',9,.135,pan(pt.x));burst(pt.x,pt.y-79,7);
@@ -672,7 +742,11 @@ function family(){
       shadow(g,f.x+6,f.y+6,54*s,27*s);
       const body=f.y-h+sin(now*2.9+d)*2;
       sprite(id+(time<.75||partyHop>.4?1:0),f.x,body,1.026*s,.29*wob(time,16,3)-.045*d*sin(now*2));
-      if(flags[id]!=null&&time<2)sprite(prizes[flags[id]],f.x,body-(d===1?105:88)*s,.98*s);
+      const cap=t('cap'+id);
+      if(cap<4.2){
+        const y=body-(d===1?101:86)*s-abs(wob(cap))*21;
+        sprite('cake',f.x,y,.494*s,.077*d);sprite(prizes[flags[id]],f.x,y-8,.738*s);
+      }else if(flags[id]!=null&&time<2)sprite(prizes[flags[id]],f.x,body-(d===1?105:88)*s,.98*s);
     });
   }
 }
@@ -766,13 +840,22 @@ function cars(){
       if(i===0){
         if(!moving)start();
         boost=2.35;sound.whistle(pan(x));burst(x,h-102,7,'spark');
-        narrate(taps(id)%2?'whistle':'fast');
+        if(taps(id)%3===0){
+          narrate('tickle');
+          for(let n=0;n<5;n++)timer(n*.238,()=>{
+            const engine=locs[0],sx=engine.x+46*cos(engine.angle);
+            sound.air(.16,pan(sx),0,.193,1410);
+            sound.tone('flute',6+n,.097,pan(sx),0,.22,6);
+            burst(sx,engine.y-104,4,'heart',1.26);
+          });
+        }else narrate(taps(id)%2?'whistle':'fast');
       }else if(i===1){
         extras=(extras+1)%5;
         sound.tone('pluck',6+extras,.18,pan(x));narrate('wagon');
         toss('cake',{x,y:y-58},()=>locs[1],.46,.63,133,1,()=>{bump('load');});
       }else{
         sound.station(4,pan(x),taps(id)%3);burst(x,y-92,5,'heart');narrate('pip');
+        if(taps(id)%2===0)hitch();
       }
     },i===0?script.whistle[pl][0]:script[id][pl][0],6);
     layer(o.ground+2,()=>{
@@ -819,14 +902,73 @@ function cars(){
         }else{
           const flip=cos(angle)>.15?1:-1;
           const jump=hop(t(id),.79);
-          sprite('pip'+(jump>.2?1:0),x,h-(41+jump*51)*scale,.904*scale,.103*sin(now*5)+jump*.49,flip);
-          sprite('shell',x+8*scale,h-(122+jump*78)*scale,.46*scale,-.27+jump*1.6);
+          const dx=(stowaway?16:0)*scale*flip;
+          sprite('pip'+(jump>.2?1:0),x+dx,h-(41+jump*51)*scale,.904*scale,.103*sin(now*5)+jump*.49,flip);
+          sprite('shell',x+dx+8*scale,h-(122+jump*78)*scale,.46*scale,-.27+jump*1.6);
+          if(stowaway)cube(x-27*scale*flip,h-(48+24*jump)*scale,scale,flip*.24*sin(now*7),true);
         }
       }
     });
   }
 }
+function sugarSeat(){
+  const o=snacks[0];
+  return {x:o.x+(L.portrait?-14:15),y:o.y+47*o.size};
+}
+function hitch(){
+  if(t('hitch')<.87)return;
+  bump('hitch');
+  const next=!stowaway;
+  stowaway=false;
+  narrate(next?'hitch':'sugar');
+  const origin=next?sugarSeat():locs[2];
+  toss('cube',origin,next?()=>locs[2]:sugarSeat,1.14,.86,127,1,d=>{
+    stowaway=next;
+    burst(d.x,d.y-32,9,'paper');sound.tone('wood',next?9:7,.151,pan(d.x));
+  });
+}
+function sweethearts(){
+  const {x,y}=sugarSeat();
+  const angle=t('sugar'),air=hop(angle,.735);
+  layer(y+20,()=>{
+    shadow(g,x-21,y+2,37,17);
+    cube(x-20,y-25*air,1.23,.103*sin(now*3)+wob(angle)*.34);
+    if(!stowaway&&t('hitch')>.87){
+      shadow(g,x+21,y+1,29,15);
+      cube(x+22,y-45*hop(angle-.14,.645),.926,-.108*cos(now*3),true);
+    }
+  });
+  hit('sugar',x,y-9,48,29,()=>{
+    bump('sugar');sound.tone('wood',9,.14,pan(x),0,.278,6);
+    sound.tone('wood',11,.103,pan(x),.169,.272,-4);
+    if(taps('sugar')%2===0)hitch();
+    else {narrate('sugar');burst(x,y-48,6,'heart');timer(.31,()=>clink(0,true));}
+  },script.sugar[pl][0],4);
+  const base=L.portrait?{x:L.X(812),y:L.Y(1322)}:{x:L.X(1387),y:L.Y(778)};
+  const a=t('lady'),travel=clamp(a/3.2,0,1),flight=sin(travel*PI);
+  const friend=L.switches[0];
+  const u=base.x+(friend.x-base.x)*flight+21*sin(now*1.3);
+  const v=base.y+(friend.y-99-base.y)*flight+3*cos(now*4.1);
+  if(!bugsAway){
+    layer(L.H-3,()=>{
+      shadow(g,u+7,v+5+flight*59,37,18,.5);
+      if(flight>.1){
+        disk(u-18,v,17,11,'#fffadae0');disk(u+18,v,17,11,'#fffadae0');
+      }
+      ladybird(u,v,1.06,1.35*cos(now*1.3)+.12*sin(now*13));
+    });
+    hit('lady',u,v,35,34,()=>{
+      bump('lady');sound.tone('pluck',10,.114,pan(u),0,.518,4);
+      narrate('lady');
+      if(taps('lady')%2===0){
+        bugsAway=true;visit(true,3);
+        timer(3.41,()=>{bugsAway=false;});
+      }else timer(1.28,()=>{burst(friend.x,friend.y-68,7,'heart');sound.tone('cup',8,.113,pan(friend.x));});
+    },script.lady[pl][0],2);
+  }
+}
 function edges(){
+  sweethearts();
   snacks.forEach(({name,x,y,size,id},i)=>{
     const a=t(id),b=hop(a,.69);
     const big=i<3,cutlery=name==='fork';
@@ -834,6 +976,14 @@ function edges(){
       if(big){
         shadow(g,x+15,y+4,95*size,60*size,.52);
         cup(x,y-b*23,size,i,wob(a)*.26);
+        if(a<.97){
+          const cy=y-b*23-59*size;
+          for(const d of [-1,1]){
+            disk(x+d*16*size,cy,6.8*size,7*size,'#fffefa');
+            disk(x+d*16*size,cy+1,4.24*size,4.7*size,'#38241e');
+          }
+          disk(x,cy+8*size,6*size,7*size*abs(sin(a*11))+.25,'#4e2319');
+        }
         if(a<.68)glint(x+43*size,y-89*size,18*b);
         if(!i&&floor(now*1.23)!==flags.mugSteam){
           steam(x-22*size,y-57*size);flags.mugSteam=floor(now*1.23);
@@ -862,35 +1012,53 @@ function bee(x,y,k){
 }
 function visitor(){
   if(!guest)return;
-  const {kind,birth,stay}=guest;
+  const {kind,birth,stay,cycle}=guest;
   const u=(now-birth)/stay;
   if(u>=1){guest=null;return;}
   const phase=u*TAU,dir=guest.flipped?1:-1;
   const x=L.W/2+dir*(u-.5)*(L.W+184),a=t('guest');
-  const y=kind===1?L.U*(.841+.099*sin(phase)):L.U*(.267+.135*sin(phase)) + cos(phase*3)*38;
-  const lift=hop(a,.69)*101;
+  const y=[1,4].includes(kind)?L.U*(.841+.099*sin(phase)):L.U*(.267+.135*sin(phase)) + cos(phase*3)*38;
+  const lift=hop(a,.69)*min(y-88,101);
+  const label=['bee','butterBoat','saucer','lady','sugar'][kind];
   layer(L.H+1,()=>{
     if(kind===0){
       shadow(g,x+13,y+101,59,25,.31);bee(x,y-lift,1.28);
+      for(let j=0;j<min(4,cycle);j++)bee(x+65+j*44,y-lift*.64+19*sin(now*7-j),.58);
     }else if(kind===1){
       shadow(g,x,y+14,77,31);
       sprite('egg',x,y-lift,1.28);
       sprite('pat1',x,y-24-lift,1.2,.23*sin(now*8)+TAU*clamp(a/.72,0,1));
-    }else{
+      if(cycle%2) sprite('shell',x,y-68-lift,.51,-.1);
+    }else if(kind===2){
       shadow(g,x+6,y+88,73,28,.26);
       sprite('plate',x,y-lift,.58);
-      sprite('toast',x,y-11-lift,.83,.09*sin(now*8));
-      for(const d of [-1,1])sprite('berry',x+d*37,y-15-lift,1.19);
+      sprite('toast',x,y-11-lift,.83,.09*sin(now*8)+TAU*clamp(a/.71,0,1));
+      for(const d of [-1,1])sprite('berry',x+d*(37+lift*.32),y-15-lift,1.19);
+    }else if(kind===3){
+      shadow(g,x+4,y+107,62,27,.27);
+      line(x,y-lift,x,y-lift-72,6,'#7f361b');
+      sprite('cake',x,y-lift-68,.634,cos(now*4)*.105);
+      ladybird(x,y-lift,1.37,.54*sin(now*6));
+      if(cycle%2)sprite('pat0',x,y-lift-84,1.064,.08);
+    }else{
+      for(let j=0;j<3;j++){
+        const left=x+j*52;
+        shadow(g,left,y+3,33,17);
+        cube(left,y-8*abs(sin(now*8+j))-hop(a-.115*j,.68)*115,1.27-j*.135,.17*cos(now*9-j),j===1);
+      }
     }
-    hit('guest',x,y-26-lift,74,73,()=>{
+    hit('guest',x,y-26-lift,kind===4?115:74,kind===3?92:73,()=>{
       if(!guest)return;
       bump('guest');guest.cycle++;
-      const food=[3,5,1][kind];
-      toss(prizes[food],{x,y},center,foodSize[food],.83,186,1,v=>{
-        sprinkle(food);sound.tone('cup',9,.12);burst(v.x,v.y,8);
+      const food=[3,5,1,2,4][kind];
+      const target=guest.cycle%2?center:()=>locs[1];
+      const sharing=guest.cycle%2;
+      toss(prizes[food],{x,y},target,foodSize[food],.83,186,1,v=>{
+        if(sharing)sprinkle(food);else{extras=min(4,extras+1);bump('load');}
+        sound.tone('cup',9,.12);burst(v.x,v.y,8);
       });
-      burst(x,y,10,'heart');sound.station(kind+2,pan(x),1);narrate(['bee','pat','fruit'][kind]);
-    },script[['bee','pat','fruit'][kind]][pl][0],8);
+      burst(x,y,10,'heart');sound.station((kind+2)%6,pan(x),1);narrate(label);
+    },script[label][pl][0],8);
   });
 }
 function draw(){
@@ -1034,7 +1202,7 @@ if(new URLSearchParams(location.search).has('test'))window.breakfast=()=>({
   now,moving,started,run,cart:[...cart],banquet:[...banquet],party,rest,visits,extras,choices:[...train.switches],
   counts:{...count},section:train.index,distance:train.d,muted:sound.muted,pl,guest:guest?.kind,
   turns:{...flags},trail:bits.length,footprints:prints.length,tune:melody.length,
-  parade,plates:[...plates],
+  parade,plates:[...plates],stowaway,
   objects:hits.map(o=>({id:o.id,x:o.x*L.scale,y:o.y*L.scale}))
 });
 Promise.all(trays.map((file,i)=>new Promise((resolve,reject)=>{
