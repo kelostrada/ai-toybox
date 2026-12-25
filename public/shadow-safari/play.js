@@ -20,6 +20,7 @@
   function keep(k,v) { try{localStorage.setItem(key+k,v);}catch{} }
   let lang=/^pl/i.test(new URLSearchParams(location.search).get('lang')||recall('lang')||navigator.language)?1:0;
   let muted=recall('mute')==='1', caption=intro, t=0, L,scene,cast=[],focus=2,beam,gesture,particles=[],march=null,last=0;
+  let story=null,preview=true;
   let moth={x:0,y:0,hit:-20}, visit=12, torchHit=-3, count=0;
   const taps=names.map(()=>-9), tricks=names.map(()=>0);
   const dust=Array.from({length:80},(_,i)=>{const r=seed(i*512);return [r(),r(),r(),r()];});
@@ -61,6 +62,7 @@
     return {id,born:t-age,hit:t-age,act:tricks[id]%3,x:null,y:null,s:0};
   }
   function reset(open=false) {
+    story=null;preview=open;
     tricks.fill(0);taps.fill(-9);cast=open?[actor(2,4)]:[];
     focus=open?2:-1;beam={x:.5,y:.5,X:.5,Y:.5};march=null;count=0;
     particles=[];gesture=null;visit=t+11;moth.hit=-9;
@@ -74,8 +76,19 @@
     }
     particles=particles.slice(-135);
   }
-  function wake(id,again=true) {
-    if(march) reset();
+  function solo(id) {
+    const pal=cast.find(a=>a.id===id);
+    if(!pal||march)return;
+    cast=[pal];story=null;focus=id;preview=false;
+    beam.X=beam.Y=.5;
+    scatter(pal.x,pal.y,24,'heart');
+    foley.effect('flit');
+    say('Just you and me.','Tylko ty i ja.');
+  }
+  function wake(id,again=true,fromShadow=false) {
+    if(march) { const finger=gesture;reset();gesture=finger; }
+    if(preview && !fromShadow) cast=[];
+    preview=false;
     const a=cast.find(o=>o.id===id);
     focus=id;
     if(a) {
@@ -84,9 +97,11 @@
     } else {
       if(cast.length===3) cast.shift();
       cast.push(actor(id));
+      story=cast.length>1 ? Fort.pair(cast,t):null;
     }
     const j=2*(tricks[id]%3);
-    say(...actions[id].slice(j,j+2));
+    if(!a && story) say(...story.caption);
+    else say(...actions[id].slice(j,j+2));
     taps[id]=t;
     const spot=L.spots[id];
     beam.X=.5+(spot.x/L.W-.5)*.24;beam.Y=.5;
@@ -97,6 +112,7 @@
   function parade() {
     if(march) { reset();foley.effect('tap');return; }
     beam.X=beam.Y=.5;
+    story=null;preview=false;
     march={start:t,step:-1};focus=-1;
     cast=[0,1,2,3,4].map(i=>actor(i,.22));
     $('parade').setAttribute('aria-pressed',true);
@@ -105,6 +121,7 @@
   function surprise() {
     if(march) reset();
     const id=(focus+1+Math.floor(random()*4))%5;
+    preview=false;
     wake(id);
     if(++count%3===0) parade();
     else { moth.hit=t; scatter(L.W*.5,L.mid,34,'heart'); }
@@ -126,7 +143,7 @@
   }
   function tap(x,y) {
     const id=nearest(x,y);
-    gesture.over=id;
+    gesture.over=gesture.target=id;
     if(id!==-1) { wake(id);return; }
     if(hypot(x-L.tx,y-L.ty)<77 || (x<L.tx && y>L.ty)) {
       torchHit=t;
@@ -144,10 +161,19 @@
       say(...(bulb?['A little sun!','Małe słoneczko!']:['Wiggle, tassel!','Tańcz, frędzelku!']));
       return;
     }
+    if(story?.token) {
+      const o=story.token;
+      if(hypot(x-o.x,y-o.y)<max(o.r,42)) {
+        story.hit=t;story.spinAt=t-story.start;
+        scatter(x,y,16,story.key==='12'?'bubble':'heart');
+        for(const a of cast) {a.hit=t; a.act=(a.act+1)%3;}
+        say(...story.caption);foley.effect('flit');return;
+      }
+    }
     const pal=[...cast].reverse().find(a=>a.x!=null&&hypot((x-a.x)/155,(y-a.y)/118)<a.s);
     if(pal) {
       if(march) { pal.hit=t; pal.act=(pal.act+1)%3;foley.effect(pal.id);scatter(x,y); }
-      else wake(pal.id);
+      else {gesture.target=pal.id; wake(pal.id,true,true);}
       return;
     }
     aim(x,y);
@@ -158,30 +184,38 @@
     e.preventDefault();foley.unlock();
     const x=e.clientX/L.unit,y=e.clientY/L.unit;
     c.canvas.setPointerCapture(e.pointerId);
-    gesture={id:e.pointerId,x,y,over:-1};
+    gesture={id:e.pointerId,x,y,over:-1,target:-1,start:t,lastX:x,lastY:y};
     tap(x,y);
   });
   c.canvas.addEventListener('pointermove',e=>{
     if(!gesture || gesture.id!==e.pointerId) return;
     const x=e.clientX/L.unit,y=e.clientY/L.unit;
-    if(hypot(x-gesture.x,y-gesture.y)<5)return;
-    const id=nearest(x,y);
-    if(id<0) aim(x,y);
-    else if(id!==gesture.over) wake(id,false);
-    gesture.over=id;
+    if(!gesture.moved && hypot(x-gesture.x,y-gesture.y)<10)return;
+    gesture.moved=true;
+    const {lastX,lastY}=gesture;
+    // A quick swipe can cross several objects between two browser events.
+    const steps=max(1,Math.ceil(hypot(x-lastX,y-lastY)/(68*L.scale)));
+    for(let i=1;i<=steps;i++) {
+      const X=mix(lastX,x,i/steps),Y=mix(lastY,y,i/steps);
+      const id=nearest(X,Y);
+      if(id<0) aim(X,Y);
+      else if(id!==gesture.over) wake(id,false);
+      gesture.over=id;
+    }
+    gesture.lastX=x;gesture.lastY=y;
     if(random()<.22) scatter(x,y,1);
   });
   for (const event of ['pointerup','lostpointercapture','pointercancel']) c.canvas.addEventListener(event,e=>{if(gesture?.id===e.pointerId)gesture=null;});
   names.forEach((_,i)=>{
     const b=document.createElement('button');b.id='thing'+i;
-    b.onclick=()=>{foley.unlock();wake(i);};$('keys').appendChild(b);
+    b.onclick=e=>{foley.unlock();wake(i);if(e.shiftKey) solo(i);};$('keys').appendChild(b);
   });
   Object.keys(labels).forEach(id=>$(id).onclick=()=>fire(id));
   addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return;
     const b={m:'sound',s:'lucky',p:'parade',r:'again',l:'language'}[e.key.toLowerCase()];
     if(b) fire(b);
-    if(/^[1-5]$/.test(e.key)) {foley.unlock();wake(+e.key-1);}
+    if(/^Digit[1-5]$/.test(e.code)) {const i=+e.code[5]-1;foley.unlock();wake(i);if(e.shiftKey)solo(i);}
     if(e.key.startsWith('Arrow')) {
       e.preventDefault();
       beam.X=clamp(beam.X+({ArrowLeft:-.15,ArrowRight:.15}[e.key]||0));
@@ -230,19 +264,26 @@
         scatter(L.spots[id].x,L.spots[id].y-51,9);
       }
     }
+    const play=story && Fort.blocking(story,L,cast,t,bx,by);
+    if(play){
+      Fort.sceneProp(p,play,things,story,false);
+      const landing=Math.floor(play.a/PI);
+      if(landing>story.landed && play.age<8 && ['01','02','03','moon'].includes(play.key)){
+        story.landed=landing;
+        scatter(story.token.x,story.token.y,5);
+        foley.effect('pop',landing%4);
+      }
+    }
     cast.forEach((a,i)=>{
       let k=min(span/322,W/545)*(.88+beam.y*.33),X=bx,Y=mid+(by-mid)*.54;
-      const off=i-(many-1)*.5;
-      if(many>1) {
-        k=min(k,W*.77/(many*354))*((a.id===focus)?1.05:.94);
-        X=W*.5+(bx-W*.5)*.24+off*max(k*345,min(W*.211,320));
-        if(small) Y+=(i%2?1:-1)*k*71;
-      }
+      const pose=play?.positions[a.id];
+      if(pose) ({k,X,Y}=pose);
       if(march) {
         const pos=((i*1.2+age*.82)%6-1)/4.2;
+        if(a.x!=null && a.x-pos*W>W*.65) a.x=pos*W;
         k=min(span/390,W/1160);
         X=pos*W; Y=mid+span*.096+sin(t*3+i*1.3)*41-abs(sin(beat))*.08*span;
-      } else {
+      } else if(!pose) {
         k*=[.95,.83,.97,.94,.98][a.id];
         X=clamp(X,W*.1+163*k,W*.90-163*k);
         Y+=k*[13,25,5,14,9][a.id];
@@ -250,23 +291,30 @@
       }
       const elapsed=t-a.hit, life=t-a.born;
       const wig=bounce(elapsed,14,2.8),u=smooth(0,.35,elapsed)*(1-smooth(1.05,1.78,elapsed));
-      const m=smooth(.08,.89,life)*(march?1-smooth(7.7,8.5,age):1);
+      const m=smooth(.28,1.05,life)*(march?1-smooth(7.7,8.5,age):1);
       const n=1-exp(-dt*9);
-      if(a.x==null){a.x=X;a.y=Y;a.s=k*.65;}
+      if(a.x==null){
+        const fresh=life<.2 && !march;
+        a.x=fresh?mix(X,L.spots[a.id].x,.51):X;
+        a.y=fresh?base-k*76:Y;
+        a.s=k*(fresh?.49:1);
+      }
       a.x=mix(a.x,X,n);a.y=mix(a.y,Y,n);a.s=mix(a.s,k,n);
       const s=a.s*(1+.07*wig),jump=abs(wig)*13+(a.id===1?27:13)*u;
       const walk=march?1:gesture?.over===-1?.74:.13;
       const y=a.y+s*(3*cos(3*t+a.id)-jump);
-      const tilt=(beam.x-.5)*.37+.04*sin(t*2+i)+.10*wig;
-      
+      const tilt=(beam.x-.5)*.37+.04*sin(t*2+i)+.10*wig+(pose?.lean||0);
+      const dir=pose?.flip?-1:1;
+
       glow(a.x,y+[85,116,112,102,97][a.id]*s,125*s,13*s,'#5b222966','#64212a00');
-      place(a.x,y,tilt,s*(1-wig*.08),s*(1+wig*.12));
-      const toMoth=(moth.x-a.x)/s;
+      place(a.x,y,tilt,dir*s*(1-wig*.08),s*(1+wig*.12));
+      const look=story?.token||moth;
+      const toMoth=dir*(look.x-a.x)/s;
       if(march)c.globalAlpha=1-smooth(8.42,9,age);
       c.shadowColor='#531c427d';c.shadowBlur=6*L.d*s;c.shadowOffsetX=4*L.d*(.5-beam.x);c.shadowOffsetY=3*L.d;
-      Fort.puppet(c,a.id,{m,t,u,wig,act:a.act,walk,beat,lookX:clamp(toMoth/160,-1,1),lookY:clamp((moth.y-y)/(s*160),-1,1),blink:(t*1.12+i*1.8)%4.8<.14,squint:wig<-.28});
+      Fort.puppet(c,a.id,{m,t,u,wig,act:a.act,walk,beat,lookX:clamp(toMoth/160,-1,1),lookY:clamp((look.y-y)/(s*160),-1,1),blink:(t*1.12+i*1.8)%4.8<.14,squint:wig<-.28});
       c.shadowColor='transparent';
-      if(a.id===2 && m>.5 && !march) {
+      if(a.id===2 && m>.5 && !march && !story) {
         for(let j=0;j<8;j++){
           const f=(t*.29+j*.125)%1;
           const x=168-123*f+12*sin(f*PI*3+j), yy=-89-66*f-15*sin(f*PI);
@@ -279,6 +327,7 @@
       }
       end();
     });
+    if(play) Fort.sceneProp(p,play,things,story,true);
     if(march&&age>=9) {reset();say('All tucked in.','Wszyscy pod kocykiem.');}
   }
   function frame(now) {
@@ -287,6 +336,9 @@
     if(step<(gesture?15:31)) return;
     const dt=min(.064,step*.001);last=now;t+=dt;
     const {W,H,d,base,mid,tx,ty,scale,small}=L;
+    if(gesture && !gesture.moved && gesture.target>=0 && t-gesture.start>.65) {
+      solo(gesture.target);gesture.target=-1;
+    }
     beam.x=mix(beam.x,beam.X,1-exp(-dt*13));beam.y=mix(beam.y,beam.Y,1-exp(-dt*13));
     const bx=beam.x*W+sin(t*.72)*5,by=mid+(beam.y-.5)*(base-L.top)*.69+5*cos(t*.62);
     const r=min(W*.47,(base-L.top)*(.517+.144*beam.y))*(1+.013*sin(t*1.83));
@@ -316,6 +368,11 @@
         for(let j=0;j<3;j++) star(x+(j-1)*79*scale,y+(-69+11*sin(t*4+j))*scale,scale*(6+4*sin(t*3+j)),'#fff1a7',4,t*.23,.32);
       }
     });
+    if(gesture && !gesture.moved && gesture.target>=0 && t-gesture.start>.17) {
+      const age=t-gesture.start;
+      c.beginPath(); c.arc(gesture.x,gesture.y,49,-PI/2,-PI/2+TAU*(age-.17)/.48);
+      c.strokeStyle='#fff7af';c.lineWidth=5;c.stroke();
+    }
     Fort.torch(p,tx,ty,rot,small?1.12:1,exp(-abs(t-torchHit)*5));
     particles=particles.filter(a=>t-a.born<a.life);
     for(let a of particles) {
