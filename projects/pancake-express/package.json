@@ -1,0 +1,14 @@
+{
+  "name": "pancake-express",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node rails.test.cjs"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "@fontsource/caprasimo": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "playwright": "^1.64.0"
+  },
+  "private": true
+}
