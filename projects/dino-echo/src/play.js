@@ -24,6 +24,14 @@ const words={
   fly:['Piórko tańczy w powietrzu!','Flicker dances on air!'],
   tiny:['Okruszek już tupie!','Crumb can stomp!'],
   egg:['Kto tam puka?','Who’s knocking?'],
+  butterfly:['Usiadł mi na nosie!','Right on my nose!'],
+  sneeze:['A… a… psik!','Ah… ah… CHOO!'],
+  catch:['Łap mango!','Catch the mango!'],
+  munch:['Mniam. Jeszcze jedno?','Yum. Another one?'],
+  fish:['Rybki też tańczą!','Dancing fish!'],
+  pop:['Pyk!','Pop!'],
+  crown:['Wianek dla ciebie!','A crown for you!'],
+  bubbles:['Kto dmucha bańki?','Who’s blowing bubbles?'],
   eggs:[['Jajko w różowe kropki','Jajko w zielone kropki'],['Pink egg','Green egg']],
   bloom:['Cała dolina tańczy z tobą!','The valley knows your dance!'],
   together:['Okruszku… delikatnie!','Gently, Crumb!'],
@@ -98,9 +106,11 @@ function resize(){
   place($('track'),track.x+20*track.u,track.y,400*track.u,65*track.u);
   place($('bloom'),track.x-207*track.u,track.y,68*track.u,68*track.u);
   traces.length=0;particles.length=0;ripples.length=0;
-  cancelTouches();
+  cancelTouches();wipeVisitors();
 }
 function getFocus(d){
+  if(fruit&&!show)return fruit;
+  if(bug?.target&&!show)return bug;
   if(focus&&time-focus.t<2.3)return focus;
   if(time%9>6.8){
     const friend=dinos[d.id===1?((floor(time/9)%2)*2):1];
@@ -125,6 +135,7 @@ function setQuiet(value){
 function cancelTouches(){fingers.clear()}
 function reset(){
   jobs.length=memory.length=phrase.length=particles.length=traces.length=ripples.length=0;
+  wipeVisitors();
   pulse=focus=null;steps=0;hic=chime=rumble=-10;earned=false;clearShow();
   for(const d of dinos){d.count=0;d.egg=d.id>2;d.born=d.crack=-10;d.nap=0}
   positionChicks();for(const d of dinos)placePerformer(d);
@@ -133,6 +144,7 @@ function reset(){
 function nap(){
   cancelTouches();stopEcho();clearShow();jobs.length=phrase.length=0;sound.hush();
   for(const d of dinos)if(d.egg)d.crack=-10;
+  wipeVisitors();particles.length=ripples.length=0;
   setQuiet(!quiet);say(quiet?'quiet':'wake');lastInput=time
 }
 function land(d,a,level){
@@ -205,18 +217,22 @@ function begin(id,x,y,selected){
   }
   if(!selected&&onTrack(x,y)){replay();return}
   if(!show)stopEcho();attend(x,y);
-  const chosen=selected||hit(x,y),d=chosen||dinos[x<W*.345?0:x>W*.655?2:1];
+  const guest=!selected&&guestAt(x,y);
+  const chosen=selected||(!guest&&hit(x,y)),d=chosen||dinos[x<W*.345?0:x>W*.655?2:1];
   const wake=d.sleep;
   d.sleep=false;quiet=false;
-  const type=chosen?(d.count++ + [1,0,2,1,0][d.id])%4:(y>H*.66?0:1);
+  let type=chosen?(d.count++ + [1,0,2,1,0][d.id])%4:(y>H*.66?0:1);
+  if(chosen&&!d.egg&&d.id!==3&&y>d.y-52*d.s)type=0;
   const a={lead:d.id,t:time,type,draw:false,length:0,extent:1,pts:[{x:0,y:0,t:0}],tones:[],order:++serial};
   fingers.set(id,{a,x,y,d,chosen,hold:false,noteAt:0,fxAt:0});
   ring(x,y,.62);
   if(d.egg){
     say('egg');crack(d)
-  }else if(chosen){
+  }else if(guest)greet(guest,x,y);
+  else if(chosen){
     say(wake?'wake':['stomp','hop','wag','bow'][type]);
     scatter(x,y,5,'star',.67);
+    if(!wake&&!show)trick(d,a)
   }else touchWorld(landscapeHit(x,y),x,y);
   move(d,a,true);labels()
 }
@@ -236,7 +252,14 @@ function slide(id,x,y){
     a.tones.push({n,t:q.t});sound.plip(n,x/W,.79);ptr.noteAt=time+.093
   }
   if(time>=ptr.fxAt){
-    const water=landscapeHit(x,y)==='water';
+    const place=landscapeHit(x,y),water=place==='water',visit=guestAt(x,y);
+    if(visit?.type==='pop')greet(visit,x,y);
+    if(place==='bush')playFern(x,y);
+    if(place==='sand'&&(!ptr.print||hypot(ptr.print.x-x,ptr.print.y-y)>37*U)){
+      const bearing=atan2(q.y-prev.y,q.x-prev.x)+PI*.5;
+      const side=sand.length%2?7:-7;
+      putFoot(x+side*U*cos(bearing),y+side*U*sin(bearing),bearing);ptr.print={x,y}
+    }
     scatter(x,y,2,water?'water':'star',.54);
     ptr.fxAt=time+.046
   }
@@ -307,7 +330,7 @@ function init(){
     if(fingers.has(e.pointerId))slide(e.pointerId,e.clientX,e.clientY);
     else if(e.pointerType==='mouse'){
       const x=e.clientX,y=e.clientY;
-      canvas.style.cursor=hit(x,y)||onTrack(x,y)?'pointer':'crosshair';attend(x,y)
+      canvas.style.cursor=hit(x,y)||onTrack(x,y)||guestAt(x,y)?'pointer':'crosshair';attend(x,y)
     }
   });
   canvas.addEventListener('pointerup',e=>release(e.pointerId));
@@ -338,13 +361,13 @@ function frame(now){
   for(const d of dinos.slice(3))if(!d.egg&&document.activeElement===d.key)placePerformer(d);
   const shake=reduce?0:arch((time-rumble)/.45)*sin((time-rumble)*46)*5*U;
   at(0,shake);
-  mountains();bigBloom();sign();
+  mountains();bigBloom();splash();footprints();sign();
   for(const d of backToFront)if(!d.egg){poseFor(d);if(d.id!==3)shade(d)}
   for(const d of backToFront){
     if(d.id>=3)drawEgg(d);
-    if(!d.egg){puppet(d);if(d.sleep)zeds(d)}
+    if(!d.egg){puppet(d);if(d.sleep)zeds(d);if(d.hat)crown(d)}
   }
   end();
-  drawTrack();trails();floaters()
+  fiddleheads();drawTrack();trails();floaters();drifting();mango();flutter()
 }
 init();frame(performance.now());

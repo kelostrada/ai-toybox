@@ -253,6 +253,16 @@ function poseFor(d){
     }
   }
   if(age>1.3&&(!dance||age>a.length))open=[.16,.36,.065,.22,.38][k]+.035*breath;
+  const wind=arch((time-d.achoo)/.3),sneeze=arch((time-d.achoo-.29)/.37);
+  const bonk=arch((time-d.catchAt)/.32),chew=arch((time-d.chomp)/1.2);
+  if(!sleeping){
+    bob+=35*bonk+61*sneeze-23*wind;
+    tilt+=sneeze*.35-wind*.31;
+    squish+=bonk*.05+sneeze*.055;
+    wave+=wind+sneeze;joy+=sneeze+chew;
+    open=max(open,wind*.86,sneeze,chew*(.47+.4*cos(25*time)));
+    if(fruit?.target===d&&fruit.hops===2)open=max(open,ease((time-fruit.t-.45)/.28))
+  }
   const ground=sin(phase+time*2)*f;
   const low=nap*(k===0?103:k===1?52:24);
   const hx=homeX[k]+twist*4+bend*f*.62+dx*f*(k===0?.64:.3);
@@ -260,7 +270,7 @@ function poseFor(d){
   const cx=(bend*.55+dx*(k===0?.19:.42))*f+ground*2.7;
   const cy=-jump*f+dy*f*.3+(1+breath)*1.5;
   const sx=1+squish*f*.66+nap*.055,sy=1-squish*f-nap*.11;
-  const blink=arch(((time+phase)%4.15)/.165);
+  const blink=max(arch(((time+phase)%4.15)/.165),bonk*1.7,sneeze*2,chew*1.2);
   const px=d.x+(cx+hx*sx)*d.s*dir,py=d.y+(cy+hy*sy)*d.s;
   const look=getFocus(d);
   const pose={dir,p,kind:k,sleep:nap,blink,joy,open:clamp(open),surprise,

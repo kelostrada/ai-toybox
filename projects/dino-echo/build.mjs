@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 process.chdir(fileURLToPath(new URL('.', import.meta.url)));
 const dist = '../../public/dino-echo/';
 const read = f => readFileSync('src/' + f,'utf8');
-const parts = ['draw','cast','sound','world','hatch','bloom','play'];
+const parts = ['draw','cast','sound','world','hatch','bloom','visitors','play'];
 const js = "(()=>{\n'use strict';\n" + parts.map(f=>read(f+'.js')).join('\n') + '\n})();\n';
 new Function(js); // Stop before replacing the previous build on a syntax error.
 const name = 'dance.'+createHash('sha256').update(js).digest('hex').slice(0,12)+'.js';

@@ -13,3 +13,7 @@ For local checks, run `npm ci`, `npx playwright install chromium webkit` and `np
 Touch a speckled egg to welcome a new dancer. After eight moves, pause and watch the whole valley copy them. Tap the flower to perform the current eight moves together again, or tap the tracks for the shorter version. You can keep playing during the show. Your new phrase gets its own echo afterwards.
 
 Run `node tests/encore.mjs` to play through both eggs, the eight-move finale and the encore. Add a width and height to capture those states, for example `node tests/encore.mjs 390 844`.
+
+## Find the visitors
+
+A blue butterfly will land on a nose if you tap it. Try tossing the mango near the palms, tickling the ferns from top to bottom, or popping a bubble over the lagoon. The third, fifth and later touches on a friend change their tricks. `node tests/visitors.mjs` checks these interactions.

@@ -7,7 +7,7 @@ try {
   const page=await browser.newPage({viewport:{width:840,height:480},hasTouch:true,isMobile:true});
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
-  page.on('response',resp=>{if(resp.status()>=400)errors.push(resp.url())});
+  page.on('response',resp=>{if(resp.status()>=400){if(new URL(resp.url()).pathname.startsWith('/cdn-cgi/'))console.warn('Hosting CDN check returned',resp.status());else errors.push(resp.url())}});
   // Analyse the actual output, with a second gain node forcing the test speakers silent.
   await page.addInitScript(()=>{
     const connect=AudioNode.prototype.connect;

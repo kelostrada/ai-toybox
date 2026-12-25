@@ -142,6 +142,8 @@ function zeds(d){
 function landscapeHit(x,y){
   if(abs(x-logo.x)<300*logo.s&&abs(y-logo.y)<61*logo.s)return 'title';
   if(abs(x-vent.x)<127*vent.s&&abs(y-vent.y-55*vent.s)<101*vent.s)return 'crater';
+  const edge=tall?.057:.097;
+  if(x/W<edge||x/W>1-edge)return 'bush';
   if(abs(y/H-(tall?.456:.587))<.035 || x/W>.72&&x/W<.92 && y/H>(tall?.317:.39)&&y/H<.56)return 'water';
   if(x/W<.122||x/W>.88)return 'bush';
   if(y/H<(tall?.45:.56))return 'sky';
@@ -149,11 +151,27 @@ function landscapeHit(x,y){
 }
 function touchWorld(key,x,y){
   if(key==='crater'){erupt();say('hic')}
-  if(key==='title'){chime=time;scatter(x,y,10,'leaf');say('title')}
-  if(key==='bush'){scatter(x,y,10,'flower',.7);scatter(x,y,5,'leaf');say('flowers')}
-  if(key==='water'){scatter(x,y,15,'water');sound.bubbles(x/W);ring(x,y,1.3,'#ccfffd',true);say('water')}
-  if(key==='sky'){scatter(x,y,9,'star');say('sky')}
-  if(key==='sand'){scatter(x,y,9);ring(x,y,1,'#fff0c4',true);say('sand')}
+  if(key==='title'){
+    chime=time;scatter(x,y,10,'leaf');say('title');
+    for(let i=0;i<8;i++)later(.07*i,()=>sound.plip((i+2)%8+1,.32+i*.05,.54),'gag')
+  }
+  if(key==='bush'){
+    playFern(x,y);scatter(x,y,10,'flower',.7);say('flowers');
+    if(++shells%2===1){
+      serve(x,y);say('catch')
+    }else {
+      const d=dinos[x<W/2?0:2];d.hat={start:time,fromX:x,fromY:y};say('crown')
+    }
+  }
+  if(key==='water'){
+    scatter(x,y,15,'water');sound.bubbles(x/W);ring(x,y,1.3,'#ccfffd',true);say('water');
+    leap(x,3);bubble(x,y,4)
+  }
+  if(key==='sky'){
+    scatter(x,y,9,'star');say('sky');
+    if(!reduce&&!show)flyTo(x,y)
+  }
+  if(key==='sand'){putFoot(x,y,rnd(-.43,.43));scatter(x,y,9);ring(x,y,1,'#fff0c4',true);say('sand')}
   sound.plip(floor(9-7*y/H),x/W)
 }
 function drawTrack(){
