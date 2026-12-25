@@ -91,4 +91,8 @@ for (const [w,h] of [[390,844],[844,390],[320,568],[768,1024],[1180,820]]){
 }
 tap('cast.turtle');tap('cast.puffer');assert.equal(run('mail.length'),2);
 elements.reset.emit('click');assert.equal(run('mail.length'),0);
+// The very first frame of a reply is directly over the addressee.
+tap('cast.crab');step(.03);step(.49);step(2.1);step(.66);step(.01);
+assert.equal(run('mail[0].leg'),'back');
+tap('cast.crab');assert.equal(run('mail[1].id'),'crab');
 console.log('Whale Mail passed the silent script, interaction and layout checks.');

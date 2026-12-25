@@ -268,6 +268,11 @@ function hit(x,y){
   const c=counter(i);
   if(abs(x-c.x)<c.size*.57&&abs(y-c.y)<max(23,c.size*.72))return 'stamp'+i
  }
+ // Presents and visitors can pass right over an animal. Reserve the middle
+ // of the animal for the child who immediately wants to send another letter.
+ for(const a of Object.values(cast)){
+  if(inside(a.x,a.y,max(15,a.rx*a.s*.46),max(13,a.ry*a.s*.41)))return a.id
+ }
  if(!quiet&&inside(visitor.x,visitor.y,max(26,U*43)))return 'guest';
  const treasure=trinket(x,y);
  if(treasure)return treasure;
@@ -291,7 +296,10 @@ function press(e){
  const m=mail.find(b=>(b.leg==='out'||b.leg==='back')&&hypot(b.x-x,b.y-y)<max(24,43*U));
  const h=hit(x,y);
  if(quiet)rest(false);
- if(m){
+ // At either end of the journey a bubble can sit right on a nose or
+ // stamp. Keep those taps available even as the letter departs.
+ const direct=typeof h==='string'&&(h in cast||h.startsWith('stamp'));
+ if(m&&!direct){
   m.vy=-540*U;m.vx=(m.x>x?1:-1)*275*U;
   burst(x,y,7);audio.pop(x,7);
  }else if(typeof h==='string')tap(h);
