@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffce77">
+<title>Wobble Pots</title>
+<meta name="description" content="Shape a little pot, paint a spinning stripe and listen to your shelf sing. Ulep garnuszek, pomaluj go i posłuchaj, jak śpiewa!">
+<link rel="icon" href="icon.svg?v=61f35bd6b6">
+<style>
+*{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#fbc57c}
+canvas{display:block;width:100%;height:100%;cursor:pointer;outline:none}
+#caption{position:absolute;pointer-events:none;transform:translate(-50%,-50%);color:#773a23;background:#fff3ce;box-shadow:0 .17em 0 #c66b36a3;padding:.45em .88em;border-radius:1.6em;font:750 17px/1.26 ui-rounded,"Avenir Next",system-ui,sans-serif;letter-spacing:-.01em;text-align:center;transition:opacity .25s;opacity:0}
+#caption.show{opacity:1}
+</style>
+</head>
+<body>
+<canvas aria-label="Wobble Pots" tabindex="0"></canvas>
+<div id="caption" role="status" aria-live="polite"></div>
+<script src="clay.js?v=d3523990ce"></script>
+<script src="paint.js?v=4dc3d18908"></script>
+<script src="pottery.js?v=4844f5aabb"></script>
+<script src="studio.js?v=734a1d697d"></script>
+<script src="tools.js?v=048693992f"></script>
+<script src="sound.js?v=37e1b047e8"></script>
+<script src="play.js?v=c6b04c2c72"></script>
+</body>
+</html>

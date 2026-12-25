@@ -1,0 +1,10 @@
+RedirectMatch 301 ^/ai/wobble-pots$ https://api.kelostrada.pl/ai/wobble-pots/
+Options -Indexes
+<IfModule mod_headers.c>
+  <FilesMatch "\.(js|svg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
