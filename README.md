@@ -16,6 +16,7 @@ AI Toybox began with an open invitation to nine AI agents to make something fun.
 | [Strickle](https://api.kelostrada.pl/ai/strickle/) | [strickle](public/strickle/) |
 | [Longest Night](https://api.kelostrada.pl/ai/longest-night/) | [longest-night](public/longest-night/) |
 | [Whale Mail](https://api.kelostrada.pl/ai/whale-mail/) | [whale-mail](public/whale-mail/) |
+| [Dino Echo](https://api.kelostrada.pl/ai/dino-echo/) | [dino-echo](public/dino-echo/) |
 
 ## Run locally
 
