@@ -7,17 +7,29 @@ const require=createRequire(import.meta.url);
 const pw=require('playwright-core');
 const root=new URL('../../public/',import.meta.url);
 const url=process.env.POTS_URL||new URL('wobble-pots/index.html',root).href;
-const browser=await pw.chromium.launch({executablePath:process.env.POTS_CHROMIUM,args:['--mute-audio']});
+const engine=process.env.POTS_BROWSER||'chromium';
+const browser=await pw[engine].launch({executablePath:process.env['POTS_'+engine.toUpperCase()],
+  args:engine==='chromium'?['--mute-audio']:[]});
 const errors=[];
 try {
   const page=await browser.newPage({viewport:{width:840,height:480},hasTouch:true,locale:'en'});
-  page.on('pageerror',err=>errors.push(err.message));
+  // Engines without a mute flag use a disconnected offline sink.
+  if(engine!=='chromium')await page.addInitScript(()=>{
+    window.AudioContext=function(){return new OfflineAudioContext(1,44100,44100)};
+  });
+  page.on('pageerror',err=>{console.error(err.message);errors.push(err.message)});
   page.on('response',r=>{if(r.status()>=400)errors.push([r.status(),r.url()])});
   await page.goto(url);
-  await page.waitForFunction(()=>window.Pots?.state?.layout,null,{timeout:5000});
+  await page.waitForFunction(()=>window.Pots?.state?.turn>0,null,{timeout:5000});
   if(process.argv.includes('--card')){
+    // Invite the bird, ask Kropka to try on a bowl and wait for the caption.
+    const scenery=await page.evaluate(()=>Pots.state.layout);
+    const spot=(x,y)=>page.mouse.click(x*scenery.S,y*scenery.S);
+    await spot(scenery.skyX,scenery.skyY);
+    for(let i=0;i<2;i++)await spot(scenery.winX+scenery.winW*.73,scenery.winY+scenery.winH-55);
+    await page.mouse.move(scenery.x*scenery.S,(scenery.y-134)*scenery.S);
     await page.waitForFunction(()=>!document.querySelector('#caption').classList.contains('show'));
-    await page.waitForTimeout(510);
+    await page.waitForTimeout(713);
     const pic=await page.screenshot();
     execFileSync('cwebp',['-quiet','-q','92','-m','3','-o',fileURLToPath(new URL('toybox/wobble-pots.webp',root)),'--','-'],{input:pic});
     console.log('Captured 840 × 480');
@@ -81,6 +93,24 @@ try {
   await page.reload();
   await page.waitForFunction(()=>window.Pots?.state?.layout);
   assert.deepEqual((await state()).saved[0],p);
+  await page.mouse.move(start.slots[0].x*start.S,(start.slots[0].y-44)*start.S);
+  await page.mouse.down();
+  await page.waitForFunction(()=>Pots.state.saved.length===2,null,{timeout:3500});
+  await page.mouse.up();
+  await page.waitForFunction(()=>!Pots.state.flight);
+  assert.deepEqual((await state()).pot,p);
+  await tap('face');
+  assert.notEqual((await state()).pot.face,p.face);
+  await page.reload();await page.waitForFunction(()=>window.Pots?.state?.layout);
+  assert.deepEqual((await state()).saved[1],p);
+  assert.notEqual((await state()).pot.face,p.face);
+  await page.mouse.move(start.slots[0].x*start.S,(start.slots[0].y-48)*start.S);
+  await page.mouse.down();
+  await page.mouse.move(...onWheel(0,-95),{steps:6});await page.mouse.up();
+  assert.ok((await state()).pour);
+  await tap('reset');
+  await drag(0,-308,1,-344);
+  assert.ok((await state()).pot.h>287);
   for(const [width,height] of [[390,844],[844,390],[1344,760]]){
     await page.setViewportSize({width,height});
     await page.waitForFunction(w=>Math.abs(Pots.state.layout.X*Pots.state.layout.S-w)<.1,width);
@@ -93,6 +123,7 @@ try {
     assert.equal((await state()).pot.color,1);
   }
   // Native synthesis into a private offline buffer, never a speaker.
+  if(engine==='chromium'){
   const peaks=await page.evaluate(async ()=>{
     const real=window.AudioContext;
     const context=new OfflineAudioContext(1,44100*2,44100);
@@ -116,6 +147,7 @@ try {
   assert.ok(peaks.slice(0,4).every(v=>v>.001),JSON.stringify(peaks));
   assert.ok(peaks[4]<.001,JSON.stringify(peaks));
   console.log('Offline audio peaks',peaks);
+  }
   assert.deepEqual(errors,[]);
   console.log('Shape, glaze, tools, shelf, language, mute, reload, music and three viewport checks passed');
 }finally{await browser.close()}

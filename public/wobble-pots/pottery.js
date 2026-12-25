@@ -1,8 +1,8 @@
 (function(W) {
   'use strict';
   const {ctx:c,TAU,grad,glow,begin,end,oval,dot,path,line,star,bloom,leaf,shade,colors,
-    clamp,mix,spline,voice}=W;
-  const {sin,cos,min,max,abs,PI,floor,round,sqrt,pow}=Math;
+    clamp,mix,spline}=W;
+  const {sin,cos,min,max,abs,PI,round,sqrt,pow}=Math;
   const cache=new WeakMap(), pitch=.207;
   const rgb=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
 
@@ -13,7 +13,9 @@
     const scale=small?.43:moving?.46:1.55, R=Math.ceil(max(...p.r))+1, H=p.h+pitch*p.r.at(-1)+4;
     const prev=cache.get(p);
     if(prev && prev.revision===p.revision && prev.color===p.color && prev.scale===scale)return prev;
-    const pix=document.createElement('canvas'), w=pix.width=Math.ceil(2*R*scale), h=pix.height=Math.ceil(H*scale);
+    const pix=moving&&prev?.scale===scale?prev.pix:document.createElement('canvas');
+    const w=pix.width=Math.ceil(2*R*scale), h=pix.height=Math.ceil(H*scale);
+    let grain=15;
     const bc=pix.getContext('2d'), data=bc.createImageData(w,h), out=data.data;
     const palette=colors[p.color], [base,light,dark,deep]=palette.map(rgb);
     const radii=[],slopes=[],count=300;
@@ -40,14 +42,19 @@
         const f=clamp(.17+.85*diff-.13*t+.009*sin(t*132)+.009*sin(t*76+u*.3));
         const hi=clamp((f-.62)/.38), lo=clamp(f/.64);
         const k1=clamp(1-abs(u+.55)*7), k2=clamp(1-abs(u+.76)*14);
-        const lamp=(.39*k1*k1+.27*k2*k2)*clamp(1-abs(s-.55)*1.5)*clamp(1.25-t*2);
+        const pane=clamp(1-abs(u+.51)*9)*clamp(1-abs(t-.282)*15);
+        const sheen=.54*k1*k1+.44*k2*k2+.34*pane;
+        const lamp=sheen*clamp(1-abs(s-.49)*1.5)*clamp(1.38-t*2);
+        // Faint flecks of mineral and concentric throwing marks in the clay.
+        grain=(Math.imul(grain,1664525)+1013904223)>>>0;
+        const fleck=small||moving?0:(grain>>>25)*.052-3.1+(grain<15000000?-17:0);
         const fresnel=pow(1-v,2)*.75+.17*clamp((u-.71)*6);
-        const d=clamp((t-.86)*6)*.52+clamp(.1-t)*1.55;
+        const d=clamp((t-.856)*6)*.61+clamp(.097-t)*2.12;
         const index=(y*w+x)*4;
         for(let j=0;j<3;j++){
           const a=mix(mix(dark[j],base[j],lo),light[j],hi);
           const b=mix(a,deep[j],d);
-          out[index+j]=mix(mix(b,j===0?255:j===1?204:135,fresnel),255,lamp);
+          out[index+j]=mix(mix(b,j===0?255:j===1?204:135,fresnel),255,lamp)+fleck;
         }
         out[index+3]=255;
       }
@@ -140,7 +147,8 @@
   function ear(p,dir,wiggle) {
     const [base,light,dark,deep]=colors[p.color], start=spline(p.r,.26), bottom=spline(p.r,.7);
     const R=max(...p.r), reach=min(52,p.h*.21);
-    begin(0,-p.h*.74,wiggle*dir,dir,1);
+    begin(start*dir,-p.h*.74,wiggle*dir,dir,1);
+    c.translate(-start,0);
     const curve='M'+(start-13)+' 4 C '+(R+reach*1.41)+' '+(-p.h*.19)+' '+(R+reach*1.25)+' '+(p.h*.39)+' '+(bottom-13)+' '+(p.h*.46);
     const w=min(27,p.h*.12);
     path(curve,null,deep,w+3);
@@ -220,6 +228,15 @@
       const m=pt(.282,-.86);
       oval(...m,6,12,'#fffde5ae',null,0,.47);dot(...pt(.349,-.91),3.7,'#fffad9a0');
       dot(...pt(.306,-1.03),2.6,'#fff2dfa2');
+      const shine=clamp((sin(time*2.7)+sin(time*1.7)-1.44)*2);
+      if(shine)star(...pt(.261,-.87),shine*15,'#fffde2',.2);
+      const streak=[];
+      for(let j=0;j<20;j++)streak.push(...pt(.233+j*.012,-1.17-.09*sin(j*.1)));
+      line(streak,'#fffae078',2);
+      for(let i=0;i<4;i++) {
+        const a=-1.38+.09*i;
+        oval(...pt(.585-.09*i,a),1.4,2.4,'#fffce355');
+      }
     }
     face(p,.124*sin(turn),time,look,action,song);
     end();
@@ -230,6 +247,10 @@
     c.beginPath(); c.ellipse(0,-h,rim,rim*pitch,0,PI*.56,PI*1.21);
     c.strokeStyle='#fff9d3e6'; c.lineWidth=lip*.32;c.stroke();
     oval(rim*.35,-h-rim*pitch,lip,lip*.12,'#fff9d9');
+    if(!small){
+      const glint=clamp((cos(time*2.4)-.91)*11.2);
+      if(glint)star(-rim*.68,-h+rim*pitch*.73,glint*13,'#fffbd9',.29);
+    }
     end();
   }
   Object.assign(W,{drawPot,pitch,pos});

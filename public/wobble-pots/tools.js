@@ -24,7 +24,7 @@
   }
   function badge(id,r,state,t) {
     const {mute,lang,choir}=state;
-    const small=r<=31, green=id==='save', orange=id==='music'||id==='surprise';
+    const green=id==='save', orange=id==='music'||id==='surprise';
     const a=green?'#41cc8b':orange?'#ffcd42':'#fff9d8',
       b=green?'#008275':orange?'#f67b2f':'#ffce87',
       edge=green?'#116052':orange?'#b74822':'#be6c36';
@@ -109,6 +109,7 @@
   function brushes(x,y,k,t,hit) {
     begin(x,y,0,k);
     shade(14,3,97,26,.42);
+    oval(0,-99,56,15,'#713323','#f8bd5e',5);
     for(let i=0;i<5;i++){
       const n=[0,2,1,3,4][i];
       begin(0,-32,(i-2)*.215+hit*.3*sin(t*11+i),1,[.93,1.09,.82,1,.87][i]);
@@ -120,8 +121,9 @@
       oval(-4,-192,2,6,'#fff4c489',null,0,.4);end();
     }
     path('M-54 -99L-43 -11Q-42 9 0 9Q42 9 43 -11L54 -99Z',grad(-54,0,54,0,'#c64925','#ff9e38','#e55228','#ac3222'));
-    oval(0,-99,57,14,'#ffcc6a');
+    path('M-54 -99 Q0 -76 54 -99 V-86 H-54Z','#f3ac4e');
     path('M-57 -99Q0 -81 57 -99L56 -87Q0 -66 -56 -87Z','#ed7330');
+    path('M-56 -100Q0 -79 56 -100',null,'#ffcb71',5);
     path('M-47 -27Q0 -12 47 -27',null,cream,4);
     for(let i=-1;i<=1;i++)bloom(i*35,-48-Math.abs(i)*3,i?11:18,cream,'#ffc01b',6);
     end();

@@ -43,7 +43,7 @@
     const mr=tall?38:34;
     add('music',shelfX+shelfW-mr,shelfY+(rows-1)*156+51,mr);
     const capY=tall?52:50;
-    const r=tall?30:24;
+    const r=tall?30:clamp(17/S,24,34);
     ['reset','sound','lang'].forEach((id,i)=>add(id,X-24-r-(2-i)*(r*2+12),r+18,r));
     return {S,X,Y,x,y,k,tall,winX,winY,winW,winH,wall,skyX,skyY,shelfX,shelfY,shelfW,
       slots,rows,cols,buttons,capY,g,toolX,brushX,brush,snailX,snailY,items:Object.fromEntries(buttons.map(b=>[b.id,b]))};
@@ -212,6 +212,43 @@
     }
     path('M-.12 .2Q0 .39 .12 .2',null,'#aa4a28',.055);end();
   }
+  function sky(L,t,rain,gleam) {
+    const {winX:x,winY:y,winW:w,winH:h}=L;
+    begin();c.clip(frame(x,y,w,h,0));
+    if(rain>0) {
+      begin(x+w*.49,y+h*.727,0,w/400,h/410);
+      c.globalAlpha=rain*.81;
+      for(let i=0;i<6;i++) {
+        c.beginPath();c.arc(0,0,180-9*i,PI+.06,PI+.06+(PI-.12)*rain);
+        c.strokeStyle=['#fa6947','#ffab49','#fff783','#87d373','#4eb4ec','#bc88e5'][i];c.lineWidth=9.6;c.stroke();
+      }
+      end();
+    }
+    for(let i=0;i<3;i++){
+      const f=((t*.047+.62+i*.067)%1.3)-.14;
+      begin(x+w*f,y+h*(.456+.035*sin(t*.71+i*4)),.1,min(1,w/380));
+      const u=-7+5*sin(5*t+i);
+      path('M-13 '+u+'Q-3 -5 0 0Q3 -6 15 '+u,null,'#3b817997',2.4);end();
+    }
+    end();
+    begin();
+    const glowTime=gleam||0;
+    for(let i=0;i<25;i++){
+      const q=t*.29+i*2.7;
+      const a=x+w*(.51+.61*sin(q*.28+12*i)),
+        b=y+h*((.8+i*7.75+t*.035)%1.16);
+      const power=clamp(sin(q)+.21);
+      c.globalAlpha=.73*power;
+      if(i%4||power<.8)dot(a,b,1.8*power,'#fff9c1');
+      else star(a,b,5.9*power,'#fff8cd',q);
+    }
+    c.globalAlpha=1;
+    if(glowTime){
+      const size=glowTime*max(w,h)*1.6;
+      dot(L.skyX,L.skyY,size,glow(L.skyX,L.skyY,size,'#fff3a243','#fff6ae00'));
+    }
+    end();
+  }
   function wheel(L,turn,kick) {
     const {x,y,k}=L;
     begin(x,y,0,k);
@@ -240,5 +277,5 @@
     }
     end();end();
   }
-  Object.assign(W,{layout,background,wheel,sun});
+  Object.assign(W,{layout,background,wheel,sun,sky});
 })(Pots);
