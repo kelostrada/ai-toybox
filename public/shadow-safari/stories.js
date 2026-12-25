@@ -2,7 +2,7 @@
    Blocking is in a 590 x 350 proscenium. A third friend joins a game of catch. */
 (() => {
   'use strict';
-  const { PI, TAU, sin, cos, abs, min, max, mix, clamp, smooth, bounce }=Fort;
+  const { PI, TAU, sin, cos, abs, min, smooth, bounce }=Fort;
   const lines={
     '01':['Catch the carrot!','Łap marchewkę!'],
     '02':['One cup, two noses.','Dwa nosy, jedna filiżanka.'],
@@ -29,7 +29,7 @@
     const set=(id,X,Y,k,flip=false,lean=0)=>positions[id]={X:x+X*s,Y:y+Y*s,k:k*s,flip,lean};
     const ids=cast.map(a=>a.id).sort();
     const flight=abs(sin(a)),wide=key==='moon';
-    let X=-76*cos(a),Y=-19-97*flight,rotate=sin(a)*.58;
+    let X=-76*cos(a),Y=-19-79*flight,rotate=sin(a)*.58;
     if(wide) {
       ids.forEach((id,i)=>set(id,(i-1)*191,43-abs(sin(a+i)) * 14,.49,i===2,.06*cos(a+i)));
       X=-142*cos(a);Y=-45-70*flight;
@@ -73,8 +73,8 @@
     return {s,x,y,X,Y,positions,key,rotate,age,bump,a};
   };
   Fort.sceneProp=(p,act,things,story,front)=>{
-    const {c,place,end,oval,line,path,star,box,glow,ramp}=p;
-    const {s,x,y,key,rotate,X,Y,age,bump,a,lift,flight}=act;
+    const {c,place,end,oval,line,path,star,box,glow}=p;
+    const {s,x,y,key,rotate,X,Y,age,bump,a}=act;
     const plum='#482344',gold='#ffd664',rose='#ee6848',pool='#25878d';
     if(key==='14')return;
     place(x,y,0,s);

@@ -4,7 +4,7 @@
   'use strict';
   const { PI, TAU, sin, cos, abs, clamp, min, max, hypot, mix, smooth, bounce, foley }=Fort;
   Fort.corners=(p,scatter,say)=>{
-    const { c, path, line, oval, star, place, end, glow, ramp }=p;
+    const { c, path, line, oval, star, place, end, ramp }=p;
     const thread='#ffe891',floss='#f5b556',blue='#121331',ink='#44223d';
     const trails=[],tucks=[];
     let mouse=null,next=0,lastDab=-1,switches=0,rain=-10,flock=[],flit=0,mode=0;

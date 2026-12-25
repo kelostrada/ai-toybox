@@ -3,7 +3,7 @@
   const { pen, PI, TAU, sin, cos, abs, atan2, exp, hypot, min, max, mix, clamp, smooth, bounce, seed, foley }=Fort;
   const $=id=>document.getElementById(id);
   const c=$('show').getContext('2d',{alpha:false}), p=pen(c), things=Fort.objects();
-  const { path, line, oval, box, star, place, end, glow, ramp, radial }=p;
+  const { path, line, oval, star, place, end, glow, ramp }=p;
   const actions=[
     ['A comb with a grin!','Grzebień z uśmiechem!','Say aaah!','Powiedz aaa!','King of the sock drawer.','Król szuflady ze skarpetkami.'],
     ['A sock with two ears!','Skarpetka z uszami!','Someone packed a carrot.','Ktoś spakował marchewkę.','Look at those ears go!','Ależ te uszy latają!'],
@@ -21,7 +21,8 @@
   let lang=/^pl/i.test(new URLSearchParams(location.search).get('lang')||recall('lang')||navigator.language)?1:0;
   let muted=recall('mute')==='1', caption=intro, t=0, L,scene,cast=[],focus=2,beam,gesture,particles=[],march=null,last=0;
   const corners=Fort.corners(p,scatter,say);
-  let story=null,preview=true;
+  const quietMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  let story=null,preview=true,flashAngle=null;
   let moth={x:0,y:0,hit:-20}, torchHit=-3, count=0;
   const taps=names.map(()=>-9), tricks=names.map(()=>0);
   const dust=Array.from({length:80},(_,i)=>{const r=seed(i*512);return [r(),r(),r(),r()];});
@@ -47,7 +48,8 @@
     const spots=names.map((_,i)=>{
       const [x,y]=small?[[.18,.676],[.32,.81],[.50,.675],[.82,.676],[.68,.81]][i]:
         [[.124,.804],[.308,.79],[.5,.779],[.688,.783],[.867,.795]][i];
-      const px=W/2+(x-.5)*min(W,small?W:2050);
+      const roomForDrum=!small && h<480 && i===4?W*.025:0;
+      const px=W/2+(x-.5)*min(W,small?W:2050)-roomForDrum;
       const el=$('thing'+i);
       Object.assign(el.style,{left:(px-97*scale)*unit+'px',top:(y*H-73*scale)*unit+'px',width:194*scale*unit+'px',height:146*scale*unit+'px'});
       return {x:px,y:y*H};
@@ -60,10 +62,10 @@
     cast.forEach(a=>a.x=null);
   }
   function actor(id,age=0) {
-    return {id,born:t-age,hit:t-age,act:tricks[id]%3,x:null,y:null,s:0};
+    return {id,born:t-age,hit:t-age,act:tricks[id]%3,x:null,y:null,s:0,lean:0,velocity:0};
   }
   function reset(open=false) {
-    story=null;preview=open;corners.reset(t);
+    story=null;preview=open;flashAngle=null;corners.reset(t);
     scene.bulbs.forEach(v=>{v.wave=v.hit=-12;});
     scene.cords.forEach(v=>v.hit=-12);
     tricks.fill(0);taps.fill(-9);cast=open?[actor(2,4)]:[];
@@ -93,12 +95,13 @@
     if(preview && !fromShadow) cast=[];
     preview=false;
     const a=cast.find(o=>o.id===id);
-    focus=id;
+    const lastFriend=focus;focus=id;
     if(a) {
       if(again) a.act=(++tricks[id])%3;
       a.hit=t;
     } else {
-      if(cast.length===3) cast.shift();
+      // A fourth guest gets a turn with the last friend you touched.
+      if(cast.length===3) cast=cast.filter(o=>o.id===lastFriend);
       cast.push(actor(id));
       story=cast.length>1 ? Fort.pair(cast,t):null;
     }
@@ -107,8 +110,8 @@
     else say(...actions[id].slice(j,j+2));
     taps[id]=t;
     const spot=L.spots[id];
-    beam.X=.5+(spot.x/L.W-.5)*.24;beam.Y=.5;
-    scatter(spot.x,spot.y-35,12);
+    if(!fromShadow) {beam.X=.5+(spot.x/L.W-.5)*.24;beam.Y=.5;}
+    scatter(spot.x,spot.y-35,12,['star','puff','heart','bubble','star'][id]);
     if(a && a.x!=null) scatter(a.x,a.y-23,13,id===2?'bubble':'star');
     foley.effect(id,j/2,spot.x/L.W);
   }
@@ -157,7 +160,7 @@
       moth.hit=t;scatter(x,y,18,'heart');foley.effect('flit');say('Tickly wings!','Skrzydełka łaskoczą!');return;
     }
     if(corners.hit(x,y,t,L,scene,false))return;
-    if(story?.token && !['14','24','34'].includes(story.key)) {
+    if(story?.token && ['01','02','03','04','13','23','moon'].includes(story.key)) {
       const o=story.token;
       if(hypot(x-o.x,y-o.y)<max(o.r,42)) {
         story.hit=t;story.spinAt=t-story.start;
@@ -245,12 +248,20 @@
     }
     c.globalAlpha=1;
   }
-  function friends(dt,bx,by,r) {
-    const {W,H,base,mid,top,small}=L;
-    const many=cast.length,beat=t*9.817, span=base-top;
+  function friends(dt,bx,by) {
+    const {W,base,mid,top,small}=L;
+    const span=base-top;
     const age=march?t-march.start:0;
+    const beat=(march?age:t)*PI/.32;
+    const lineUp=smooth(5.35,6.45,age),fold=smooth(7.54,8.48,age);
+    const bow=sin(PI*smooth(6.43,7.53,age));
     if(march && Math.floor(age/.32)>march.step) {
       const i=++march.step;
+      if(i===20) {
+        say('A bow, please!','Ukłon, proszę!');
+        scene.bulbs.forEach((v,j)=>v.wave=t+j*.053);
+        for(const x of [.28,.5,.72]) scatter(W*x,mid-109,9,'heart');
+      }
       if(i<26){
         const id=i%5; taps[id]=t;
         if(i%2===0)foley.effect('tap');else foley.effect('lamp',id);
@@ -272,10 +283,17 @@
       const pose=play?.positions[a.id];
       if(pose) ({k,X,Y}=pose);
       if(march) {
-        const pos=((i*1.2+age*.82)%6-1)/4.2;
-        if(a.x!=null && a.x-pos*W>W*.65) a.x=pos*W;
-        k=min(span/390,W/1160);
-        X=pos*W; Y=mid+span*.096+sin(t*3+i*1.3)*41-abs(sin(beat))*.08*span;
+        const pos=((i*1.2+min(age,5.47)*.82)%6-1)/4.2;
+        if(!lineUp&&a.x!=null && a.x-pos*W>W*.65) a.x=pos*W;
+        // The last two bars line up for a bow. In portrait they gather
+        // in two rows, over the corresponding objects in the quilt.
+        const slot=small?mix(W*.5,L.spots[i].x,.764):W*.5+(i-2)*min(W*.155,span*.7);
+        const row=small?mid+((i===1||i===4)?.17:-.13)*span:mid+cos(i*PI)*span*.09;
+        k=mix(min(span/393,W/1160),min(span/482,W/(small?1460:1970)),lineUp);
+        X=mix(pos*W,slot,lineUp);
+        Y=mix(mid+span*.096+sin(t*3+i*1.3)*41-abs(sin(beat))*.08*span,row+23*bow,lineUp);
+        X=mix(X,L.spots[i].x,fold);Y=mix(Y,base-12,fold);
+        k=mix(k,.35*L.scale,fold);
       } else if(!pose) {
         k*=[.95,.83,.97,.94,.98][a.id];
         const gutter=min(W*.15,213);
@@ -285,28 +303,35 @@
       }
       const elapsed=t-a.hit, life=t-a.born;
       const wig=bounce(elapsed,14,2.8),u=smooth(0,.35,elapsed)*(1-smooth(1.05,1.78,elapsed));
-      const m=smooth(.28,1.05,life)*(march?1-smooth(7.7,8.5,age):1);
+      const m=smooth(.28,1.05,life)*(march?1-smooth(7.4,8.29,age):1);
       const n=1-exp(-dt*9);
       if(a.x==null){
-        const fresh=life<.2 && !march;
+        const fresh=life<.2 && !march && !quietMotion.matches;
         a.x=fresh?mix(X,L.spots[a.id].x,.51):X;
         a.y=fresh?base-k*76:Y;
         a.s=k*(fresh?.49:1);
       }
+      // The top hinge lags a quick sweep. Weight, drag and spring differ
+      // between the heavy cup and the long, flexible whisk and sock.
+      const bend=[.8,1.35,.67,1.22,.91][a.id];
+      const force=clamp((X-a.x)/110,-1,1);
+      a.velocity+=(force*15*bend-a.lean*89/bend-a.velocity*9)*dt;
+      a.lean=clamp(a.lean+a.velocity*dt,-.21,.21);
       a.x=mix(a.x,X,n);a.y=mix(a.y,Y,n);a.s=mix(a.s,k,n);
       const s=a.s*(1+.07*wig),jump=abs(wig)*13+(a.id===1?27:13)*u;
-      const walk=march?1:gesture?.over===-1?.74:.13;
+      const walk=march?1-lineUp:gesture?.over===-1?.74:.13;
       const y=a.y+s*(3*cos(3*t+a.id)-jump);
-      const tilt=(beam.x-.5)*.37+.04*sin(t*2+i)+.10*wig+(pose?.lean||0);
+      const inertia=quietMotion.matches?0:a.lean;
+      const tilt=(beam.x-.5)*.37+.04*sin(t*2+i)+.10*wig+(pose?.lean||0)+inertia+.25*bow;
       const dir=pose?.flip?-1:1;
 
       glow(a.x,y+[85,116,112,102,97][a.id]*s,125*s,13*s,'#5b222966','#64212a00');
       place(a.x,y,tilt,dir*s*(1-wig*.08),s*(1+wig*.12));
       const look=story?.token||moth;
       const toMoth=dir*(look.x-a.x)/s;
-      if(march)c.globalAlpha=1-smooth(8.42,9,age);
-      c.shadowColor='#531c427d';c.shadowBlur=6*L.d*s;c.shadowOffsetX=4*L.d*(.5-beam.x);c.shadowOffsetY=3*L.d;
-      Fort.puppet(c,a.id,{m,t,u,wig,act:a.act,walk,beat,lookX:clamp(toMoth/160,-1,1),lookY:clamp((look.y-y)/(s*160),-1,1),blink:(t*1.12+i*1.8)%4.8<.14,squint:wig<-.28});
+      if(march)c.globalAlpha=1-smooth(8.28,8.78,age);
+      c.shadowColor='#531c427d';c.shadowBlur=(3+8*beam.y)*L.d*s;c.shadowOffsetX=10*L.d*(.5-beam.x);c.shadowOffsetY=3*L.d;
+      Fort.puppet(c,a.id,{m,t,u,wig,act:a.act,walk,beat,drag:inertia,lookX:clamp(toMoth/160,-1,1),lookY:clamp((look.y-y)/(s*160),-1,1),blink:(t*1.12+i*1.8)%4.8<.14,squint:wig<-.28||bow>.48});
       c.shadowColor='transparent';
       if(a.id===2 && m>.5 && !march && !story) {
         for(let j=0;j<8;j++){
@@ -322,6 +347,13 @@
       end();
     });
     if(play) Fort.sceneProp(p,play,things,story,true);
+    if(march&&age>=8.56&&!march.finish) {
+      march.finish=true;
+      for(const [j,o] of L.spots.entries()) {
+        scatter(o.x,o.y-26,9);taps[j]=t;
+      }
+      foley.effect('flit');
+    }
     if(march&&age>=9) {reset();say('All tucked in.','Wszyscy pod kocykiem.');}
   }
   function frame(now) {
@@ -341,29 +373,62 @@
     glow(bx,by,r*1.04,r,'#fff6bfdb',[.64,'#ffedabcf'],[.885,'#ffe085ab'],[.936,'#ffe59680'],[.965,'#ffd48434'],'#ffb54400');
     if(cast.length>1) glow(W*.5,mid,W*.54,r*1.20,'#fff6b8bf','#ffe88795','#ffe49700');
     corners.folds(t,L);
-    friends(dt,bx,by,r);
+    friends(dt,bx,by);
     corners.guest(t,L);
     c.drawImage(scene.front,0,0,W,H);
     Fort.trim(p,scene,t,march);
-    const rot=atan2(bx-tx,ty-by),len=hypot(tx-bx,ty-by);
+    const pick=L.spots[focus];
+    const contact=pick && !gesture?.moved?1-smooth(.22,.96,t-taps[focus]):0;
+    const ax=mix(bx,pick?.x??bx,contact),ay=mix(by,pick?.y??by,contact);
+    const targetAngle=atan2(ax-tx,ty-ay);
+    if(flashAngle===null)flashAngle=targetAngle;
+    flashAngle=mix(flashAngle,targetAngle,1-exp(-dt*17));
+    const rot=flashAngle,len=hypot(tx-ax,ty-ay);
     place(tx,ty,rot);
-    const width=r*.91;
+    const width=mix(r*.91,70*scale,contact);
     path('M-42 0 L-'+width+' -'+len+' H'+width+' L42 0Z',ramp(0,0,0,-len,'#ffed9ebd','#ffcd5629','#ffdd7800'));
     end();
+    if(contact>0){
+      // A second cone grows from the object onto the sheet as its shadow forms.
+      const shade=cast.find(a=>a.id===focus);
+      if(shade) {
+        const far=hypot(shade.x-pick.x,pick.y-shade.y);
+        place(pick.x,pick.y,atan2(shade.x-pick.x,pick.y-shade.y));
+        c.globalAlpha=contact;
+        path('M-54 0 L-142 -'+far+' H142 L54 0Z',ramp(0,0,0,-far,'#fff2a1ac','#ffdb882b','#ffdd7800'));
+        for(let j=0;j<12;j++) {
+          const f=((t-taps[focus])*1.9+j*.083)%1;
+          star(sin(j*22.2)*(48+66*f),-f*far,sin(PI*f)*7,'#fff8cd',4,t+j,.31);
+        }
+        end();
+      }
+    }
     extras(bx,by,r);
     L.spots.forEach(({x,y},i)=>{
       const action=t-taps[i], w=bounce(action,16,3.8);
       const selected=i===focus;
+      const inPlay=cast.some(a=>a.id===i);
+      if(inPlay && !selected && !march) glow(x,y,130*scale,87*scale,'#ffd2656b','#ff883300');
       glow(x,y+17,153*scale,110*scale,selected?'#ffcd57b0':'#ffb9493d','#ea713800');
       glow(x,y+48*scale,111*scale,25*scale,'#080629e6','#0c062988','#0e061f00');
       const s=scale*(1+.12*w+(selected?.062:0));
-      place(x,y-(selected?8+3*sin(t*3):0)-abs(w)*19,w*.37,s);
+      const unroll=i===4?bounce(action,7,2.1):0;
+      place(x+unroll*31*scale,y-(selected?8+3*sin(t*3):0)-abs(w)*19,w*.37+unroll*.57,s);
       c.shadowColor='#170c29ce';c.shadowBlur=9*d;c.shadowOffsetY=8*d;
-      c.drawImage(things[i],-126,-91,252,182);end();
+      c.drawImage(things[i],-126,-91,252,182);
+      c.shadowColor='transparent';
+      if(action<1.6 && !march) Fort.fidget(p,i,action);
+      end();
       if(selected) {
         for(let j=0;j<3;j++) star(x+(j-1)*79*scale,y+(-69+11*sin(t*4+j))*scale,scale*(6+4*sin(t*3+j)),'#fff1a7',4,t*.23,.32);
       }
     });
+    if(!march && !gesture && !cast.length) {
+      const o=L.spots[Math.floor(t*.6)%5];
+      const pulse=sin(PI*((t*.6)%1));
+      glow(o.x,o.y,112*scale,103*scale,'#ffec9255','#ffbd4300');
+      star(o.x,o.y-69*scale,17*pulse,'#fffabf',4,t,.33);
+    }
     if(gesture && !gesture.moved && gesture.target>=0 && t-gesture.start>.17) {
       const age=t-gesture.start;
       c.beginPath(); c.arc(gesture.x,gesture.y,49,-PI/2,-PI/2+TAU*(age-.17)/.48);

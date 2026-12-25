@@ -1,10 +1,10 @@
 /* Painted foreground pieces. Object space is roughly 170 by 120. */
 (() => {
   'use strict';
-  const { pen, PI, sin, cos, bounce, paper, min, max }=Fort;
+  const { pen, cos, paper }=Fort;
   const gold='#ffdc79', bright='#fff0b4', rim='#351934';
   function paint(p,id) {
-    const { c, path, line, oval, star, place, end, box, ramp, radial, glow }=p;
+    const { c, path, line, oval, star, place, end, box, ramp, radial }=p;
     const metal=ramp(-58,-42,63,38,'#f3a347','#fffed6','#eab562','#a85831','#fff9b8');
     if(id===0) {
       place(0,0,-.17);
@@ -111,7 +111,7 @@
     return g.canvas;
   });
   Fort.torch = (p,x,y,r,s,pop) => {
-    const { line, oval, path, box, ramp, radial, place, end, glow, star }=p;
+    const { oval, path, box, ramp, radial, place, end, glow }=p;
     place(x,y,r,s);
     const brass=ramp(-46,0,46,0,'#633147','#d06c36','#ffcd68','#ffffa8','#d57c2c','#772b43');
     box(-30,34,60,205,15,ramp(-30,0,30,0,'#111936','#155776','#31a3a6','#194469','#181738'),rim,4);
@@ -127,3 +127,45 @@
     end();
   };
 })();
+
+// A small, different answer in the physical object as well as in its shadow.
+Fort.fidget = (p,id,t) => {
+  const { c, place, end, star, line, oval, path }=p;
+  const { sin, cos, PI, smooth }=Fort;
+  c.globalAlpha=1-smooth(.82,1.6,t);
+  if(id===0) {
+    place(0,0,-.17);
+    for(let i=0;i<15;i++){
+      const n=t*3-i*.053;
+      if(n>0&&n<1) {
+        const s=sin(PI*n),x=i*10.6-74;
+        line('M'+x+' 7 l'+(4*s)+' -43','#fff8a0',2.4);
+        star(x+4*s,-44-13*s,s*8,'#fff6a9',4,n,.33);
+      }
+    }
+    end();
+  } else if(id===1) {
+    for(let j of [-1,1]){
+      place(j*12,-42,-.22+j*(.4+.12*sin(14*t)),1,sin(PI*t/1.6));
+      oval(0,-29,9,32,'#ffdca1',0,'#452042',2.8);
+      oval(0,-28,4,22,'#f67961');end();
+    }
+  } else if(id===2) {
+    for(let i=0;i<3;i++){
+      const u=(t+i*.35)%1;
+      place(i*21-29+sin(t*5+i)*8,-47-73*u,.23*sin(t*4+i),8*sin(u*PI));
+      path('M0 1 Q-2 -.8 -.8 -1 Q-.3 -1 0 -.5 C1 -1.6 2 -.6 0 1','#fff9d8');end();
+    }
+  } else if(id===3) {
+    for(let i=0;i<7;i++){
+      const u=(t*.86+i*.154)%1,x=43+34*cos(i*17)+12*sin(t*5+i),y=-22-u*116,r=(8+i)*sin(PI*u);
+      oval(x,y,r,r,'#e1fff93b',0,'#fff9c5',1.8);
+      oval(x-r*.32,y-r*.41,r*.18,r*.16,'#fff9c2');
+    }
+  } else {
+    place(-7,-3,-t*3,.74);
+    const yarn='M11 -47 C72 -14 40 56 -11 43 S-52 -47 -3 -28 S12 39 -5 11';
+    line(yarn,'#ffbf6f',4);
+    star(11,-47,11,'#fff6af',5,t*6);end();
+  }
+};

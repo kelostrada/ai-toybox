@@ -2,7 +2,7 @@
    Work in a separate alpha mask so pinholes really do let the light through. */
 (() => {
   'use strict';
-  const { sin, cos, PI, abs, max, min, mix, smooth, bounce, paper, pen } = Fort;
+  const { sin, cos, PI, abs, max, mix, smooth, paper, pen } = Fort;
   const sheet = paper(880,720);
   const { c, path, line, oval, box, star, place, end, ramp } = pen(sheet);
   const ink = '#281831';
@@ -43,7 +43,7 @@
     const { m,t,u,wig,act,beat,walk }=a;
     const flap=sin(2.4*t), blow=act===0?u:0, balance=act===1?u:0;
     place(-12,10+12*(1-m),-.05*walk*sin(beat)-.08*balance);
-    place(-91,0,.28*flap+.75*wig,m);
+    place(-91,0,-a.drag*1.9+.28*flap+.75*wig,m);
     line('M0 0 Q-38 2 -41 37 T-59 70',ink,5);
     path('M-52 62 Q-76 60 -70 87 Q-63 81 -57 80 Q-48 77 -52 62',ink); end();
     feet(a,[-73,-35,27,64],39,30,65);
@@ -74,7 +74,7 @@
     snip('M20 -34 Q26 -39 31 -34',2.6);
     for(let i=0;i<3;i++) pin(10+i*5,3+i%2*4,1.45);
     end();
-    place(-15,-29,.1*flap-.17*wig, (.95+.075*flap+.15*u)*m,m);
+    place(-15,-29,-a.drag+.1*flap-.17*wig, (.95+.075*flap+.15*u)*m,m);
     const ear='M0 6 C-43 -72 -127 -6 -79 49 Q-74 76 -50 77 Q-5 110 0 6Z';
     path(ear,ink); snip(ear,3.3);
     snip('M-73 47 Q-66 59 -56 58 M-48 68 Q-41 72 -35 70',2);
@@ -86,7 +86,7 @@
   function crocodile(a) {
     const {m,t,u,act,wig}=a;
     place(0,10,0,.98);
-    place(-92,0,.27*sin(t*3)+.36*wig-.5*u,m);
+    place(-92,0,-a.drag*1.43+.27*sin(t*3)+.36*wig-.5*u,m);
     path('M10 -23 C-36 -30 -96 -14 -104 -78 Q-125 -64 -108 -15 Q-89 33 8 40Z',ink);
     for(let i=0;i<4;i++) star(-31-i*20,-18-i*i*1.6,10,ink,3,-i*.17);
     end();
@@ -137,7 +137,7 @@
     snip('M-41 57 Q-6 28 -3 77 L14 76',3);
     place(10,-36,.05*sin(t*4)+.14*wig+.18*u);
     for(const j of [-1,1]) {
-      place(j*19,-24,.24*j-.12+.11*sin(t*3+j)+wig*.4*j+(act===2?.8*u*j:0));
+      place(j*19,-24,.24*j-.12-a.drag*1.7+.11*sin(t*3+j)+wig*.4*j+(act===2?.8*u*j:0));
       oval(0,-40,18,61,ink); cut(()=>oval(0,-50,8,40,ink)); end();
     }
     oval(0,0,57,51,ink); oval(22,15,47,32,ink);
@@ -162,7 +162,7 @@
     // The same loops rotate about the ferrule.
     for(let i=-6;i<=6;i++){
       const bend=1+u*.06*sin(t*9+i*.9);
-      place(0,0,i*(.054+.184*fan)+.02*sin(t*2+i)*m,.86+.18*fan,bend);
+      place(0,0,i*(.054+.184*fan)-a.drag*abs(i)*.08+.02*sin(t*2+i)*m,.86+.18*fan,bend);
       const h=140+12*cos(i*.4)+fan*8;
       const plume='M0 0 Q-31 -'+h+' 0 -'+h+' Q31 -'+h+' 0 0Z';
       path(plume,m>.32?ink:null,ink,3+3*m);
@@ -199,7 +199,7 @@
     place(103,-21,.12*sin(t*3)+.18*wig);
     oval(0,-24,36,47,ink);
     for (let j of [-1,1]) {
-      place(j*17,-49,j*.25+sin(t*4+j)*.16+wig*.36+(act===1?j*u*.68:0),1,1-.35*u*j);
+      place(j*17,-49,j*.25-a.drag*1.9+sin(t*4+j)*.16+wig*.36+(act===1?j*u*.68:0),1,1-.35*u*j);
       line('M0 0 L0 -48',ink,7); oval(0,-49,17,17,ink);
       eye(1,-50,10,a); end();
     }

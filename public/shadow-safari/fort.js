@@ -2,7 +2,7 @@
    All the broad folds and the tiny threads share the same picture space. */
 (() => {
   'use strict';
-  const { pen, paper, PI, TAU, sin, cos, max, min, seed, mix, clamp, bounce }=Fort;
+  const { pen, paper, PI, sin, cos, min, seed, mix, bounce }=Fort;
   function weave(c,w,h,amount) {
     const p=paper(192,192), img=p.createImageData(192,192), rand=seed(721);
     for(let i=0; i<192**2; i++) {
@@ -20,7 +20,7 @@
     const rand=seed(19), bulbs=[], cords=[];
     for(const c of [back,front]) c.scale(d,d);
     {
-      const { c, glow, line, path, ramp, radial, place, end, oval, star }=pen(back);
+      const { c, glow, line, path, ramp, place, end, oval, star }=pen(back);
       c.fillStyle=ramp(0,0,0,base,'#3b1a3c','#984359','#d27352','#ef9956','#844252');
       c.fillRect(0,0,W,H);
       glow(W*.5,base*.57,W*.53,H*.58,'#ffdc86','#ffc568cc','#f3954b6b','#ff945000');
@@ -67,7 +67,7 @@
       glow(W*.5,base*.52,W*.66,base*.68,'#52163000','#52163000','#41143c39','#190d33bd');
       weave(c,W,H,40);
     }
-    const { c, glow, path, line, oval, ramp, radial, box, star, place, end }=pen(front);
+    const { c, glow, path, line, ramp, radial, star, place, end }=pen(front);
     function stitch(p,col,weight=1.5,dash=6,space=5) {
       c.setLineDash([dash,space]); line(p,col,weight); c.setLineDash([]);
     }
@@ -144,9 +144,9 @@
     }
     c.restore();
     const arc=x=>top*(.43+.58*sin(x*PI)+.17*sin(3*PI*x));
-    let canopy='M0 -4';
+    let canopy='M-26 -45 L-26 12';
     for(let i=0;i<=120;i++) canopy+=' L'+W*i/120+' '+arc(i/120);
-    canopy+=' L'+W+' -4Z';
+    canopy+=' L'+(W+26)+' 12 V-45Z';
     c.shadowColor='#210d32dc'; c.shadowBlur=d*27; c.shadowOffsetY=12*d;
     path(canopy,ramp(0,0,0,top,'#0d0e25','#131b3c','#33366c','#414372'));
     c.shadowColor='transparent';c.shadowOffsetY=0;
