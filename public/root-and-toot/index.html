@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#4abde6">
+  <title>Root &amp; Toot</title>
+  <meta name="description" content="Draw tunnels, tickle a mole with a raindrop and grow your very own brass band. A little musical garden in English and Polish.">
+  <meta property="og:image" content="https://api.kelostrada.pl/ai/toybox/root-and-toot.webp?v=sprout1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%2374be42' d='M25 22Q-7 -4 12 3L22 12Q26 -8 29 9Q54 0 25 22'/%3E%3Cpath fill='%23f53555' d='M24 45C-14 16 21 9 23 16C44 6 50 32 24 45'/%3E%3Ccircle cx='17' cy='26' r='3'/%3E%3Ccircle cx='31' cy='26' r='3'/%3E%3C/svg%3E">
+  <style>
+    *{box-sizing:border-box}
+    html,body {margin:0;overscroll-behavior:none;overflow:hidden;height:100%;user-select:none;-webkit-user-select:none;touch-action:none;background:#452338;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+    canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+    footer{position:fixed;bottom:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px max(2vw,env(safe-area-inset-right)) max(2vh,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left));pointer-events:none;color:#fff4cd;text-shadow:0 2px 3px #241126}
+    h1 {font:bold italic clamp(21px,2.65vw,44px)/1 Georgia,serif;letter-spacing:-.05em;white-space:nowrap;margin:0;transform:rotate(-3deg)}
+    h1 i {color:#ffd048}
+    #words{font:600 clamp(14px,1.52vw,22px)/1.16 'Avenir Next','Trebuchet MS',system-ui,sans-serif;text-align:center;text-wrap:balance}
+    .arrive{animation:hop .32s ease-out}
+    @keyframes hop {from{opacity:.38; transform:translateY(4px)}}
+    nav{display:flex;gap:clamp(7px,.9vw,13px);pointer-events:auto}
+    button{display:grid;place-items:center;cursor:pointer;color:#582331;width:clamp(43px,6.1vh,60px);aspect-ratio:1;border:2px solid #fff9d4;background:linear-gradient(#fff9d5,#ffd696);box-shadow:0 3px 0 #b46640,0 5px 8px #180d21a6;font:bold 17px 'Trebuchet MS',system-ui,sans-serif;border-radius:50%;padding:0;touch-action:manipulation}
+    button:active{transform:translateY(3px);box-shadow:none}
+    button:focus-visible{outline:3px solid #6be6ff;outline-offset:3px}
+    svg{width:63%;height:63%;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+    #surprise{background:linear-gradient(#ffee6d,#ffac16);border-color:#fff076}
+    #sound[aria-pressed=false] .quiet,#sound[aria-pressed=true] .loud{display:none}
+    @media(max-width:850px) and (orientation:landscape),(max-height:520px){h1{display:none}button{width:36px;font-size:14px}footer{padding-bottom:max(9px,calc(env(safe-area-inset-bottom)*.55))}#words{font-size:clamp(12px,1.84vw,16px)}}
+    @media(max-aspect-ratio:1/1){footer{display:grid;grid-template-columns:1fr auto;gap:1.55vh 5px;padding:0 4vw max(2.1vh,env(safe-area-inset-bottom))}h1{display:block;font-size:clamp(19px,6vw,32px)} #words{grid-column:1/-1;grid-row:1;font-size:clamp(14px,3.8vw,22px)}button{width:clamp(39px,10.8vw,55px)}}
+    @media(max-width:365px) and (orientation:portrait){h1{display:none}nav{grid-column:1/-1;justify-self:center;gap:15px}}
+    @media(prefers-reduced-motion:reduce){.arrive{animation:none}}
+  </style>
+</head>
+<body>
+  <canvas id="garden" aria-label="Root & Toot"></canvas>
+  <footer>
+    <h1>Root <i>&amp;</i> Toot</h1>
+    <div id="words" role="status" aria-live="polite"></div>
+    <nav>
+      <button id="surprise"><svg viewBox="0 0 28 28"><path d="M12 5Q12 15 3 16Q12 16 12 25Q13 16 21 16Q13 15 12 5" fill="#fffadc"/><path d="M21 2v8m-4-4h8M5 5v3M3.5 6.5h3"/></svg></button>
+      <button id="sound" aria-pressed="false"><svg viewBox="0 0 28 28"><path d="M3 10h5l7-6v20l-7-6H3Z" fill="currentColor"/><path class="loud" d="M19 10q4 4 0 8M22 6q8 8 0 16"/><path class="quiet" d="M19 11l6 6m0-6-6 6"/></svg></button>
+      <button id="reset"><svg viewBox="0 0 28 28"><path d="M5 12a10 10 0 1 1 1 9M4.5 5v8H12"/></svg></button>
+      <button id="lang">PL</button>
+    </nav>
+  </footer>
+  <script src="water.js?v=sprout1"></script>
+  <script src="paint.js?v=sprout1"></script>
+  <script src="meadow.js?v=sprout1"></script>
+  <script src="plants.js?v=sprout1"></script>
+  <script src="band.js?v=sprout1"></script>
+  <script src="sky.js?v=sprout1"></script>
+  <script src="sound.js?v=sprout1"></script>
+  <script src="garden.js?v=sprout1"></script>
+</body>
+</html>

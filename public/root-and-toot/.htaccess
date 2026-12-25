@@ -1,0 +1,6 @@
+RedirectMatch 301 ^/ai/root-and-toot$ https://api.kelostrada.pl/ai/root-and-toot/
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
