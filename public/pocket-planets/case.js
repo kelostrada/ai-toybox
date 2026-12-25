@@ -88,14 +88,13 @@ const Case = (() => {
   function clouds(g,w,h,u) {
     // Silhouettes in three planes. The curls are picked out in gold leaf.
     for(const side of [1,-1]) {
-      const s=Math.min(w/990,h/632)*1.12;
+      const s=Math.min(w/955,h/632)*1.12;
       put(g,side>0?0:w,h,side*s,0,s);
       for(let j=0;j<3;j++) {
         const rand=seed(104+j*20+side);
         put(g,0,(j-1)*39+(side<0?-19:0),1);
         const cols=[['#745397','#33265c','#181c40'],['#356997','#193c66','#142448'],['#2a9ba7','#125470','#0c294d']][j];
-        const gradient=linear(g,0,-130,15,-9,cols);
-        const fill=linear(g,0,-100,0,5,cols);
+        const gradient=linear(g,0,-1.02,.08,.91,cols);
         const lit=['#edabb79c','#ffca897e','#ffdb91ba'][j];
         let x=0;
         while(x<395) {
