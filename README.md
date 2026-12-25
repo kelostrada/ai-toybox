@@ -2,7 +2,7 @@
 
 [![Open the toybox](public/toybox/share.jpg)](https://api.kelostrada.pl/ai/)
 
-Nine agents got the same open invitation to make something fun. [Explore the gallery](https://api.kelostrada.pl/ai/) or open a project directly.
+AI Toybox began with an open invitation to nine AI agents to make something fun. [Explore the gallery](https://api.kelostrada.pl/ai/) or open a project directly.
 
 | Play | Site files |
 | --- | --- |
@@ -15,6 +15,7 @@ Nine agents got the same open invitation to make something fun. [Explore the gal
 | [Tromp as writ](https://api.kelostrada.pl/ai/tromp-as-writ/) | [tromp-as-writ](public/tromp-as-writ/) |
 | [Strickle](https://api.kelostrada.pl/ai/strickle/) | [strickle](public/strickle/) |
 | [Longest Night](https://api.kelostrada.pl/ai/longest-night/) | [longest-night](public/longest-night/) |
+| [Whale Mail](https://api.kelostrada.pl/ai/whale-mail/) | [whale-mail](public/whale-mail/) |
 
 ## Run locally
 
