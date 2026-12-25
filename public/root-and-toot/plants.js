@@ -51,7 +51,7 @@
     line('M-38 20 L-28 22 M20 40 L30 37 M-17 66 L-9 67','#ffd763',2.7);
     face(1,2,1.24,t+.8,p,j,-1);
   }
-  function pod(t,p,j,age){
+  function pod(t,p,j,age,trick){
     put(1,24,1,.16);
     shape('M-14 -73 C-69 -52 -47 76 17 102 Q51 79 48 17 C47 -28 30 -69 -14 -73Z',
       grad(-40,0,35,0,'#4ab83c','#a0e44a','#56ac2d','#158057'),'#266339',3.5);
@@ -63,6 +63,7 @@
       dot(0,0,25,ball(-9,-12,34,'#eeff79','#aadd30','#60b52f','#278139'),'#32712d',2.4);
       line('M-15 -12 Q-12 -17 -7 -17','#fffbb0',3.7);
       face(1,1,.63,t+1.6+k*.36,hop||p,j+k,0,'#214431','#ff8a58');
+      if(trick>0)flower(-12,-15,trick*.83,['#ff6c48','#f54f9f','#fffceb'][k],6,t*3);
       pop();
     }
     line('M-9 -68 Q-51 -23 -25 44','#defa60',4);
@@ -92,7 +93,27 @@
         pop();
       }
     }
-    vegetables[i](t,p,root.count%3,age);
+    const u=t-root.trick, trick=root.taps%2===0?clamp(u*6)*clamp(3.7-u):0;
+    vegetables[i](t,p,root.count%3,age,trick);
+    if(trick>0&&i!==2){
+      if(i===0){
+        put(0,9,trick,cos(t*6)*.16);
+        shape('M0 0 C-11 -21 -24 9 -34 -3 Q-30 19 0 7 Q29 20 34 -3 C22 8 11 -21 0 0','#602337','#35182c',2);
+        pop();
+      }else if(i===1){
+        put(0,1,trick,.15);
+        line('M-38 -5 H38','#2e1b34',5);
+        for(const d of [-1,1]){
+          oval(19*d,0,15,12,grad(0,-10,0,12,'#3a7294','#271635'),'#271636',3);
+          stroke('#a2f5ff',3,19*d,-6,19*d-6,1);
+        }
+        pop();
+      }else{
+        put(0,-39,trick,.17);
+        shape('M0 0 C-41 -33 -43 23 -4 6 Q31 27 33 4 Q35 -22 0 0',grad(0,-16,0,14,'#ffef87','#ffb823','#ef7a0a'),'#9c491b',3);
+        dot(0,3,9,'#ff9251','#8c3424',2.4);pop();
+      }
+    }
     pop();
   }
   function bloom(x,y,s,i,t,k,count){

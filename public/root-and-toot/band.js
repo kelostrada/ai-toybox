@@ -44,7 +44,7 @@
     }
     pop();
   }
-  function mole(t,p,w,n){
+  function mole(t,p,w,n,sleep,trick){
     const fur=ball(-52,-49,84,'#8e6474','#58384c','#331e36');
     for(let i=0;i<2;i++){
       oval(-54+46*i,59,24,12,'#8b4e47',ink,3);
@@ -61,12 +61,19 @@
     for(let i=0;i<3;i++)stroke('#ffe2bb',1.8,6,9+i*5,-17,8+i*8);
     oval(-11,6,10,5,'#f98987');
     for(const x of [-10,26]){
-      if(p>.2 || t%5<.16)stroke(ink,4,x-5,-8,x,-16,x+5,-8);
+      if(p>.2 || sleep || t%5<.16)stroke(ink,4,x-5,-8,x,-16,x+5,-8);
       else {oval(x,-9,5.1,7,'#210f25'); dot(x+1,-12,2.2,'#fff6d8');}
     }
     oval(42,1,13,9,ball(37,-3,15,'#ffbda0','#ff7a7a','#b5344e'),ink,2.4);
     line('M18 18 Q24 22 32 17',ink,3);
-    lid(-12,-37,.94,-.2-w*.22,p,true);
+    lid(-12,-37-trick*22,.94,-.2-w*.22-trick*.14,p,true);
+    if(trick>0){
+      put(-5,-41,trick,.14);
+      dot(0,-1,12,'#ffcb13',ink,2);
+      dot(-2,-3,2,ink);dot(6,-3,2,ink);
+      oval(5,2,6,2.4,'#ff6331');
+      pop();
+    }
     pop();
     bow(-17,15,.8,w*.5);
     // The tuba curls back around the player.
@@ -84,7 +91,7 @@
     oval(-26,22,17,12,pink,ink,2.6,.24);
     for(let i=0;i<3;i++)oval(-21,15+6*i,10,3.4,'#ffd3ab',ink,1.3,-.12);
   }
-  function worm(t,p,w,n){
+  function worm(t,p,w,n,sleep,trick){
     const skin=ball(-6,-9,30,'#ffce99','#ff8666','#e64b58');
     for(let i=0;i<14;i++){
       let x=-82+93*i/14,y=55-sin(i*PI/14)*19;
@@ -97,8 +104,17 @@
     put(-29,-28-p*10,1,.075*sin(t*2.7)+w*.1);
     oval(0,0,40,35,ball(-11,-15,54,'#ffd3ac','#ff9874','#ff5458'),'#832637',3);
     lid(-6,-29-p*12,.83,-.16+sin(t*3)*.07,p,false);
-    face(3,-1,1.04,t,p,0,1.5);
-    bow(-6,35,.95,.07+w*.38);
+    face(3,-1,1.04,sleep?.04:t,p,0,1.5);
+    if(trick>0){
+      put(2,-3,trick);
+      for(const d of [-1,1]){
+        dot(17*d,0,14,'#347b99a6',ink,3.8);
+        stroke('#c1f6fc',3,17*d,-8,17*d-7,-1);
+      }
+      line('M-3 -1 Q0 -4 3 -1',ink,3.8);
+      pop();
+    }
+    bow(-6,35,.95,.07+w*.38+trick*t*5);
     // A sliding trombone.
     put(10,11,1,-.14-w*.22);
     const slide=10+32*p+5*sin(t*2.1);
@@ -117,7 +133,7 @@
     dot(19,2,10,'#ffa17b','#8b303c',2.3);
     pop(); pop();
   }
-  function beetle(t,p,w,n){
+  function beetle(t,p,w,n,sleep,trick){
     put(0,-1-6*p,1,w*.15);
     for(const d of [-1,1]){
       put(0,0,d,-p*.23,1);
@@ -136,11 +152,17 @@
     oval(0,0,48,38,ball(-16,-28,70,'#44cfca','#107086','#172341'),ink,3.7);
     for(const i of [-1,1]){
       oval(i*18,-3,13,16,'#fffbdf',ink,2.2);
-      if(p>.15 || t%4<.16)stroke(ink,4,i*18-6,0,i*18,-9,i*18+6,0);
+      if(p>.15 || sleep || t%4<.16)stroke(ink,4,i*18-6,0,i*18,-9,i*18+6,0);
       else {oval(i*18-1,-1,6,9,ink);dot(i*18-2,-4,2.7,'#fff9e8');}
       oval(i*32,10,7,4,'#ff8773');
     }
     shape('M-9 13 Q0 16 9 13 Q1 32 -9 13',ink);
+    if(trick>0){
+      put(0,-34,trick,-.22);
+      shape('M-21 0 L-29 -27 L-11 -15 L-2 -37 L10 -17 L30 -28 L22 0Z',brass(-28,0,28,0),ink,2.6);
+      rect(-22,-6,45,10,4,'#ffa820',ink,2.6);
+      dot(0,-7,5,'#ff433d',ink,2.4);pop();
+    }
     bow(0,36,.94,w*.5);
     pop(); pop();
     for(const d of [-1,1]){
@@ -164,7 +186,32 @@
     put(b.x,b.y,s);
     oval(0,66,89,13,'#4317248f');
     put(0,-abs(w)*9,1+.035*w,.025*sin(t*2+i),1+.024*sin(t*2.77+i)-w*.055);
-    [mole,worm,beetle][i](t+i,p,w,b.count);
+    const u=t-b.trick, nap=b.sleep>t, trick=b.taps%2===0&&!nap?clamp(u*6)*clamp(4-u):0;
+    [mole,worm,beetle][i](t+i,p,w,b.count,nap,trick);
+    if(nap){
+      for(let j=0;j<3;j++){
+        const f=(t*.63+j/3)%1;
+        const x=(i===0?37:80)+f*17, y=-33-f*73;
+        dot(x,y,4+10*f,'#98eaff42','#e2ffff',1.8);
+        dot(x-2-3*f,y-1-f*4,2,'#ffffe9');
+      }
+    }else if(u<1.6){
+      for(let j=0;j<4;j++){
+        const a=u-.16*j;
+        if(a<=0||a>1)continue;
+        put([78,65,57][i]+sin(a*8+j)*19,[-75,-40,-40][i]-78*a,
+          sin(a*PI)*(.6+j*.11),sin(t*3)*.26);
+        if(i===2){
+          shape('M-7 6 Q-21 -10 -4 -10 Q7 -27 13 -6 Q23 10 5 11Z','#fff2c0','#bd6521',2);
+          dot(1,2,4,'#ffbd12');
+        }else{
+          dot(0,0,15,i?'#ff8fc699':'#ffce4177',i?'#ffddf7':'#fff79d',2);
+          line('M-10 -3 Q-9 -9 -4 -10','#fffbe7',3.3);
+          if(b.taps%3===0)face(0,0,.4,t,1);
+        }
+        pop();
+      }
+    }
     pop();pop();
   }
   G.bandmate=bandmate;

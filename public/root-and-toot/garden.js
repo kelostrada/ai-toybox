@@ -19,7 +19,9 @@
     ['Tap a root or draw in the soil.','Dotknij korzonka albo rysuj w ziemi.'],
     ['A little rain, please, Cloud!','Chmurko, poproszę o deszczyk!'],
     ['Who’s playing under the garden?','Kto gra pod grządką?'],
-    ['Draw a tunnel for a drop.','Narysuj tunel dla kropelki.']
+    ['Draw a tunnel for a drop.','Narysuj tunel dla kropelki.'],
+    ['Brush the leaves to play them.','Muśnij listki, żeby zagrały.'],
+    ['Hold a player for a little nap.','Przytrzymaj muzyka, a zdrzemnie się.']
   ];
   const lines=[
     [['A radish with a rumbling tummy!','Rzodkiewka burczy w brzuszku!'],['Toot if you love mud!','Kto lubi błotko, ten trąbi!']],
@@ -54,7 +56,7 @@
       const title=pairs[k][+pl];$(k).setAttribute('aria-label',title);if(k!=='garden')$(k).title=title;
     }
   }
-  const actor=()=>({hit:-100,count:0,awake:0,bud:-100,voice:0});
+  const actor=()=>({hit:-100,count:0,awake:0,bud:-100,voice:0,sleep:0,trick:-100,taps:0,tune:null});
   function reset(){
     G.sound.silence();
     roots=Array.from({length:4},actor);
@@ -122,7 +124,10 @@
     }
     rebuild();
   }
-  function rebuild(){ connect(routes.concat(drawn),13*l.s); }
+  function rebuild(added=null){
+    for(const r of drawn)r.song=G.water.melody(r,l.Y,l.H,l.W);
+    connect(routes.concat(drawn),13*l.s,added);
+  }
   function later(delay,fn){tasks.push({when:t+delay,fn});}
   const colors=['#ff7155','#ffdb52','#a6f05b','#ff96de','#ffd449','#7ff6f9','#ff8758'];
   function scatter(x,y,n,type=0,col='#ffde62',force=1){
@@ -141,7 +146,7 @@
     guest=null;visitAt=t+6.6;
     say(['Harvest parade! Everybody toot!','Wielkie zbiory! Trąbimy razem!']);
     for(let i=0;i<7;i++)later(.67+i*.31,()=>find(i,false));
-    band.forEach((b,i)=>{b.awake=t+8;b.voice=(turn+i)%4;});
+    band.forEach((b,i)=>{b.awake=t+8;b.voice=b.tune?.offset??(turn+i)%4;});
     for(let i=0;i<4;i++)later(.17*i,()=>{
       const b=roots[i];
       b.bud=t;b.count++;b.hit=t;
@@ -170,7 +175,8 @@
   function note(i,manual=true){
     const b=band[i];
     b.hit=t;b.count++;
-    const n=[0,2,3,4,5,7][(b.voice+(manual?b.count:beat>>1))%6];
+    b.sleep=0;
+    const n=b.tune?b.tune.notes[(beat+b.voice)%8]:[0,2,3,4,5,7][(b.voice+(manual?b.count:beat>>1))%6];
     play(i+4,i===2?b.count:n,manual?1:.63);
     const m=l.m,x=b.x+[88,74,45][i]*m, y=b.y-[68,50,43][i]*m;
     scatter(x,y,manual?4:1,1,colors[4+i],.71);
@@ -180,18 +186,33 @@
       if(t-harvest>5)say(lines[4+i][(b.count>>1)%2]);
     }
   }
-  function tickle(i,from=-1){
+  function solo(i){
     const b=band[i];
-    b.voice=from<0?drawn.length:from;
+    b.taps++;b.trick=t;
+    note(i);
+  }
+  function tickle(i,from=-1,tune=null){
+    const b=band[i];
+    if(b.sleep>t)return;
+    if(tune)b.tune=tune;
+    b.voice=b.tune?.offset??(from<0?drawn.length:from);
     note(i);
     scatter(b.x,b.y-58*l.m,10,2,'#83ecff');
     const which=from>=0?from:[0,1,3][i];
-    roots[which].bud=t;
-    if(roots.every(r=>t-r.bud<13)&&t-harvest>9)celebrate();
+    const root=roots[which];
+    if(t-root.bud<.45)return;
+    // A reply races back up the vein to the new flower.
+    const vine=routes.find(r=>r.to===i&&r.from===which)||routes.find(r=>r.from===which);
+    vine.reply=t;
+    later(.41,()=>{
+      root.bud=t;
+      scatter(root.x,root.y-109*l.s,7,3,colors[which],.64);
+      if(roots.every(r=>t-r.bud<13)&&t-harvest>9)celebrate();
+    });
   }
-  function send(r,from=-1,start=0,power=2,seen=[r],then=null){
+  function send(r,from=-1,start=0,power=2,seen=[r],then=null,song=null){
     if(drops.length>=32)return;
-    drops.push({r,d:start,from,power,seen,then,wet:new Set()});
+    drops.push({r,d:start,from,power,seen,then,wet:new Set(),song:r.song??song,pitch:-1});
   }
   function leap(a,b,done,from=-1){
     const h=min(distance(a,b)*.46,136*l.s);
@@ -209,30 +230,36 @@
       for(const f of r.forks){
         if(f.d<old||f.d>=d.d||!d.power||d.seen.includes(f.to))continue;
         d.seen.push(f.to);d.power--;
-        send(f.to,f.to.from??d.from,f.start,d.power,d.seen);
+        send(f.to,f.to.from??d.from,f.start,d.power,d.seen,null,d.song);
         scatter(p.x,p.y,5,2,'#a8feff',.6);
         play('water',3,.52);
       }
       if(r.dug){
+        const index=min(7,floor(8*d.d/max(.1,r.length)));
+        if(d.pitch!==index){
+          d.pitch=index;
+          if(index%2===0&&d.power===2)play(3,d.song.notes[index],.47);
+        }
         for(const [i,b] of props.entries())if(distance(p,b)<57*b.s&&!d.wet.has(b)){
           d.wet.add(b);find(i,false);
         }
         for(const [i,b] of band.entries())if(distance(p,b)<101*l.m&&!d.wet.has(i)){
-          d.wet.add(i);tickle(i,d.from);
+          d.wet.add(i);tickle(i,d.from,d.song);
         }
       }
       if(d.d<r.length){drops.push(d);continue;}
       if(d.then)d.then();
       else if(r.dug){
         const {i,b}=closest(p,band);
-        if(!d.wet.has(i))leap(p,b,()=>tickle(i,d.from));
-      }else tickle(r.to,d.from);
+        if(!d.wet.has(i))leap(p,b,()=>tickle(i,d.from,d.song));
+      }else tickle(r.to,d.from,d.song);
     }
     drops=drops.slice(-32);
   }
   function pluck(i,loud=true){
     const b=roots[i],n=[0,2,3,5,4][b.count%5];
-    b.hit=t;b.count++;b.bud=t;
+    b.hit=t;b.count++;
+    if(loud){b.taps++;b.trick=t;}
     play(i,n);
     if(i===2)for(let k=1;k<3;k++)later(k*.115,()=>play(2,n+k));
     scatter(b.x,b.y-30*l.s,11,0,colors[i]);
@@ -243,8 +270,10 @@
     sky[1].hit=t;sky[1].count++;rains++;
     say(['A shower for the band!','Prysznic dla orkiestry!']);
     play('water',5);
-    const r=drawn.at(-1),start=()=>({x:sky[1].x,y:sky[1].y+37*sky[1].s});
-    if(r)leap(start(),r.path[0],()=>send(r));
+    const start=()=>({x:sky[1].x,y:sky[1].y+37*sky[1].s});
+    for(const [k,r] of drawn.slice(-4).reverse().entries())later(k*.17,()=>{
+      if(drawn.includes(r))leap(start(),r.path[0],()=>send(r));
+    });
     for(let k=0;k<4;k++)later(.21*k,()=>{
       const i=(k+rains*3)%4;
       leap(start(),roots[i],()=>pluck(i,false),i);
@@ -296,10 +325,12 @@
     const q=closest(p,props);
     if(q.gap<(t-q.b.hit<7?87:58)*q.b.s){find(q.i,true);return;}
     const r=closest(p,roots);
-    if(p.y<l.Y+151*l.s && r.gap<187*l.s){pluck(r.i);return;}
-    const a=closest(p,band);
-    if(a.gap<137*l.m){note(a.i);return;}
     const channel=drawn.concat(routes).map(r=>({r,...nearest(r,p)})).sort((a,b)=>a.gap-b.gap)[0];
+    if(p.y<l.Y+113*l.s && r.gap<187*l.s && !(channel.r.dug&&channel.gap<14*l.s)){
+      pluck(r.i);return;
+    }
+    const a=closest(p,band);
+    if(a.gap<137*l.m){solo(a.i);return;}
     play('water',2);
     scatter(p.x,p.y,7,2,'#70e4ff');
     if(channel.gap<32*l.s)send(channel.r,channel.r.from,channel.d);
@@ -314,14 +345,27 @@
     if(e.pointerType==='mouse')G.sound.unlock();
     canvas.setPointerCapture(e.pointerId);
     const p=point(e);
-    hands.set(e.pointerId,{start:p,path:[p],chip:t-.1});
+    hands.set(e.pointerId,{start:p,path:[{...p}],chip:t-.1,down:t,leaves:new Set()});
     scatter(p.x,p.y,4,p.y<l.Y?0:2,'#ffec92',.4);
   };
   canvas.onpointermove=e=>{
     const hand=hands.get(e.pointerId);if(!hand)return;
     const p=point(e);
     if(!hand.drag&&distance(hand.start,p)*scaleX<7)return;
-    if(p.y<l.Y&&!hand.drag)return;
+    if(hand.rest)return;
+    if(p.y<l.Y&&!hand.drag){
+      if(t-hand.chip>.046){
+        const b=closest(p,roots);
+        if(!hand.leaves.has(b.i)&&b.gap<195*l.s){
+          hand.leaves.add(b.i);pluck(b.i);
+        }else if(p.y<l.Y*.5){
+          play('water',floor(p.x/l.W*7),.58);
+          scatter(p.x,p.y,5,0,colors[floor(p.x/l.W*6)],.44);
+        }
+        hand.chip=t;
+      }
+      return;
+    }
     if(!hand.drag)hand.path[0].y=max(l.Y,hand.start.y);
     hand.drag=true;p.y=max(l.Y,p.y);
     const path=hand.path;
@@ -336,10 +380,18 @@
   canvas.onpointerup=e=>{
     const hand=hands.get(e.pointerId);if(!hand)return;
     G.sound.unlock();hands.delete(e.pointerId);
-    if(!hand.drag||hand.path.length<2){tap(hand.start);return;}
+    if(hand.rest)return;
+    if(!hand.drag||hand.path.length<2){
+      if(!hand.leaves.size)tap(hand.start);
+      else play('water',hand.leaves.size);
+      return;
+    }
+    // Do not lose the last point when a very fast drag lifts between events.
+    const tip=point(e);tip.y=max(l.Y,tip.y);
+    if(distance(hand.path.at(-1),tip)>1)hand.path.push(tip);
     const r=track(hand.path,{dug:true});
     drawn.push(r);if(drawn.length>9)drawn.shift();
-    rebuild();send(r);play('water',2);
+    rebuild(r);send(r);play('water',2);
     say(['Here comes the trickle!','Płynie strużka!']);
   };
   canvas.onpointercancel=canvas.onlostpointercapture=e=>hands.delete(e.pointerId);
@@ -360,16 +412,38 @@
       else if(k==='m')$('sound').click();
       else if(k==='s')surprise();
       else if(k==='r')$('reset').click();
-      else if(i<4)pluck(i);else note(i-4);
+      else if(i<4)pluck(i);else solo(i-4);
     }
   });
   function route(path,dug){
     const s=l.s;
     c.beginPath();c.moveTo(path[0].x,path[0].y);
-    for(const p of path.slice(1))c.lineTo(p.x,p.y);
-    for(const [w,col] of dug?[[34,'#30132577'],[30,'#d78445'],[24,'#34172a'],[11,'#194052'],[3,'#49b3c9']]:
+    for(let i=1;i<path.length;i++)c.lineTo(path[i].x,path[i].y);
+    for(const [w,col] of dug?[[35,'#3b132b77'],[29,'#c27a44'],[24,'#34172a'],[17,'#193648'],[10,'#146680'],[4,'#48bdc9']]:
       [[13,'#713329'],[8,'#da854c'],[5,'#ffdb8d']]){
       c.strokeStyle=col;c.lineWidth=s*w;c.stroke();
+    }
+  }
+  function tunnel(r){
+    const s=l.s;
+    route(r.path,true);
+    c.setLineDash([6*s,61*s]);c.lineDashOffset=-t*65*s;
+    c.lineWidth=3*s;c.strokeStyle='#c2fbf9';c.stroke();c.setLineDash([]);
+    for(let i=16;i<r.length;i+=33*s){
+      const p=along(r,i),q=along(r,i-4);
+      const n=(sin(i*29)>.1?-1:1)*s;
+      const a=Math.atan2(p.y-q.y,p.x-q.x);
+      oval(p.x-15*n*sin(a),p.y+15*n*cos(a),s*(2+abs(sin(i))*4),3*s,
+        '#dc8c4c','#572030',1.2,a);
+    }
+    const p=r.path[0], e=r.path.at(-1);
+    dot(p.x,p.y,13*s,'#29526a','#ebac65',3*s);
+    dot(p.x,p.y,(6+sin(t*5)*2)*s,'#57ddee');
+    dot(e.x,e.y,9*s,'#358a97','#8febf3',2*s);
+    for(const f of r.forks){
+      const v=along(r,f.d);
+      dot(v.x,v.y,8*s,'#bcfff5b0');
+      spark(v.x,v.y,8*s,'#eaffe3',t);
     }
   }
   function lift(i){
@@ -392,6 +466,12 @@
         put(a.x,a.y,s,Math.atan2(b.y-a.y,b.x-a.x));
         stroke('#f9bc73',2,0,0,12,k*24,25,k*8,34,k*23);
         dot(34,k*23,2,'#ffe9ac');pop();
+      }
+      const reply=t-(r.reply??-100);
+      if(reply<.45){
+        const p=along(r,(1-reply/.45)*r.length);
+        dot(p.x,p.y,36*s,ball(p.x,p.y,36*s,'#feff60d9','#ff9c2400'));
+        spark(p.x,p.y,13*s,'#ffffb3',t*2);
       }
       const a=along(r,(t*.29+r.from*.32)%1*r.length);
       dot(a.x,a.y,4*s,'#fff3b7');
@@ -434,8 +514,8 @@
     V.rainbow(l,max(clamp(age*2)*clamp(5.5-age),.8*clamp(4-(t-sky[0].hit))));
     G.sky.weather(l,t);
     waterway();
+    for(const r of drawn)tunnel(r);
     G.neighbours.draw(props,t);
-    for(const r of drawn)route(r.path,true);
     for(const hand of hands.values())if(hand.drag)route(hand.path,true);
     V.lights(l,t,age);
     for(const [i,b] of band.entries())G.bandmate(b,i,t,l.m);
@@ -453,6 +533,15 @@
   }
   function update(dt){
     t+=dt;
+    for(const h of hands.values()){
+      if(h.drag||h.rest||h.leaves.size||t-h.down<.62)continue;
+      const {b,gap}=closest(h.start,band);
+      if(gap<108*l.m){
+        h.rest=true;b.sleep=t+6;b.awake=t;b.tune=null;
+        say(['A wee nap between notes.','Mała drzemka między nutkami.']);
+        play(0,0,.49);
+      }
+    }
     if(guest?.finished){guest=null;visitAt=t+2.6;}
     if(!guest&&t>=visitAt)visit();
     const pending=tasks; tasks=[];
@@ -464,7 +553,7 @@
       }
     }
     moveWater(dt);
-    if(t-lastSay>7.5)say(hints[1+floor(t/7.5)%3]);
+    if(t-lastSay>7.5)say(hints[floor(t/7.5)%hints.length]);
   }
   function loop(now){
     requestAnimationFrame(loop);

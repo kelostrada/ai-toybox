@@ -29,24 +29,26 @@
 
   // Closest point anywhere along the curve, including between fast pointer events.
   function nearest({path, at}, p) {
-    let best = {gap: distance(path[0],p), d: 0};
+    let best2 = Infinity, atBest = 0;
+    if(path.length===1)return {gap:distance(path[0],p),d:0};
     for (let i=1; i<path.length; i++) {
       const a=path[i-1], b=path[i], len=at[i]-at[i-1];
       const u = ((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/(len*len);
       const t = Math.max(0, Math.min(1, u));
-      const gap = distance(mix(a,b,t),p);
-      if (gap < best.gap) best = {gap, d:at[i-1]+t*len};
+      const dx=a.x+(b.x-a.x)*t-p.x, dy=a.y+(b.y-a.y)*t-p.y;
+      const gap2=dx*dx+dy*dy;
+      if(gap2<best2){best2=gap2;atBest=at[i-1]+t*len;}
     }
-    return best;
+    return {gap:Math.sqrt(best2),d:atBest};
   }
 
-  // Only rebuild the junctions when the soil changes. A stretch where two lines
-  // touch counts once, even if they meander together for quite a long way.
-  function connect(routes, reach) {
+  // Editing one channel only needs to check junctions with that channel.
+  function connect(routes, reach, added=null) {
     for (const from of routes) {
-      from.forks = [];
+      from.forks = added ? from.forks.filter(f=>routes.includes(f.to)) : [];
       for (const to of routes) {
-        if (from === to || !(from.dug || to.dug)) continue;
+        if(added && from!==added && to!==added)continue;
+        if(from===to || !(from.dug || to.dug))continue;
         let inside = false;
         for (let d=0; d<from.length; d+=reach) {
           const hit = nearest(to, along(from,d));
@@ -60,6 +62,22 @@
     }
   }
 
+  // Read eight beats from the finger's line. Higher earth sings higher notes.
+  // The number of bends offsets the rhythm of the player at the far end.
+  function melody(r, ceiling, floor, width) {
+    const notes=[];
+    let turns=0,previous=0;
+    for(let i=0;i<8;i++){
+      const p=along(r,r.length*i/7), q=along(r,r.length*(i+1)/7);
+      const side=Math.sign(q.x-p.x);
+      if(previous && side && previous!==side)turns++;
+      if(side)previous=side;
+      const height=Math.max(0,Math.min(1,(floor-p.y)/(floor-ceiling)));
+      notes.push(Math.min(7,Math.round(height*5+2*p.x/width)));
+    }
+    return {notes,offset:(turns+Math.round(r.length*4/width))%8};
+  }
+
   // A cubic root, also used to make the leap from the cloud to a tunnel mouth.
   function curve(a, b, c, d, n=32) {
     return Array.from({length:n+1}, (_,i) => {
@@ -67,5 +85,5 @@
       return mix(mix(mix(a,b,t),mid,t), mix(mid,mix(c,d,t),t), t);
     });
   }
-  garden.water = {track, along, nearest, distance, mix, curve, connect};
+  garden.water = {track, along, nearest, distance, mix, curve, connect, melody};
 })(globalThis.RT ||= {});
