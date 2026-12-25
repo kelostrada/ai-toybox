@@ -9,13 +9,13 @@ const picture=async name=>{
   await img.decode()
   return img
 }
-const [pen,{setPieces},{Foley},{acts:choreograph,pairs,bubble},room,props,wool]=await Promise.all([
-  load('puppets'),load('set'),load('foley'),load('acts'),picture('sunroom'),picture('props'),picture('knit'),
+const [pen,{setPieces},{Foley},{acts:choreograph,pairs,bubble},{neighbours},room,loft,props,wool]=await Promise.all([
+  load('puppets'),load('set'),load('foley'),load('acts'),load('room'),picture('sunroom'),picture('loft'),picture('props'),picture('knit'),
   document.fonts.load('700 82px Fredoka')
 ])
 const {oval,line,shine,star,tailor,cast}=pen
 const canvas=$('ring'), c=canvas.getContext('2d',{alpha:false})
-const art={room,props}, painted=document.createElement('canvas')
+const art={room,loft,props}, painted=document.createElement('canvas')
 const set=setPieces(c,art,pen), actor=tailor(c,wool)
 const stage=choreograph(c,pen,wool)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -29,6 +29,7 @@ const sound=new Foley(saved('quiet')==='1')
 let pl=/^pl/i.test(new URLSearchParams(location.search).get('lang')||saved('lang')||navigator.language)
 let W,U,L,t=0,last=0,frame=0,capUntil=0,words,lead,seats,acts,hold,hot,press,pegs,ripples,
     bits,bubbles,turns,ring,signTime,landTime,still,hitAreas,dragNote,seen,duo,parade,pending,solos,surprises,drums,hats
+const home=neighbours(c,pen,wool,bubble,{speak,spray,soap,sound,pluck,cordY,tent:()=>{pending=true}})
 const intro=['Pull a sock and let go!','Pociągnij skarpetkę i puść!']
 const names=[['Stripes','Paseczek'],['Pip','Pchełka'],['Midnight','Nocka'],['Pickle','Groszek'],['Zigzag','Zygzak']]
 const sayings=[
@@ -66,6 +67,7 @@ function reset() {
   bits=[]; bubbles=[]; turns=0; ring=-10; signTime=-10; landTime=-10; still=t
   hitAreas=[]; seen=new Set();duo=null;parade=null;pending=false
   solos=0;surprises=0;drums=0;hats=[0,0,0,0,0]
+  home.reset(t)
   speak(intro,6.5)
 }
 function resize() {
@@ -77,13 +79,13 @@ function resize() {
   U=box.height*factor/900
   canvas.width=painted.width=Math.round(W*U)
   canvas.height=painted.height=Math.round(900*U)
-  const narrow=W<790, rw=max(W, min(1170,W*1.52),820)
-  const bw=min(W*.307,393), dw=min(W*.235,242)
-  L={rw,rx:(W-rw)/2,narrow,bw,dw,base:narrow?796:850,
+  const narrow=W<755, rw=narrow?W:max(W,min(W*1.115,1170))
+  const bw=min(W*(narrow?.348:.307),393), dw=min(W*.257,242)
+  L={rw,rx:(W-rw)/2,narrow,bw,dw,base:narrow?818:850,
      centres:[min(.235*W,max(.193*W,W*.5-bw*1.15)),0,W/2],
      size:min(1.09,.61+W*.00046,W/365),
-     pegSize:clamp(W/1100,.57,1.04), pin:narrow?326:305,
-     logo:min(pl?656:555,W*(narrow?.72:.51)),logoY:narrow?153:100}
+     pegSize:clamp(W/1100,.57,1.04), pin:narrow?312:305,
+     logo:min(pl?656:555,W*(narrow?.72:.51)),logoY:narrow?133:100}
   L.centres[1]=W-L.centres[0]
   if(old && old!==W) {
     hold=null
@@ -91,8 +93,10 @@ function resize() {
       a.from.x*=W/old; if(a.from!==a.to) a.to.x*=W/old
       a.trail=[]
     }
+    if(duo) for(const p of Object.values(duo.origins))p.x*=W/old
     for (const q of bubbles) q.x*=W/old
   }
+  home.tick(t,W,L,false)
   const b=painted.getContext('2d')
   b.scale(U,U); setPieces(b,art,pen).backdrop(W,L,pl)
   c.setTransform(U,0,0,U,0,0)
@@ -250,6 +254,7 @@ function pose(a) {
     mood:v>.7?'laugh':u<.26?'ooh':'high'}
 }
 function advance() {
+  home.tick(t,W,L,!parade&&!duo&&!hold&&!reduced&&!acts.length)
   ripples=ripples.filter(r=>t-r.time<1.6)
   bubbles=bubbles.filter(b=>t-b.born<9&&b.y>-70)
   bits=bits.filter(b=>t-b.born<b.life)
@@ -291,8 +296,8 @@ function advance() {
         sound.play('jump',6)
         continue
       }
-      const home=location(a.id)
-      parabola(a,a.from,home,min(home.y-75,316),1.24,'back')
+      const goal=location(a.id)
+      parabola(a,a.from,goal,min(goal.y-75,316),1.24,'back')
       sound.play('jump',a.id,.5)
     } else {
       acts.splice(acts.indexOf(a),1)
@@ -373,7 +378,7 @@ function bubbleAt(b) {
 function draw() {
   hitAreas=[]
   c.drawImage(painted,0,0,W,900)
-  dust()
+  home.details();dust()
   if(parade) festival()
   set.sign(W,L,pl,beat(t-signTime,18,4)*.14)
   showRope();showBaskets()
@@ -396,6 +401,8 @@ function draw() {
     if(hats[a.id] && (a.phase==='land'||a.phase==='back')) stage.hat(hats[a.id],a.id,p,t)
     hitAreas.push({x:p.x,y:p.y,rx:103*p.s,ry:136*p.s,a})
   }
+  home.flurry()
+  home.guests(hitAreas)
   effects()
 }
 function inside(x,y) {
@@ -405,6 +412,7 @@ function magic() {
   signTime=t; soap(W/2,L.base-L.dw*.45,11)
   if(parade) {encore(floor(random()*5));return}
   if(++surprises%3===0) {pending=true; sound.play('roll');return}
+  if(surprises%3===2) return home.visit(floor(surprises/3)%3)
   const choice=seats.findIndex(id=>pairs[[lead,id].sort().join('')]&&!performing(id))
   if(choice>=0 && !duo && !acts.length) return partner(choice)
   const free=seats.map((id,i)=>flying(id)?-1:i).filter(i=>i>=0)
@@ -421,11 +429,13 @@ function down(e) {
   e.preventDefault(); sound.unlock()
   const {x,y}=point(e), id=e.pointerId
   canvas.setPointerCapture(id)
-  const b=bubbles.find(v=>{const p=bubbleAt(v);return hypot(x-p.x,y-p.y)<p.r+13})
-  if(b) {
-    bubbles.splice(bubbles.indexOf(b),1);spray(x,y);sound.play('pop',floor(random()*9));return
-  }
   const h=inside(x,y)
+  if(h?.visitor) return home.tickle(h.visitor)
+  const b=bubbles.find(v=>{const p=bubbleAt(v);return hypot(x-p.x,y-p.y)<p.r+9})
+  if(b) {
+    bubbles.splice(bubbles.indexOf(b),1);spray(x,y);sound.play('pop',floor(random()*9))
+    if(!h?.hero && h?.slot==null) return
+  }
   if(h?.march!=null) return encore(h.march)
   if(h?.duet) return finishDuet()
   if(h?.a) return extra(h.a)
@@ -448,6 +458,7 @@ function down(e) {
       return
     }
   }
+  if(home.background(x,y)) return
   soap(x,y); spray(x,y,5); sound.play('pop',floor(x/W*9))
 }
 function move(e) {
@@ -535,6 +546,7 @@ function paradeTick(){
   }
   if(parade.step===j) return
   parade.step=j
+  home.band(j)
   if(j===19) {sound.play('roll');spray(W/2,360,45);return}
   if(j>19)return
   pegs[j%4]=t;pegs[(j+2)%4]=t; press[j%3]=t

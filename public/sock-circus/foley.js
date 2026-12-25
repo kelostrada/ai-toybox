@@ -79,6 +79,23 @@ export class Foley {
       case 'honk':
         tone(f*.8,f*.73,.28,.18,0,'triangle'); tone(f*1.22,f*1.12,.25,.1)
         tone(f*1.4,f*2,.225,.12,.163,'triangle'); break
+      case 'flutter':
+        for(let i=0;i<5;i++)noise(1640+i*70,.165,.18-i*.018,i*.085)
+        break
+      case 'swish':
+        for(let i=0;i<6;i++) {
+          noise(440+i*120,.345,.33-i*.024,i*.16)
+          tone(136,226,.23,.087,i*.16)
+        }
+        break
+      case 'squeak':
+        tone(910,1580,.115,.11); tone(1420,910,.12,.08,.105)
+        tone(940,1850,.122,.084,.229)
+        break
+      case 'creak':
+        tone(250,534,.29,.135,0,'triangle')
+        noise(801,.25,.19);noise(630,.092,.24,.21)
+        break
       case 'fizz':
         noise(4200,.43,.27); noise(3400,.38,.21,.08)
         for(let i=0;i<4;i++) tone(f*(1+i*.25),f*(1.9+i*.4),.15,.095,.082*i)

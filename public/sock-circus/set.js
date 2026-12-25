@@ -5,9 +5,15 @@ export function setPieces(c,art,pen) {
   const colours=['#ee4539','#ffb526','#079891','#276c94','#f77875']
   function backdrop(w,L,pl) {
     const {rw,rx}=L
-    c.drawImage(art.room,rx,0,rw,900)
+    if(L.narrow) {
+      // Preserve the appliance proportions. Extend the bare foreground for
+      // the pop-up baskets without stretching the little washer.
+      const {loft}=art, split=1442, y=638
+      c.drawImage(loft,0,0,loft.width,split,0,0,w,y)
+      c.drawImage(loft,0,split,loft.width,loft.height-split,0,y-.6,w,901-y)
+    } else c.drawImage(art.room,rx,0,rw,900)
     // Keep a garland just inside the proscenium.
-    const n=2*Math.ceil(w/188), gap=w/n, height=w<780?88:69
+    const n=2*Math.ceil(w/188), gap=w/n, height=w<780?78:69
     const Y=u=>-24+height*4*u*(1-u)
     line(c,'#804420',5,()=>{c.moveTo(0,-24); c.quadraticCurveTo(w/2,2*height-24,w,-24)})
     line(c,'#ffecb3',3,()=>{c.moveTo(0,-25); c.quadraticCurveTo(w/2,2*height-25,w,-25)})
