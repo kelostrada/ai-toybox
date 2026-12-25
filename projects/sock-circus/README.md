@@ -34,9 +34,10 @@ Run the following from this folder after installing Playwright.
 
 ```sh
 node test/play.mjs
+node test/encore.mjs
 node test/audio.mjs
 npx playwright install webkit
 SOCK_ENGINE=webkit node test/play.mjs
 ```
 
-The play test disconnects the speakers in its own disposable browser page. The audio test renders short effects into memory. Set `SOCK_URL=https://api.kelostrada.pl/ai/sock-circus/` to check a deployment instead of the local files, or `SOCK_BROWSER` to use an existing headless browser executable.
+The play test disconnects the speakers in its own disposable browser page. The encore test uses a manual clock for all four pairs, rapid taps and the parade. The audio test renders short effects into memory. Set `SOCK_URL=https://api.kelostrada.pl/ai/sock-circus/` to check a deployment instead of the local files, or `SOCK_BROWSER` to use an existing headless browser executable.

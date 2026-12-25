@@ -213,7 +213,7 @@ function jump(power=.65,target=[0,1,2][turns%3]) {
 function partner(slot) {
   const id=seats[slot], old=lead
   if(parade) return encore(id)
-  if(duo) {finishDuet(); return}
+  if(duo) return finishDuet()
   if(flying(id)) return extra(flying(id))
   const ids=[id,old].sort(), key=ids.join('')
   if(pairs[key] && !acts.length) {
@@ -434,7 +434,7 @@ function draw() {
     const p=pose(a)
     if(a.id===4) stage.trail(a.trail)
     c.save()
-    if(a.target!==2 && a.phase==='land' || a.phase==='back' && a.id!==lead) {
+    if((a.target!==2 && a.phase==='land') || (a.phase==='back' && a.id!==lead)) {
       // The arriving sock slips behind the near edge of the wicker liner.
       const i=a.phase==='land'?a.target:seats.indexOf(a.id)>>1
       const x=L.centres[i], y=L.base-L.bw*(.32-.06*beat(t-press[i],21,5))
@@ -489,11 +489,12 @@ function down(e) {
   if(h?.duet && duo) return finishDuet()
   if(h?.a) return extra(h.a)
   if(h?.slot!=null) return partner(h.slot)
-  if(h?.hero || (abs(x-W/2)<62 && abs(y-tip().y)<62 && !performing(lead))) {
+  if(h?.hero && flying(lead)) return extra(flying(lead))
+  if(!performing(lead) && (h?.hero || (abs(x-W/2)<62 && abs(y-tip().y)<62))) {
     if(!hold) {hold={x,y,id,dx:0,dy:0};tugStart=t}
     sound.play('peg',lead); return
   }
-  if(h?.peg!=null) return clap(h.peg)
+  if(h?.peg!=null) {hot=id;dragNote=floor(10*x/W);return clap(h.peg)}
   if(abs(y-cordY(x))<48) {hot=id;pluck(x);return}
   if(abs(x-W*.5)<L.logo*.62 && abs(y-L.logoY)<70) return magic()
   for(let i=0;i<3;i++) {
@@ -520,7 +521,7 @@ function move(e) {
     return
   }
   if(hot===e.pointerId) {
-    if(floor(10*x/W)!==dragNote) pluck(x,.88)
+    if(clamp(floor(10*x/W),0,9)!==dragNote) pluck(clamp(x,0,W),.88)
   } else if(e.pointerType==='mouse') canvas.style.cursor=inside(x,y)?.hero?'grab':'pointer'
 }
 function up(e) {
@@ -531,6 +532,7 @@ function up(e) {
     const power=dy>15?clamp(.24+dy/175,.32,1.24):clamp(.78+(t-tugStart)*.29,.78,1.14)
     const target=abs(dx)>W*.048?+(dx<0):dy>65?2:undefined
     jump(power,target)
+    hold=null
   }
   if(hot===e.pointerId) hot=-1
 }

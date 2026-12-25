@@ -124,18 +124,19 @@ export function neighbours(c,pen,wool,bubble,events) {
     c.save();c.translate(0,-3);c.scale(.55,.55);face(c,'laugh',false,0,t);c.restore()
   }
 
-  let visitors,bits,next,kind,cycle,last,counts,drum,flower,jar,weather,drawers,applause
+  let visitors,bits,next,kind,cycle,counts,drum,flower,jar,weather,drawers
   let W,L,t
   function reset(time) {
-    visitors=[];bits=[];next=time+8;kind=0;cycle=0;last=0
-    counts={wash:0,flowers:0,drawer:0,towels:0,jar:0}
-    drum=flower=jar=weather=applause=-20;drawers=[-20,-20,-20]
+    visitors=[];bits=[];next=time+8;kind=0;cycle=0
+    counts={wash:0,flowers:0,drawer:0,towels:0}
+    drum=flower=jar=weather=-20;drawers=[-20,-20,-20]
   }
   function visit(id,announce=true) {
     const old=visitors.find(v=>v.id===id)
     if(old) {tickle(old);return}
     const dir=(id+cycle)%2?-1:1
-    visitors.push({id,start:t,dir,hit:-20,n:0,duration:id===0?10:8})
+    // Even a second tap before the next paint has a spot to emit stars from.
+    visitors.push({id,start:t,dir,x:dir>0?0:W,y:320,hit:-20,n:0,duration:id===0?10:8})
     next=t+16;cycle++
     if(announce) {speak(names[id]);sound.play(id===0?'squeak':id===1?'flutter':'honk',id+2)}
   }
