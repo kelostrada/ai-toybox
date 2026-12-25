@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#03b6d5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Whale Mail</title>
+<meta name="description" content="An octopus, four picture stamps and an ocean of surprises. A little musical post office to play with in English and Polish.">
+<link rel="icon" href="icon.svg?v=1">
+<link rel="preload" href="art/round.v1.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="art/nautilus.v1.webp" as="image">
+<link rel="stylesheet" href="tide.css?v=1">
+</head>
+<body>
+<div id="water"></div>
+<canvas id="reef" aria-hidden="true"></canvas>
+<h1 aria-label="Whale Mail"><span>Whale</span> <span>Mail</span><svg viewBox="-12 -9 83 63" aria-hidden="true"><path d="M-5 12H14M-10 21H8M0 30H12" fill="none" stroke="#fffde1" stroke-width="4" stroke-linecap="round"/><g transform="rotate(-13 40 20)" stroke-linejoin="round"><rect x="15" y="3" width="48" height="35" rx="5" fill="#fff1ce" stroke="#086088" stroke-width="3"/><path d="M18 34L38 19L60 35M17 7L39 23L61 7" fill="#fff9df" stroke="#e69439" stroke-width="2"/><path d="M39 31C17 18 34 10 39 18C46 9 59 19 39 31" fill="#ec3552"/></g></svg></h1>
+<div id="friends" role="group"></div>
+<div id="keys">
+<button id="quiet" type="button"><svg viewBox="0 0 28 28"><g class="loud"><path d="M22.8 18A10.7 10.7 0 0 1 10 4 10.8 10.8 0 1 0 22.8 18Z" fill="#ffe280"/><path d="M19 3V10M15.5 6.5H22M24 11V15M22 13H26"/></g><g class="hushed"><circle cx="14" cy="14" r="6" fill="#ffdb67"/><path d="M14 1V4M14 24V27M1 14H4M24 14H27M5 5L7 7M21 21L23 23M5 23L7 21M21 7L23 5"/></g></svg></button>
+<button id="reset" type="button"><svg viewBox="0 0 28 28"><path d="M6 9A10 10 0 1 1 5.3 18M5 3V10H12" stroke-width="2.8"/></svg></button>
+<button id="sound" type="button"><svg viewBox="0 0 28 28"><path d="M2.5 11H7L13 5V23L7 17H2.5Z" fill="#fff8d7"/><path class="loud" d="M18 10Q22 14 18 18M21.5 6Q29 14 21.5 22"/><path class="hushed" d="M18 10L25 18M18 18L25 10"/></svg></button>
+<button id="lang" type="button">PL</button>
+</div>
+<p id="caption" role="status" aria-live="polite"></p>
+<noscript>Whale Mail needs JavaScript. Poczta potrzebuje JavaScriptu.</noscript>
+<script src="ink.js?v=1"></script>
+<script src="chimes.js?v=1"></script>
+<script src="friends.js?v=1"></script>
+<script src="lagoon.js?v=1"></script>
+<script src="extras.js?v=1"></script>
+<script src="post.js?v=1"></script>
+</body>
+</html>

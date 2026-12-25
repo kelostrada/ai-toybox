@@ -1,0 +1,1 @@
+RedirectMatch 301 ^/ai/whale-mail$ https://api.kelostrada.pl/ai/whale-mail/

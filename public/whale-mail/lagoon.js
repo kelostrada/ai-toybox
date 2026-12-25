@@ -4,7 +4,7 @@ const drifters=Array.from({length:155},()=>[random(),random(),random(),random()]
 const shoal=Array.from({length:24},()=>[random(),random(),random()]);
 function layout(){
  W=innerWidth;H=innerHeight;tall=W/H<.9;
- const dpr=min(devicePixelRatio||1,2.6,sqrt(4600000/(W*H)));
+ const dpr=min(devicePixelRatio||1,2.35,sqrt(3300000/(W*H)));
  canvas.width=round(W*dpr);canvas.height=round(H*dpr);
  g.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
  g.lineCap='round';g.lineJoin='round';
@@ -14,17 +14,19 @@ function layout(){
  pointer.x=W/2;pointer.y=H*.25;
  const pos=tall?{
   turtle:[.245,.205,.99,107,69], jelly:[.194,.407,.99,70,83],
-  puffer:[.796,.413,1,86,67],crab:[.818,.837,.86,84,64]
+  puffer:[.796,.413,1,86,67],crab:[.851,.834,.87,86,64],
+  shrimp:[.151,.833,.79,110,62]
  }:{
   turtle:[.213,.274,1.08,103,71],jelly:[.158,.554,1.09,73,81],
-  puffer:[.78,.504,1.19,86,68],crab:[.78,.814,1.14,86,61]
+  puffer:[.785,.52,1.19,86,68],crab:[.78,.814,1.14,86,61],
+  shrimp:[.209,.806,1.04,109,66]
  };
  for(const [id,p] of Object.entries(pos)){
   const a=cast[id];[a.u,a.v,a.scale,a.rx,a.ry]=p
  }
  const a=cast.whale;
  a.u=tall?.588:.772;a.v=tall?.209:.246;
- a.scale=min((tall?.91:1.04)*U,H*.00116);
+ a.scale=max(W*(1-a.u)/540,min((tall?.91:1.04)*U,H*.00116));
  for(const m of mail){m.ox=m.oy=m.vx=m.vy=0}
  position();
 }
@@ -34,9 +36,13 @@ function position(){
   const rock=reduced?.26:1;
   a.s=a.scale*(a.id==='whale'?1:U);
   a.x=W*a.u+cos(tick*.72)*9*U*rock;
-  a.y=H*a.v+sin(tick)*(a.id==='crab'?1.5:10)*U*rock;
+  a.y=H*a.v+sin(tick)*((a.id==='crab'||a.id==='shrimp')?1.5:10)*U*rock;
   if(a.id==='whale'){
-   a.nose=a.x;a.x+=130*a.s;a.rx=155;a.ry=105;
+   const age=T-show.born;
+   const close=ease(age/1.44)*(1-ease((age-4.1)/2.8))*(reduced?.2:1);
+   a.s*=1+.38*close;
+   a.nose=a.x-W*(.108*close+.018*wob(T-a.poke));
+   a.x=a.nose+130*a.s;a.rx=155;a.ry=105;
   }
  }
 }
@@ -89,9 +95,10 @@ function friend(a,fn){
  const tick=clock*1.88+a.seed, tap=T-a.poke,got=T-a.got;
  const jump=36*U*(abs(wob(tap,10))+abs(wob(got,10)));
  let tilt=.068*sin(tick)+.23*wob(tap)-.2*wob(got);
- if(a.n%3===2&&got<1.6&&a.id!=='crab'&&!reduced)tilt+=tau*ease((got-.25)/1.22);
- if(a.id==='crab')shadow(a.x,a.y+46*a.s,106*a.s,14*a.s);
- pose(a.x,a.y-jump,a.s*(1+.11*wob(tap)),tilt,()=>fn(a),a.s*(1-.12*wob(tap)));
+ const grounded=a.id==='crab'||a.id==='shrimp';
+ if(a.n%3===2&&got<1.6&&!grounded&&!reduced)tilt+=tau*ease((got-.25)/1.22);
+ if(grounded)shadow(a.x,a.y+46*a.s,106*a.s,14*a.s);
+ pose(a.x,a.y-jump*(reduced?.2:1),a.s*(1+.11*wob(tap)),tilt,()=>fn(a),a.s*(1-.12*wob(tap)));
 }
 function counter(i){
  const step=max(K*.118,min(W*.109,45));
@@ -102,7 +109,7 @@ function officeScene(){
  shadow(x,base-3*U,K*.56,K*.063);
  if(office.naturalWidth)g.drawImage(office,x-K/2,base-h,K,h);
  for(const k of [-1,1])halo(x+k*K*.31,base-K*.307,K*.068,dusk>.2?'#ffcd57dc':'#ffe17985');
- postie();
+ souvenirs();postie();
  for(let i=0;i<4;i++){
   const {x,y,size}=counter(i),is=post.pic===i;
   const lift=is?size*(.115+.034*sin(4*clock)+.21*wob(T-post.pick)):0;
@@ -113,8 +120,8 @@ function officeScene(){
  }
 }
 function paint(){
- water();whale(cast.whale);
+ water();whale(cast.whale);gifts();grass();
  friend(cast.turtle,turtle);friend(cast.puffer,puffer);friend(cast.jelly,jelly);
- officeScene();friend(cast.crab,crab);
- drawMail();particles();touchTargets()
+ officeScene();friend(cast.crab,crab);friend(cast.shrimp,shrimp);
+ guest();drawMail();whaleReply();particles()
 }
