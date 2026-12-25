@@ -35,6 +35,21 @@ try {
     await page.mouse.up();
   }
   await tap('reset');
+  const start=(await state()).layout;
+  const onWheel=(x,y)=>[(start.x+x*start.k)*start.S,(start.y+y*start.k)*start.S];
+  await tap('ink',2);
+  await page.touchscreen.tap(...onWheel(-45,-104));
+  assert.equal((await state()).pot.strokes[0].points.length,202);
+  const glaze=start.buttons.find(b=>b.id==='ink'&&b.n===0);
+  await page.mouse.move(glaze.x*start.S,glaze.y*start.S);await page.mouse.down();
+  await page.mouse.move(...onWheel(22,-127),{steps:10});await page.mouse.up();
+  assert.equal((await state()).pot.strokes[1].color,0);
+  await tap('reset');
+  const jug=start.slots[3];
+  await page.touchscreen.tap(jug.x*start.S,(jug.y-32)*start.S);
+  await page.waitForFunction(()=>Pots.state.pour?.step>=2,null,{timeout:3500});
+  await tap('reset');
+  assert.equal((await state()).pour,null);
   await drag(-146,-139,-86,-177);
   assert.ok(Math.min(...(await state()).pot.r.slice(19,30))<113);
   await tap('ink',3);
@@ -58,13 +73,38 @@ try {
   for(const [width,height] of [[390,844],[844,390],[1344,760]]){
     await page.setViewportSize({width,height});
     await page.waitForFunction(w=>Math.abs(Pots.state.layout.X*Pots.state.layout.S-w)<.1,width);
-    for(const b of (await state()).layout.buttons){
-      assert.ok(b.x-b.r>=0 && b.y-b.r>=0 && (b.x+b.r)*(await state()).layout.S<=width+.1,b.id+' cut off');
+    const view=(await state()).layout;
+    for(const b of view.buttons){
+      assert.ok(b.x-b.r>=0 && b.y-b.r>=0 && (b.x+b.r)*view.S<=width+.1,b.id+' cut off');
     }
     await tap('surprise');await tap('surprise');await tap('reset');
     await tap('ink',1);await tap('ink',1);
     assert.equal((await state()).pot.color,1);
   }
+  // Native synthesis into a private offline buffer, never a speaker.
+  const peaks=await page.evaluate(async ()=>{
+    const real=window.AudioContext;
+    const context=new OfflineAudioContext(1,44100*2,44100);
+    window.AudioContext=function(){return context};
+    const script=document.createElement('script');
+    const onload=new Promise((res,rej)=>{script.onload=res;script.onerror=rej});
+    script.src=document.querySelector('script[src*="sound.js"]').src;
+    document.body.appendChild(script);await onload;
+    const a=Pots.audio;
+    a.unlock(false);
+    a.note(Pots.make(7));a.note(Pots.make(2),0,.38);a.chime(4,.59);
+    a.brush(.5,3);a.thud(.32);a.pop(5,.67);
+    context.suspend(1.04).then(()=>{
+      a.unlock(true);a.pop(4,.26);context.resume();
+    });
+    const samples=(await context.startRendering()).getChannelData(0);
+    window.AudioContext=real;
+    return [0,.16,.41,.69,1.4].map(t=>samples.slice(44100*t,44100*(t+.14)).reduce((acc,v)=>Math.max(acc,Math.abs(v)),0));
+  });
+  assert.ok(peaks.every(v=>Number.isFinite(v)&&v<1));
+  assert.ok(peaks.slice(0,4).every(v=>v>.001),JSON.stringify(peaks));
+  assert.ok(peaks[4]<.001,JSON.stringify(peaks));
+  console.log('Offline audio peaks',peaks);
   assert.deepEqual(errors,[]);
   console.log('Shape, glaze, tools, shelf, language, mute, reload, music and three viewport checks passed');
 }finally{await browser.close()}

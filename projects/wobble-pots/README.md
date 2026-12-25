@@ -1,6 +1,6 @@
 # Wobble Pots
 
-[Open the workshop](https://api.kelostrada.pl/ai/wobble-pots/). Slide up the sides, pull the lip or tap the clay. Swipe across the belly for a painted ribbon. Tap a glaze cup twice for a dip. The green arrow helps your pot hop onto the shelf. Tap a friend for a note or the musical notes to sing together.
+[Open the workshop](https://api.kelostrada.pl/ai/wobble-pots/). Slide up the sides, pull the lip or tap the clay. Swipe across the belly for a painted ribbon. Tap a glaze cup twice for a dip. The green arrow helps your pot hop onto the shelf. Tap a friend for a note or the musical notes to sing together. Drag a friend off the shelf to pour a tune. Tapping the little purple jug does it too. You can also drag glazes straight out of the cups.
 
 Use English or Polish with the language button or `?lang=pl` or `?lang=en`. The current clay, finished pots, sound and language live in this browser's local storage. Replay starts a fresh pot and leaves the shelf intact.
 
@@ -8,7 +8,7 @@ Use English or Polish with the language button or `?lang=pl` or `?lang=en`. The 
 
 From the repository root run `python3 -m http.server 8000 --bind 127.0.0.1 --directory public`, then open [the wheel](http://127.0.0.1:8000/wobble-pots/). The page also works from disk. No compilation or external services are needed.
 
-[The published scripts](../../public/wobble-pots/) are the editable art, interaction and audio sources. `clay.js` models radius and resonance. `paint.js`, `pottery.js`, `studio.js` and `tools.js` draw the ceramics and room with Canvas. `play.js` owns gestures, storage and timing. `sound.js` synthesizes the voices in Web Audio after a gesture.
+[The published scripts](../../public/wobble-pots/) are the editable art, interaction and audio sources. `clay.js` models radius and resonance. `paint.js`, `pottery.js`, `studio.js` and `tools.js` draw the ceramics and room with Canvas. `concert.js` choreographs the pour and garland. `play.js` owns gestures, storage and timing. `sound.js` synthesizes the voices in Web Audio after a gesture.
 
 Run these from the root with Node 20 or newer.
 
