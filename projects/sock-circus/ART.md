@@ -20,3 +20,8 @@ TOP LEFT half: one wide low empty natural warm honey-colored woven wicker laundr
 TOP RIGHT half: another equally sized wide low oval woven wicker laundry basket with a rolled warm orange-red and cream gingham liner with bow on front. No handles, also completely empty. Baskets match.
 BOTTOM CENTER: one short, wide, perfectly round vintage toy circus bass drum resting flat with its ivory canvas drumhead facing up to be stood on like a podium, elliptical top. Bright tomato red side wall painted with big gold five-pointed stars, dark teal wooden top and bottom rims, cream laces in zig zag around edge, brass studs. Its width is two and a half times its height. No drumsticks. 
 Style: closeup photorealistic stop-motion puppetry film props of real wicker reeds, fabric, and painted wood. Warm charming sunny slightly worn detail. All three are unobstructed with ample room between. No people, no faces, no legs, no text, no watermark. No other objects at all.
+
+## knit.webp
+
+Use case: photorealistic-natural
+Asset type: square tileable albedo TEXTURE MAP for stop motion puppets. Uniform seamless swatch completely filling the frame, flat orthogonal camera straight down. A close macro photograph of white, slightly fluffy wool hand knitted in plain stockinette stitch in neat vertical columns of V shaped stitches. A field of about 32 stitches wide across the frame. Tiny irregularities and soft fuzzy fibers. Strong clean soft details, nice depth and shadows in the crevices, warm white highlights. Full field texture, even diffuse lighting from upper left, no vignette or gradient, white to pale gray. No holes, no edge of swatch, no folds, no pattern changes or cables, no seam, no borders, no text.
