@@ -20,8 +20,9 @@
   function keep(k,v) { try{localStorage.setItem(key+k,v);}catch{} }
   let lang=/^pl/i.test(new URLSearchParams(location.search).get('lang')||recall('lang')||navigator.language)?1:0;
   let muted=recall('mute')==='1', caption=intro, t=0, L,scene,cast=[],focus=2,beam,gesture,particles=[],march=null,last=0;
+  const corners=Fort.corners(p,scatter,say);
   let story=null,preview=true;
-  let moth={x:0,y:0,hit:-20}, visit=12, torchHit=-3, count=0;
+  let moth={x:0,y:0,hit:-20}, torchHit=-3, count=0;
   const taps=names.map(()=>-9), tricks=names.map(()=>0);
   const dust=Array.from({length:80},(_,i)=>{const r=seed(i*512);return [r(),r(),r(),r()];});
   function say(en,pl) {
@@ -54,7 +55,7 @@
     L={W,H,unit,d,base,small,top,mid,scale,spots,tx:small?W*.112:W*.063,ty:H*(small?.865:.909)};
     c.canvas.width=Math.round(W*d); c.canvas.height=Math.round(H*d);
     c.setTransform(d,0,0,d,0,0);c.lineJoin=c.lineCap='round';
-    scene=Fort.scenery(L);
+    scene=Fort.scenery(L);corners.reset(t);
     gesture=null;particles=[];
     cast.forEach(a=>a.x=null);
   }
@@ -62,10 +63,12 @@
     return {id,born:t-age,hit:t-age,act:tricks[id]%3,x:null,y:null,s:0};
   }
   function reset(open=false) {
-    story=null;preview=open;
+    story=null;preview=open;corners.reset(t);
+    scene.bulbs.forEach(v=>{v.wave=v.hit=-12;});
+    scene.cords.forEach(v=>v.hit=-12);
     tricks.fill(0);taps.fill(-9);cast=open?[actor(2,4)]:[];
     focus=open?2:-1;beam={x:.5,y:.5,X:.5,Y:.5};march=null;count=0;
-    particles=[];gesture=null;visit=t+11;moth.hit=-9;
+    particles=[];gesture=null;moth.hit=-9;
     $('parade').setAttribute('aria-pressed',false);
     say(...intro);
   }
@@ -107,7 +110,7 @@
     beam.X=.5+(spot.x/L.W-.5)*.24;beam.Y=.5;
     scatter(spot.x,spot.y-35,12);
     if(a && a.x!=null) scatter(a.x,a.y-23,13,id===2?'bubble':'star');
-    foley.effect(id,j/2);
+    foley.effect(id,j/2,spot.x/L.W);
   }
   function parade() {
     if(march) { reset();foley.effect('tap');return; }
@@ -153,15 +156,8 @@
     if(hypot(x-moth.x,y-moth.y)<56) {
       moth.hit=t;scatter(x,y,18,'heart');foley.effect('flit');say('Tickly wings!','Skrzydełka łaskoczą!');return;
     }
-    const bulb=scene.bulbs.find(o=>hypot(x-o.x,y-o.y-13)<44);
-    const cord=scene.cords.find(o=>abs(x-o.x)<54 && y>o.y-46 && y<o.y+139);
-    if(bulb||cord){
-      (bulb||cord).hit=t;scatter(x,y);
-      foley.effect(bulb?'lamp':'tap',scene.bulbs.indexOf(bulb));
-      say(...(bulb?['A little sun!','Małe słoneczko!']:['Wiggle, tassel!','Tańcz, frędzelku!']));
-      return;
-    }
-    if(story?.token) {
+    if(corners.hit(x,y,t,L,scene,false))return;
+    if(story?.token && !['14','24','34'].includes(story.key)) {
       const o=story.token;
       if(hypot(x-o.x,y-o.y)<max(o.r,42)) {
         story.hit=t;story.spinAt=t-story.start;
@@ -177,8 +173,7 @@
       return;
     }
     aim(x,y);
-    scatter(x,y,12); foley.effect('pop',count%4);
-    if(!cast.length) say(...intro);
+    scatter(x,y,7);corners.dab(x,y,t,L,false);
   }
   c.canvas.addEventListener('pointerdown',e=>{
     e.preventDefault();foley.unlock();
@@ -198,7 +193,9 @@
     for(let i=1;i<=steps;i++) {
       const X=mix(lastX,x,i/steps),Y=mix(lastY,y,i/steps);
       const id=nearest(X,Y);
-      if(id<0) aim(X,Y);
+      if(id<0) {
+        if(!corners.hit(X,Y,t,L,scene,true)) {aim(X,Y);corners.dab(X,Y,t,L,true);}
+      }
       else if(id!==gesture.over) wake(id,false);
       gesture.over=id;
     }
@@ -235,15 +232,11 @@
     end();
   }
   function extras(bx,by,r) {
-    const {W,base,small,H,mid}=L,age=t-moth.hit;
+    const {W,base,small}=L,age=t-moth.hit;
     moth.x=clamp(bx+r*.82+40*sin(t*1.6)+90*bounce(age,6,1),.115*W,.88*W);
     moth.y=clamp(by-r*.43+39*sin(t*2.7)-115*bounce(age,5,1.3),L.top+51,base-70);
     flutter(moth.x,moth.y,small?1.18:.87);
-    if(t>visit) visit=t+14+random()*15;
-    if(visit-t<7) {
-      const k=(visit-t)/7;
-      for(let j=0;j<3;j++) flutter(W*(1-k)-j*46-60,mid+sin(t*3+j)*46+30*j,.56+.15*j);
-    }
+    corners.trail(t,L,flutter);
     for(const [x,y,a,s] of dust) {
       const X=x*W+15*cos(t*a),Y=(y*base-t*(8+s*14))%base;
       const flux=(1+sin(t*(1+a)+s*33))*.5;
@@ -285,7 +278,8 @@
         X=pos*W; Y=mid+span*.096+sin(t*3+i*1.3)*41-abs(sin(beat))*.08*span;
       } else if(!pose) {
         k*=[.95,.83,.97,.94,.98][a.id];
-        X=clamp(X,W*.1+163*k,W*.90-163*k);
+        const gutter=min(W*.15,213);
+        X=clamp(X,gutter+164*k,W-gutter-(a.id===2?188:169)*k);
         Y+=k*[13,25,5,14,9][a.id];
         Y=clamp(Y,top+(a.id===1?202:146)*k,base-k*119-3);
       }
@@ -346,7 +340,9 @@
     glow(bx,by,r*1.47,r*1.47,'#ffeda1','#ffdc7f8e','#ff8e3500');
     glow(bx,by,r*1.04,r,'#fff6bfdb',[.64,'#ffedabcf'],[.885,'#ffe085ab'],[.936,'#ffe59680'],[.965,'#ffd48434'],'#ffb54400');
     if(cast.length>1) glow(W*.5,mid,W*.54,r*1.20,'#fff6b8bf','#ffe88795','#ffe49700');
+    corners.folds(t,L);
     friends(dt,bx,by,r);
+    corners.guest(t,L);
     c.drawImage(scene.front,0,0,W,H);
     Fort.trim(p,scene,t,march);
     const rot=atan2(bx-tx,ty-by),len=hypot(tx-bx,ty-by);
@@ -379,6 +375,7 @@
       const age=t-a.born,f=age/a.life,s=a.size*(1-f**3);
       place(a.x+age*a.vx,a.y+a.vy*age+(a.kind==='bubble'?-23:102)*age*age,f*3,s);
       if(a.kind==='heart') path('M0 1 Q-2 -.8 -.8 -1 Q-.3 -1 0 -.5 C1 -1.6 2 -.6 0 1','#ff9562','#fff6a6',.18);
+      else if(a.kind==='puff') oval(0,0,.7,1.9,'#fffae5c4');
       else if(a.kind==='bubble') oval(0,0,1.3,1.3,'#fff9c03d',0,'#fff8ba',.16);
       else star(0,0,1,'#fff4b1',5);
       end();

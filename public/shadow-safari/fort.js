@@ -183,13 +183,14 @@
   };
   Fort.trim=(p,scene,t,dance)=>{
     const { c, line, oval, path, box, ramp, radial, place, end, glow, star }=p;
-    scene.bulbs.forEach(({x,y,r,hit},i)=>{
-      const w=bounce(t-hit,15,2.1);
+    scene.bulbs.forEach(({x,y,r,hit,wave=-12},i)=>{
+      const w=bounce(t-hit,15,2.1)+bounce(t-wave,15,2.1);
       place(x,y,.10*sin(t*1.1+i)+.76*w,r);
       box(-6,-3,12,12,3,'#562d3c'); box(-5,5,10,3,1,'#ffb03d');
       const s=1+sin(t*3+i*8)*.1+Math.abs(w)*.9+(dance?.3*sin(t*9+i):0);
       glow(0,19,s*64,s*66,'#ffdd71ff','#ff872277','#ff69111c','#ff701500');
       oval(0,19,7*s,11*s,radial(-1,15,14,'#fff','#fffeac','#ffb332'));
+      if(t>wave && t-wave<2) star(0,19,23*Math.abs(sin((t-wave)*PI)),['#f98768','#82fff2','#fff8a4'][i%3],5,t*4);
       oval(-2,17,2,6,'#fffcea'); end();
     });
     for(const cord of scene.cords) {
