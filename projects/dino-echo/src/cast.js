@@ -234,7 +234,7 @@ function poseFor(d){
       wave=1.95*dip;wag=.52*dip;open=.15+dip*.8;squish=.13*dip;foot=23*dip;
     }
   }
-  if(age>1.3 && !dance)open=.07;
+  if(age>1.3)open=[.16,.36,.065,.22,.38][k]+.035*breath;
   const ground=sin(phase+time*2)*f;
   const action=clamp(f),low=nap*(k===0?103:k===1?52:24);
   const hx=homeX[k]+twist*4+bend*f*.62+dx*f*(k===0?.64:.3);

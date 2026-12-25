@@ -1,0 +1,1 @@
+RedirectMatch 301 ^/ai/dino-echo$ https://api.kelostrada.pl/ai/dino-echo/

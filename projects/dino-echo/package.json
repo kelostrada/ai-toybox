@@ -1,0 +1,1 @@
+{"name":"dino-echo-playtest","private":true,"type":"module","scripts":{"test":"node tests/play.mjs"},"devDependencies":{"playwright":"1.64.0"}}

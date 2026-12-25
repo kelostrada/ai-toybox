@@ -1,0 +1,9 @@
+# Dino Echo
+
+Open [the playable page](../../public/dino-echo/index.html) directly in a modern browser. All paths are relative. The published page lives at [Dino Echo](https://api.kelostrada.pl/ai/dino-echo/).
+
+Tap a dinosaur or draw a shape anywhere. Pause to hear and see the answer. The tracks keep eight moves. Hold a friend for a nap, or tap the moon for a group rest. Tap the footprints to play back the dance. The circular arrow clears the dance. Sound and language preferences stay on the device.
+
+The editable code lives in `src/`. Run `node build.mjs` here after editing to write the standalone page and a versioned script to `public/dino-echo/`. The builder only needs Node. The two illustrations are documented in [ART.md](ART.md). The caption font is Baloo 2 from Fontsource, distributed under the [SIL Open Font License](../../public/dino-echo/fonts/OFL.txt).
+
+For local checks, run `npm ci`, `npx playwright install chromium webkit` and `npm test`. Use `WEBKIT=1 npm test` for WebKit or set `SITE` to test a hosted page. The audio test samples Web Audio output and silences the test browser. `node tests/look.mjs 840 480 cover play` saves gameplay captures in the ignored node_modules/.shots directory.
