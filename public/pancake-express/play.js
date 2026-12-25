@@ -13,6 +13,13 @@ const names=[
 ];
 const prizes=['cupTea','berry','toast','strawberry','egg','pat0'];
 const foodSize=[.42,1.58,.65,1.24,.61,1.06];
+const dyes=['#07afae','#6675da','#ec8832','#ee3934','#ffcb2b','#71b665'];
+const specials=[
+  ['Sunrise tea','Herbatka o świcie'],['Butter on toast','Chrupiący poranek'],
+  ['Jammy sunshine','Słońce w słoiku'],['A strawberry picnic','Truskawkowy piknik'],
+  ['Blueberry sunrise','Jagodowy świt'],['Blueberry toast','Jagodowa grzanka'],
+  ['The berry nest','Owocowe gniazdko'],['A Very Berry Feast','Wielka owocowa uczta']
+];
 const palettes=['#f94a28','#ffca32','#1bb6b8','#ff8073','#fff3c8','#689f31'];
 const script={
   intro:[['Pancake Express','Give the little train a tap.'],['Pancake Express','Dotknij ciuchci. Ruszamy!']],
@@ -52,6 +59,7 @@ let cart=[],banquet=[],party=-99,extras=0,lastBeat=-1,miles=0,lastSteam=-99,next
 let count={},touched={},flags={},callouts=[],bits=[],tosses=[],snacks=[],visits=0,patRun=-99;
 let headline=script.intro,until=0,pointers=new Map(),access={},hits=[],layers=[],locs=[],available=false;
 let skate=null,prints=[],melody=[],echoes=0;
+let meal=[],plates=[],parade=0;
 const t=id=>now-(touched[id]??-99);
 const taps=id=>count[id]||0;
 const bump=id=>{touched[id]=now; count[id]=taps(id)+1;};
@@ -238,7 +246,7 @@ function reset(){
   sound.clear(); run=miles=extras=visits=now=boost=rest=0;
   started=moving=false;lastSteam=party=patRun=-99;lastBeat=-1;
   callouts=[];tosses=[];bits=[];count={};flags={};touched={};guest=null;nextVisit=14;
-  cart=[];banquet=[];skate=null;prints=[];melody=[];echoes=0;
+  cart=[];banquet=[];meal=[];plates=[];parade=0;skate=null;prints=[];melody=[];echoes=0;
   pointers.clear();narrate('intro',99);labels();draw();
 }
 function pickSwitch(i,val){
@@ -288,15 +296,64 @@ function sprinkle(food) {
   banquet.push(food);
   if(banquet.length>6)banquet.shift();
 }
+function seat(n){
+  if(n===2){
+    const o=locs[2];
+    return {x:o.x+46,y:o.y-22};
+  }
+  const d=n===0?-1:1,friendPos=friend(d);
+  return {x:friendPos.x+18*d,y:friendPos.y+46};
+}
+function serve(n){
+  const id=['sis','bun','pip'][n],v=meal[n];
+  if(v==null)return;
+  toss('little',center(),()=>seat(n),.412,.79,178,n===0?-1:1,d=>{
+    bump(id);bump('plate'+n);plates[n]=v;
+    burst(d.x,d.y-43,6,'heart');
+    sound.tone('cup',9+n,.105,pan(d.x),0,.87);
+  });
+}
+function chorus(){
+  const rhythm=[5,7,9,10,8,7,6,5];
+  // The pickup order chooses both the instruments and the short answering
+  // phrases. Visible cups ring on the offbeats.
+  for(let n=0;n<16;n++)timer(.5+n*.283,()=>{
+    const v=meal[n%3],p=pan(L.stops[v].x);
+    const voice=['flute','cup','pluck','felt','flute','wood'][v];
+    const pitch=n===15?10:rhythm[n%8]+(v%2===1?2:0);
+    if(moving){
+      sound.tone(voice,pitch,.095,p,0,.51);
+      if(!(n%4))sound.tone('felt',n===12?3:0,.14,0,0,.88);
+      if(n%4===2)clink((n>>2)%3,true);
+    }
+    if(n%2===0)bump('s'+v);
+    if(n===2||n===4||n===6)serve(n/2-1);
+    if(n>=8&&n<14&&n%2===1){
+      const j=(n-9)/2;
+      const dest=seat(j);
+      burst(dest.x,dest.y-77,9,'paper',1.24);
+      bump(['sis','bun','pip'][j]);
+    }
+    if(n===15){
+      for(const d of [-1,1]) {
+        const f=friend(d);
+        burst(f.x,f.y-99,13,'heart',1.04);
+      }
+    }
+  });
+}
 function collect(i){
   if(i===-1){
     rest=6.5;party=now;
-    const full=cart.slice();
+    const full=cart.length===3?cart.slice():train.taken.map((s,k)=>s+2*k);
+    meal=full;plates=[];parade++;
     banquet=[];extras=0;
-    sound.whistle(0,7);narrate('feast',5.8);
+    const menu=specials[(full[0]%2)*4+(full[1]%2)*2+full[2]%2];
+    sound.whistle(0,7);
+    narrate([[menu[0],'Breakfast for everyone!'],[menu[1],'Do stołu, kochani!']],5.8);
     full.forEach((v,j)=>timer(.18+j*.31,()=>{
       const o=locs[1]||L.plate;
-      cart.pop();
+      cart.shift();
       toss(prizes[v],{x:o.x,y:o.y-83},center,foodSize[v],.7,148,(j%2?1:-1),d=>{
         sprinkle(v);bump('stack');sound.tone('cup',[7,9,10][j],.13,0,0,.88);
         burst(d.x,d.y-21,14,'paper',1.4);
@@ -307,13 +364,9 @@ function collect(i){
         const x=L.W*(.23+.27*j);burst(x,L.U*.49,30,'paper',1.92);
         sound.tone('pluck',7+2*j,.16,pan(x));sound.air(.08,pan(x));
       });
-      for(let j=0;j<6;j++)timer(.24*j,()=>{
-        const idx=full[j%3]||0,stop=L.stops[idx];
-        bump('s'+idx);sound.tone(j%2?'wood':'cup',6+(idx+j)%6,.11,pan(stop.x));
-      });
-      visit(true);
+      visit(true,(full[0]+full[1]+full[2])%3);
     });
-    timer(2.6,()=>{bump('bun');bump('sis');bump('pip');});
+    chorus();
     return;
   }
   swing(i,true);
@@ -346,8 +399,8 @@ function clink(i,auto=false){
     narrate('fruit');
   }
 }
-function visit(auto=false){
-  const n=visits++%3;
+function visit(auto=false,kind){
+  const n=kind??visits%3;visits++;
   guest={birth:now,kind:n,flipped:n%2===1,cycle:0,stay:12};
   if(!auto){sound.tone('cup',10,.171,0,0,1.8);sound.tone('cup',8,.147,0,.15,1.1);narrate('bell');}
   nextVisit=run+24;
@@ -574,6 +627,10 @@ function family(){
   const a=t('stack');
   hit('stack',x,y-55*s,202*s,159*s,()=>{
     bump('stack');sound.tone('felt',5,.22,0,0,.58,5);burst(x,y-111,9,'crumb');
+    if(beat<5.4&&meal.length){
+      for(let j=0;j<3;j++)timer(.14*j,()=>serve(j));
+      narrate('feast');return;
+    }
     const which=[1,3,5,0,2,4][(taps('stack')-1)%6];
     toss(prizes[which],{x,y:y-122*s},center,foodSize[which],.84,156,1,pt=>{
       sprinkle(which);burst(pt.x,pt.y,9);sound.tone('cup',9,.129);bump('land');
@@ -618,6 +675,64 @@ function family(){
       if(flags[id]!=null&&time<2)sprite(prizes[flags[id]],f.x,body-(d===1?105:88)*s,.98*s);
     });
   }
+}
+function feast(){
+  const clock=now-party;
+  if(clock<0||clock>6.5||!meal.length)return;
+  const fade=ease(clock/.94)*ease((6.5-clock)/.8);
+  const {W,U,plate,size}=L;
+  const halo=g.createRadialGradient(plate.x,plate.y-62,93,plate.x,plate.y-62,min(U,W)*.64);
+  halo.addColorStop(0,'#ffec8939');halo.addColorStop(.64,'#ffd35407');halo.addColorStop(1,'#963e3020');
+  g.globalAlpha=fade;g.fillStyle=halo;g.fillRect(0,0,W,L.H);g.globalAlpha=1;
+  // Three places, each served with one thing from the train.
+  plates.forEach((v,n)=>{
+    if(v==null)return;
+    const o=seat(n),age=t('plate'+n),h=(.503+.143*wob(age))*ease((6.18-clock)/.573);
+    if(h<=0)return;
+    layer(L.H-2,()=>{
+      shadow(g,o.x,o.y+5,73,27,.56*h*1.6);
+      sprite('plate',o.x,o.y,h);
+      sprite('little',o.x,o.y-8*h,h*.837,.035*sin(now*5+n));
+      sprite(prizes[v],o.x,o.y-58*h,foodSize[v]*1.49*h,.12*sin(now*5+n));
+    });
+    hit('plate'+n,o.x,o.y-22,53,45,()=>{
+      const diner=['sis','bun','pip'][n];
+      plates[n]=null;
+      const to=()=>n===2?{x:locs[2].x,y:locs[2].y-79}:friend(n===0?-1:1);
+      toss(prizes[v],o,to,foodSize[v],.48,128,1,d=>{
+        bump(diner);burst(d.x,d.y-58,12,'heart');sound.tone('felt',7+n,.18,pan(d.x),0,.41,-5);
+      });
+    },script.feast[pl][0],8);
+  });
+  layer(L.H+1,()=>{
+    const num=L.portrait?11:17,dist=W/(num-1);
+    const a=clamp(dist*.71,49,89);
+    function height(f){
+      return -104+111*fade+56*abs(sin(PI*f*2))*fade;
+    }
+    // Clip the decorations to the top of the table, clear of the captions.
+    g.save();g.globalAlpha=fade;g.beginPath();g.moveTo(0,height(0));
+    for(let i=1;i<=64;i++)g.lineTo(W*i/64,height(i/64));
+    g.strokeStyle='#764024';g.lineWidth=7;g.stroke();g.strokeStyle='#ffcb6e';g.lineWidth=3.4;g.stroke();
+    for(let n=0;n<num;n++){
+      const f=n/(num-1),x=f*W,y=height(f);
+      const dye=dyes[meal[n%3]],id='flag'+n;
+      const rot=sin(clock*6+n)*.097+(height(f+.01)-height(f-.01))/W*35+.63*wob(t(id));
+      g.save();g.translate(x,y);g.rotate(rot);g.scale(a,a);
+      g.beginPath();g.moveTo(-.5,0);g.lineTo(.5,0);g.lineTo(.08,.91);g.closePath();
+      g.fillStyle=dye;g.shadowColor='#7d381c62';g.shadowBlur=6;g.shadowOffsetY=5;g.fill();g.shadowColor='transparent';
+      g.lineWidth=.039;g.strokeStyle='#ffe5af';g.stroke();
+      glint(0,.307,.157,'#fff6db');g.restore();
+      if(fade>.92)hit(id,x,y+.31*a,a/2,36,()=>{
+        bump(id);burst(x,y+21,13,'paper');sound.tone('cup',5+n%9,.12,pan(x));
+      },script.feast[pl][0],9);
+    }
+    g.restore();
+    for(let i=0;i<13;i++){
+      const f=i*TAU/13+clock*.45;
+      glint(plate.x+213*size*cos(f),plate.y-63+151*size*sin(f),fade*(8+10*abs(sin(clock*4+i))));
+    }
+  });
 }
 
 function frameId(a,n){
@@ -782,7 +897,7 @@ function draw(){
   g.setTransform(1,0,0,1,0,0);g.drawImage(floorArt,0,0);
   g.setTransform(ratio*L.scale,0,0,ratio*L.scale,0,0);g.lineCap='round';
   hits=[];layers=[];
-  routes();cars();edges();family();butter();visitor();
+  routes();cars();edges();family();butter();visitor();feast();
   for(let i=0;i<6;i++)station(i);
   layers.sort((a,b)=>a.depth-b.depth);for(const l of layers)l.fn();
   airborne();particles();
@@ -919,6 +1034,7 @@ if(new URLSearchParams(location.search).has('test'))window.breakfast=()=>({
   now,moving,started,run,cart:[...cart],banquet:[...banquet],party,rest,visits,extras,choices:[...train.switches],
   counts:{...count},section:train.index,distance:train.d,muted:sound.muted,pl,guest:guest?.kind,
   turns:{...flags},trail:bits.length,footprints:prints.length,tune:melody.length,
+  parade,plates:[...plates],
   objects:hits.map(o=>({id:o.id,x:o.x*L.scale,y:o.y*L.scale}))
 });
 Promise.all(trays.map((file,i)=>new Promise((resolve,reject)=>{

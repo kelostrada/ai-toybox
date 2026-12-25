@@ -100,8 +100,13 @@ fs.mkdirSync('build',{recursive:true});
       const want=process.argv.includes('--outer')?[0,2,4]:[1,3,5];assert.deepEqual(result,want);
       await step(26);console.log(at,'banquet',(await state()).banquet);
       assert.deepEqual((await state()).banquet,want);
+      await step(13);
+      const dinner=await state();
+      assert.equal(dinner.parade,1);
+      assert.deepEqual(dinner.plates,want);
       if(process.argv.includes('--shots'))await screen('feast');
-      await step(63);assert.equal((await state()).cart.length,0);
+      await tap('flag2');await tap('plate0');assert.equal((await state()).plates[0],null);
+      await step(48);assert.equal((await state()).cart.length,0);
     }
     await page.click('#again');await step(1);
     await page.click('#ride');await step(2);await page.click('#ride');await step(1);
