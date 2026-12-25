@@ -379,6 +379,26 @@ const Worlds = (() => {
     g.restore();
     put(g,look*3,1+sin(t*1.8+p.id),1);
     face(g,t+p.id,look,act>.22||party>.1,act?hits%3:2);g.restore();
+    const kept=t-p.prizeAt;
+    if(kept<12) {
+      const open=Math.min(1,kept*3,12-kept);
+      g.save();g.globalAlpha*=open;
+      if(p.prize===0) {
+        for(let i=0;i<5;i++) {
+          const a=t+i*tau/5;
+          star(g,56*cos(a),55*sin(a),8,ivory,a);
+        }
+      } else if(p.prize===1) {
+        disk(g,0,-18,76,radial(g,0,-18,76,['#80faff00','#80faff00','#73d6fa20','#fbc3fd4f']),'#dbffffb8',1.8);
+        path(g,'M-63 -56 Q-47 -83 -22 -87 M58 25 L61 22',null,'#ffffffaa',4.4);
+      } else {
+        for(let i=0;i<6;i++) {
+          const a=(i/5-.5)*1.95;
+          flower(g,45*sin(a),42*cos(a),8,t+i,i%2?ivory:'#ff83a6');
+        }
+      }
+      g.restore();
+    }
     if(p.moon) moon(g,67*cos(t*1.9+p.id),22*sin(t*1.9+p.id)+27,10,t);
     g.restore();
   }

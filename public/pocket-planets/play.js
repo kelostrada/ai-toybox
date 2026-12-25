@@ -23,10 +23,21 @@
     [['All aboard!','Wsiadamy!'],['Tickling the clouds','Łaskoczemy chmurki'],['A basket of sunshine','Koszyk słońca']]
   ];
   let words=hint,until=0, focus=null, zoom=0;
+  let giftNo=0,tempo=1,tint=0,guide=null;
+  const guests=Visitors.company(say,burst,award);
   let t=0,w,h,u,stars=[],worlds=[],joints=[],particles=[],bridges=[],pointer=null;
   let serial=0,next=3,concert=-20,beat=-1,mouseX=0,lastAction=0;
   const choose=pair=>pair[pl?1:0];
   function say(pair,d=3) {words=pair; until=t+d; $('caption').textContent=choose(pair);}
+  function award(d) {
+    if(!worlds.length) spawn(Tracks.through(d.x/w,d.y/h,next));
+    const dist=p=>hypot(p.x-d.x,p.y-d.y);
+    const p=worlds.reduce((p,q)=>dist(p)<dist(q)?p:q);
+    p.prize=d.k; p.prizeAt=t;
+    if(d.k===0) p.moon=true;
+    burst(p.x,p.y,tone(p),8);
+    Chimes.note(p.note,.11,.14,p.k);
+  }
   function language() {
     document.documentElement.lang=pl?'pl':'en';
     document.title=document.querySelector('h1').textContent=choose(['Pocket Planets','Małe planety']);
@@ -59,6 +70,8 @@
     Case.clouds(sky,w,h,u);
     Case.rim($('rim').getContext('2d'),w,h,u);
     mouseX=w*.5;
+    guests.reset(t-4);
+    guide=Tracks.wire(Tracks.petal(0),w,h);
     for(const p of worlds) fit(p);
     joints=[]; bridges=[]; particles=[]; pointer=null;focus=null;zoom=0;
     for(let i=0;i<worlds.length;i++) join(worlds[i],i);
@@ -86,7 +99,7 @@
       burst(old.x,old.y,tone(old),15);
       joints=joints.filter(j=>j.a!==old && j.b!==old);
     }
-    const p={id:++serial,k,pts,phase,born:start?-5:t,hits:0,hit:-10,spin:0,hello:-8,blink:-8,moon:false};
+    const p={id:++serial,k,pts,phase,born:start?-5:t,hits:0,hit:-10,spin:0,hello:-8,blink:-8,moon:false,prizeAt:-30};
     fit(p);
     p.period=min(32,max(6,Math.round(p.wire.length/(93*u)/2)*2));
     p.note=k%5+1+Math.round((1-p.y/h)*3);
@@ -126,14 +139,16 @@
   }
   function gift() {
     Chimes.wake();lastAction=t;
-    const r=Math.random();
-    spawn(Tracks.oval(.5,.515,.28+.075*r,.146+.12*r,(Math.random()-.5)*.4,Math.random()*tau,-1));
+    const i=giftNo++;
+    if(i%2===0 || !worlds.length) spawn(Tracks.petal(floor(i/2)%4));
+    else guests.visit(t,w,h,u,{x:w*(i%4===1?.26:.74),y:h*.53});
   }
   function reset() {
     Chimes.wake();
     concert=-20;joints=[];bridges=[];particles=[];pointer=null;focus=null;zoom=0;
     worlds.forEach((p,i)=>{burst(p.x,p.y,tone(p),12);Chimes.note(8-i,.12,i*.08,p.k);});
     worlds=[];next=0;lastAction=t; say(hint,10);
+    guests.reset(t);tempo=1;giftNo=0;tint=0;$('sky').style.filter='';
   }
   function mute() {
     Chimes.toggle(!Chimes.enabled); keep('quiet',Chimes.enabled?'0':'1');
@@ -146,12 +161,24 @@
     return {x:min(w-2,max(2,e.clientX-b.left)), y:min(h-2,max(2,e.clientY-b.top))};
   }
   function hit(x,y) {
+    const visitor=guests.target(x,y,u);
+    if(visitor) return {guest:visitor};
     if(focus && t-focus.hit<1.6 && hypot(x-focus.x,y-focus.y)<focus.r*1.52) return focus;
     for(let i=worlds.length-1;i>=0;i--) {
       const p=worlds[i];
       if(hypot(p.x-x,p.y-y)<p.r+6 || (Math.abs(p.x-x)<p.r*.75 && p.y>y && p.y-y<2.1*p.r)) return p;
     }
     if(hypot(x-w*.5,y-h*.515)<83*u) return 'sun';
+    const dx=min(x,w-x), dy=min(y,h-y);
+    if(dx<35*u && dy<35*u) return 'gem';
+    if(dx<34*u && Math.abs(y-h*.5)<47*u) return 'key';
+    if((Math.abs(x-.5*w)<100*u && y<41*u) ||
+       (h-y<(143-dx/u*.38)*u && dx<290*u)) return 'cloud';
+    if(Math.abs(x-.5*w)<140*u && h-y<max(39*u,33)) return 'caption';
+    const j=joints.find(j=>hypot(j.x-x,j.y-y)<max(12,10*u));
+    if(j) return {j};
+    const s=stars.find(s=>hypot(s.x-x,s.y-y)<max(13,s.r*1.25));
+    if(s) return {star:s};
   }
   surface.onpointerdown=e=>{
     if(pointer || e.button!==0) return;
@@ -160,7 +187,7 @@
     const target=hit(x,y);
     pointer={id:e.pointerId,x,y,born:t,target,pts:[[x/w,y/h]],length:0,stamp:-1,
       drawing:false,holding:false,startX:x,startY:y};
-    if(target && target!=='sun') { if(target!==focus) zoom=0;focus=target; }
+    if(target?.wire) { if(target!==focus) zoom=0;focus=target; }
 
   };
   function sample(e) {
@@ -188,9 +215,40 @@
       const pts=Tracks.close(m.pts,w,h);
       const line=Tracks.wire(pts,w,h);
       spawn(pts,next++%6,m.length/line.length);
-    } else if(m.target==='sun') celebrate();
-    else if(m.target) prank(m.target);
-    else spawn(Tracks.through(m.x/w,m.y/h,next));
+    } else tap(m);
+  };
+  function tap({target,x,y}) {
+    if(target==='sun') celebrate();
+    else if(target?.wire) prank(target);
+    else if(target?.guest) guests.touch(target.guest,t,w,h,u);
+    else if(target==='key') {
+      const rate=x<w/2?.46:1.75;
+      tempo=tempo===rate?1:rate;
+      say(tempo===1?['Just right','W sam raz']:tempo>1?['A little quicker!','Żwawiej!']:['Soft and slow','Powolutku']);
+      [3,5,7].forEach((n,i)=>Chimes.note(n,.11,i*.15/tempo,1));
+      burst(x,y,'#ffc156',17);
+    } else if(target==='gem') {
+      tint=(tint+1)%4;
+      $('sky').style.filter='hue-rotate('+[0,51,-42,116][tint]+'deg)';
+      say([['Midnight blue','Granatowa noc'],['Violet hour','Fioletowa godzina'],['Sea of stars','Morze gwiazd'],['A splash of cherry','Wiśniowy plusk']][tint]);
+      burst(x,y,'#8fefff',28);Chimes.note(6+tint);
+    } else if(target==='cloud') guests.visit(t,w,h,u,{x,y});
+    else if(target==='caption') {
+      if(words===hint) spawn(Tracks.petal(0));
+      else if(words[0].includes('sun')) celebrate();
+      else if(focus && worlds.includes(focus)) prank(focus);
+      else gift();
+    } else if(target?.j) {
+      const j=target.j;
+      meet(j.a,j.b,j.x,j.y,true);j.lit=t;
+    } else {
+      const p=spawn(Tracks.through(x/w,y/h,next));
+      if(target?.star) {
+        const s=target.star; s.struck=t;
+        p.prize=s.i%3;p.prizeAt=t;
+        for(let i=0;i<4;i++) Chimes.note(p.note+i,.095,.15+i*.092,4);
+      }
+    }
   };
   surface.onlostpointercapture=surface.onpointercancel=e=>{if(pointer?.id===e.pointerId) pointer=null;};
   surface.oncontextmenu=e=>e.preventDefault();
@@ -202,13 +260,13 @@
     if(e.code==='Space' && e.target.tagName!=='BUTTON') {Chimes.wake();celebrate();}
   });
 
-  function meet(a,b,x,y) {
-    if(t-max(a.hello,b.hello)<4) return;
+  function meet(a,b,x,y,invited=false) {
+    if(!invited && t-max(a.hello,b.hello)<4) return;
     a.hello=b.hello=t;
     const p=a.moon?b:a;p.moon=true;
     bridges.push({a,b,born:t});burst(x,y,'#ffcf6d',12,1);
     Chimes.note(a.note,.083,0,a.k); Chimes.note(b.note,.086,.2,b.k);
-    if(t>until) say(['A moon has come along!','Księżyc leci z nami!']);
+    if(invited || t>until) say(['A moon has come along!','Księżyc leci z nami!']);
   }
   function step(dt,party) {
     // A held planet becomes a magnifying glass. A child can keep a
@@ -220,6 +278,7 @@
     }
     zoom=min(1,max(0,zoom+dt*(pointer?.holding?3.7:-4.8)));
     const elapsed=t-concert;
+    guests.tick(t,dt,w,h,u,party>0 || zoom>0 || !!pointer);
     if(elapsed>=0 && elapsed<8 && floor(elapsed*4)>beat && worlds.length) {
       beat=floor(elapsed*4);
       const p=worlds[beat%worlds.length], q=p.wire.at(p.phase+.5);
@@ -232,7 +291,7 @@
       if(t-p.hit<2.2) p.spin+=dt*6*(1-(t-p.hit)/2.2);
       const still=pointer?.target===p && !pointer.drawing;
       const speed=still?0:t-p.hit<1.55?.105:t-p.hello<1.1?.39:1;
-      p.delta=dt/p.period*speed*(1+party*.85);
+      p.delta=dt/p.period*speed*(1+party*.85)*tempo;
       p.phase=Tracks.wrap(p.phase+p.delta);
       Object.assign(p,p.wire.at(p.phase));
       if(p.phase<p.delta || (p.phase>=.5 && p.phase-p.delta<.5)) {
@@ -276,7 +335,20 @@
 
   function draw(party) {
     g.clearRect(0,0,w,h);
-    for(const s of stars) star(g,s.x,s.y,s.r*(.81+.29*sin(t*1.6+s.i)),s.c);
+    for(const s of stars) {
+      star(g,s.x,s.y,s.r*(.81+.29*sin(t*1.6+s.i)),s.c);
+      if(t-s.struck<2.8) {
+        const age=t-s.struck;
+        put(g,s.x,s.y,u*min(1,age*3),age*.36);
+        g.globalAlpha=min(1,2.8-age);
+        for(let i=0;i<7;i++) {
+          const a=tau*i/7,b=a+tau*3/7;
+          line(g,[70*cos(a),70*sin(a),70*cos(b),70*sin(b)],'#ffe7949e',1.25);
+          star(g,70*cos(a),70*sin(a),10,'#fffba5',a);
+        }
+        g.restore();
+      }
+    }
     for(const p of worlds) orbit(p,party);
     for(const j of joints) {
       const lit=t-j.lit<3.6;
@@ -307,6 +379,19 @@
         put(g,x,y,p.r*s);
         path(g,'M0 1 C-2 -1 -1 -1.6 0 -.5 C1 -1.6 2 -1 0 1','#ff87a1');g.restore();
       } else star(g,x,y,p.r*s,p.c,a*3);
+    }
+    guests.draw(g,t,u);
+    // When the child pauses, a shooting star shows the drawing gesture.
+    const demo=(t-lastAction)%23-(worlds.length?4.5:1);
+    if(!pointer && demo>0 && demo<3.8 && !party && !zoom) {
+      const f=min(1,demo/2.5);
+      g.save();g.globalAlpha=min(.82,demo*3,3.8-demo);
+      g.setLineDash([6*u,8*u]);g.beginPath();
+      for(const p of guide.pts) if(p.d<=guide.length*f) g.lineTo(p.x,p.y);
+      g.lineWidth=max(2*u,1.8);g.strokeStyle='#fff7bd';g.stroke();
+      const p=guide.at(f);
+      glow(g,p.x,p.y,31*u,'#ffb938');
+      star(g,p.x,p.y,21*u,'#fff4be',demo*3);g.restore();
     }
     if(zoom && focus) {
       const z=zoom*zoom*(3-2*zoom), r=focus.r;

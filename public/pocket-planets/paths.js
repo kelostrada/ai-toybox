@@ -2,7 +2,7 @@
    drew the wire stopped to think. Coordinates are fractions of the glass. */
 'use strict';
 const Tracks = (() => {
-  const turn = Math.PI * 2;
+  const turn = Math.PI * 2, {sin,cos}=Math;
   const wrap = t => t - Math.floor(t);
 
   function oval(cx, cy, rx, ry, rise, start = 0, direction = 1) {
@@ -36,6 +36,15 @@ const Tracks = (() => {
     });
   }
 
+  function petal(k) {
+    return Array.from({length:180},(_,i)=>{
+      const a=i/180*turn, r=.83+.17*cos(5*a);
+      if(k===1) return [.5+.36*cos(a),.52+.208*sin(2*a)];
+      if(k===2) return [.5+.342*r*cos(a),.52+.31*r*sin(a)];
+      if(k===3) return [.5+.31*sin(a)**3,.495-.017*(13*cos(a)-5*cos(2*a)-2*cos(3*a)-cos(4*a))];
+      return [.5+.302*cos(a)+.045*sin(3*a),.515+.223*sin(a)-.041*cos(4*a)+.055*cos(a)];
+    });
+  }
   function wire(points, w, h) {
     const pts = points.map(([x, y]) => ({x:x*w, y:y*h, d:0}));
     pts.push({...pts[0]});
@@ -106,6 +115,6 @@ const Tracks = (() => {
     }
     return found;
   }
-  return {oval, through, wire, close, crossings, wrap};
+  return {oval, through, petal, wire, close, crossings, wrap};
 })();
 if (typeof module !== 'undefined') module.exports = Tracks;

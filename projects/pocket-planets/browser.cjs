@@ -41,15 +41,15 @@ const capture=process.env.CAPTURE;
       // Reset, then put the chosen world right under the tip of a finger.
       await page.locator('#reset').tap();
       for(let j=0;j<i;j++) await click(90+82*(j%3),165+150*Math.floor(j/3));
-      await click(640,266);
+      await click(705,187);
       assert.match(await caption(),[/sea/,/volcano/,/wind/,/mushroom/,/star/,/balloon/][i]);
       await advance(5);
-      await page.mouse.move(640,266); await page.mouse.down();
+      await page.mouse.move(705,187); await page.mouse.down();
       const names=new Set();
       for(let j=0;j<3;j++) {
         await advance(j===0?13:36);
         names.add(await caption());
-        if(capture && (j===1 || (j===0 && i===0))) await shot('planet-'+i+'-'+j);
+        if(capture && !process.env.GUESTS && (j===1 || (j===0 && i===0))) await shot('planet-'+i+'-'+j);
       }
       assert.equal(names.size,3,'each world has three different tricks');
       await page.mouse.up();
@@ -75,10 +75,28 @@ const capture=process.env.CAPTURE;
       await page.waitForFunction(([w,h])=>document.querySelector('#glass').width===w && document.querySelector('#glass').height===h,[width,height],{polling:25,timeout:2000});
       await click(width*.25,height*.25);await advance(5);
       await page.locator('#gift').tap();await advance(5);
-      await shot('at-'+width);
+      if(!process.env.GUESTS) await shot('at-'+width);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
       await page.locator('#reset').tap();
     }
+    const kinds=new Set();
+    for(let i=0;i<3;i++) {
+      await page.locator('#reset').tap();
+      await click(116,644);
+      kinds.add(await caption());
+      await advance(7);
+      await click(120,607);
+      assert.match(await caption(),/net of stars|mouthful|garden in the sky/);
+      await advance(12);
+      if(capture) await page.screenshot({path:join(capture,'guest-'+i+'.png'),clip:{x:0,y:392,width:420,height:328}});
+    }
+    assert.equal(kinds.size,3);
+    await click(17,360);
+    assert.match(await caption(),/slow/);
+    await click(1264,360);
+    assert.match(await caption(),/quicker/);
+    await click(22,22);
+    assert.match(await caption(),/Violet/);
     assert.deepEqual(errors,[]);
     console.log('Six worlds, 18 encores, gestures, concert, language, mute, persistence, replay and rotation passed.');
   } finally {await browser.close();}
