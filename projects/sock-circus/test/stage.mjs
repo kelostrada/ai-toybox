@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 export const dir=fileURLToPath(new URL('../../../public/sock-circus/',import.meta.url))
 const url=process.env.SOCK_URL||'http://localhost/sock-circus/'
 
-export async function play(viewport,test,options={}) {
+export async function play(viewport,test,options={},before) {
   const apple=process.env.SOCK_ENGINE==='webkit'
   const browser=await (apple?webkit:chromium).launch({
     executablePath:process.env.SOCK_BROWSER,
@@ -23,6 +23,7 @@ export async function play(viewport,test,options={}) {
       const path=new URL(route.request().url()).pathname
       return route.fulfill({path:join(dir,path.endsWith('/')?'index.html':basename(path))})
     })
+    if(before) await before(page)
     await page.goto(url)
     await page.waitForSelector('#ring[data-ready]',{timeout:10000})
     await test(page)

@@ -28,7 +28,7 @@ const saved=(key,value)=>{
 const sound=new Foley(saved('quiet')==='1')
 let pl=/^pl/i.test(new URLSearchParams(location.search).get('lang')||saved('lang')||navigator.language)
 let W,U,L,t=0,last=0,frame=0,capUntil=0,words,lead,seats,acts,hold,hot,press,pegs,ripples,
-    bits,bubbles,turns,ring,signTime,landTime,still,hitAreas,dragNote,seen,duo,parade,pending,solos,surprises,drums,hats
+    bits,bubbles,turns,ring,signTime,landTime,still,hitAreas,dragNote,seen,duo,parade,pending,solos,surprises,drums,hats,strums,lastPeg,cheer,tugStart
 const home=neighbours(c,pen,wool,bubble,{speak,spray,soap,sound,pluck,cordY,tent:()=>{pending=true}})
 const intro=['Pull a sock and let go!','Pociągnij skarpetkę i puść!']
 const names=[['Stripes','Paseczek'],['Pip','Pchełka'],['Midnight','Nocka'],['Pickle','Groszek'],['Zigzag','Zygzak']]
@@ -67,6 +67,7 @@ function reset() {
   bits=[]; bubbles=[]; turns=0; ring=-10; signTime=-10; landTime=-10; still=t
   hitAreas=[]; seen=new Set();duo=null;parade=null;pending=false
   solos=0;surprises=0;drums=0;hats=[0,0,0,0,0]
+  strums=0;lastPeg=-1;cheer=-10;tugStart=-10
   home.reset(t)
   speak(intro,6.5)
 }
@@ -129,7 +130,12 @@ function seatAt(slot) {
 function location(id) {
   const pivot=cast[id][0]*.5
   const p=id===lead?{...tip(),s:dim(id)}:seatAt(seats.indexOf(id))
-  return {x:p.x,y:p.y+p.s*pivot,s:p.s}
+  if(id===lead) {
+    const draw=(hold?.dy||0)/180, r=.12+.075*sin(t*2.24)
+    return {x:p.x-sin(r)*pivot*p.s,y:p.y+cos(r)*pivot*p.s*(1+.082*draw),s:p.s,r,
+      extend:id===0?65*draw:0,squash:1+.082*draw}
+  }
+  return {x:p.x,y:p.y+p.s*pivot,s:p.s,r:(seats.indexOf(id)%2?1:-1)*.2}
 }
 const flying=id=>acts.find(a=>a.id===id)
 const side=i=>i===0?1:-1
@@ -154,9 +160,19 @@ function pluck(x,strength=1) {
   sound.play('pluck',key,strength)
   spray(x,cordY(x),4)
   dragNote=key
+  if(++strums%8===0) {
+    cheer=t; sound.play('roll');soap(x,cordY(x),4)
+    speak(['The pegs know that one!','Klamerki to znają!'])
+  }
 }
 function clap(i) {
+  if(i===lastPeg) {
+    cheer=t; sound.play('roll')
+    speak(['An electric little clothesline!','Sznurek aż podskakuje!'])
+  }
+  lastPeg=i
   pegs[i]=t; sound.play('peg',i)
+  sound.play('pluck',i*2,.68)
   const x=W*[.153,.325,.675,.847][i]
   spray(x,cordY(x)-35,6)
 }
@@ -171,11 +187,12 @@ function parabola(a,from,to,top,speed,phase) {
   const duration=(-vy+sqrt(2*g*max(1,to.y-top)))/g
   Object.assign(a,{from,to,g,vy,duration,start:t,phase})
 }
-function launch(id,target,power=.65,from=location(id)) {
+function launch(id,target,power=.65,from=location(id),solo=false) {
   const s=dim(id),h=cast[id][0], dir=target===2?(turns%2?1:-1):side(target)
   const x=L.centres[target]-dir*min(31*s,L.bw*.092)
   const surface=L.base-(target===2?L.dw*.43:L.bw*.33)
-  const a={id,target,dir,power,spin:[1,3,1,2,2][id],boost:0,passes:id===3?1:0,trail:[]}
+  const invert=solo && id!==2 && id!==3 && turns%3===0 && target!==2
+  const a={id,target,dir,invert,spin:[1,3,1,2,2][id],boost:0,passes:id===3?1:0,trail:[]}
   const top=max(h*s*.54+20,305-142*power-(id===1?46:0))
   parabola(a,from,{x,y:surface-h*.5*s,s},top,[1,1.23,.83,1.12,.98][id],'fly')
   acts.push(a); seen.add(id)
@@ -188,7 +205,7 @@ function jump(power=.65,target=[0,1,2][turns%3]) {
   if(++solos>=6) pending=true
   const a=flying(lead)
   if(a) return extra(a)
-  launch(lead,target,power)
+  launch(lead,target,power,location(lead),true)
   turns++; hold=null; ring=t; still=t
   if(turns%2) speak(sayings[lead])
   else speak([names[lead][0]+' goes head over heels!',names[lead][1]+' fika koziołka!'])
@@ -207,11 +224,18 @@ function partner(slot) {
   const from=location(id)
   if(!flying(old)) launch(old,slot>>1,.9)
   seats[slot]=old; lead=id; hold=null
+  const previous=flying(old)
+  if(previous?.phase==='back') {
+    const p=pose(previous)
+    parabola(previous,p,location(old),min(p.y-40,315),1.3,'back')
+  }
   launch(id,1-(slot>>1),1,from)
   ring=t; turns++; still=t
   speak([names[old][0]+' & '+names[id][0]+'!',names[old][1]+' i '+names[id][1]+'!'])
 }
 function finishDuet() {
+  // Two fingers can reach the same puppet before the next animation frame.
+  if(!duo) return
   const d=duo
   const p=stage.duet(d,t-d.start,W,L)
   duo=null
@@ -238,7 +262,9 @@ function pose(a) {
   let x=mix(from.x,to.x,u),y=from.y+a.vy*dt+.5*a.g*dt*dt
   const pivot=cast[id][0]*.5,s=mix(from.s,to.s,u)
   const big=a.phase==='fly', roll=u*u*(3-2*u)
-  let r=(big?-dir:dir)*TAU*roll*(big?a.spin:1)
+  const flipped=a.invert?PI:0
+  const startAngle=from.r==null?(big?0:flipped):Math.atan2(sin(from.r),cos(from.r))
+  let r=mix(startAngle,big?flipped:0,roll)+(big?-dir:dir)*TAU*roll*(big?a.spin:1)
   if(id===1) x+=v*24*sin(4*PI*u)
   if(id===2) {r=sin(TAU*u)*.31; x+=v*45*sin(u*TAU)}
   if(id===3) x+=v*22*sin(3*PI*u)
@@ -246,11 +272,13 @@ function pose(a) {
   if(a.phase==='skip') r=-2*PI*roll*dir
   if(a.phase==='land') {
     const bounce=sin(u*PI)
-    return {x:from.x,y:from.y+55*s*bounce,s,pivot,r:dir*bounce*.42,
-      dir,bend:dir*26*bounce,kick:-.38*bounce,squash:1-.39*bounce,mood:'laugh'}
+    return {x:from.x,y:from.y+55*s*bounce,s,pivot,r:flipped+dir*bounce*(a.invert?.19:.42),
+      dir,bend:dir*30*bounce,kick:a.invert?.4*sin(4*PI*u):-.38*bounce,
+      squash:1-.39*bounce,mood:a.invert&&u<.55?'ooh':'laugh'}
   }
   return {x,y,r,s,pivot,dir,bend:38*sin(PI*u*3)*v,kick:.53*v*sin(5*PI*u),
-    extend:id===0?38*v+50*v*sin(3*PI*u):0,squash:1+.16*sin(TAU*u)*v,
+    extend:id===0?(from.extend||0)*(1-u)+38*v+50*v*sin(3*PI*u):0,
+    squash:mix(from.squash||1,1,u)+.16*sin(TAU*u)*v,
     mood:v>.7?'laugh':u<.26?'ooh':'high'}
 }
 function advance() {
@@ -282,8 +310,12 @@ function advance() {
     if(a.phase==='fly' || a.phase==='skip') {
       thump(a.target)
       if(a.id===2) soap(a.to.x,a.to.y,5)
+      if(a.invert) {
+        speak(['Bottoms up!','Do góry nogami!'],1.6)
+        sound.play('honk',a.id,.69)
+      }
       if(!a.passes) hats[a.id]=(hats[a.id]+1)%5
-      Object.assign(a,{phase:'land',start:t,duration:a.id===3?.17:.245,from:a.to})
+      Object.assign(a,{phase:'land',start:t,duration:a.invert?.49:a.id===3?.17:.295,from:a.to})
       landTime=t; pegs.fill(t)
     } else if(a.phase==='land') {
       if(a.passes>0){
@@ -313,8 +345,9 @@ function showBaskets() {
         const id=seats[j]
         if(performing(id)) continue
         const {x,y,s}=seatAt(j)
-        const r=(j%2?1:-1)*.20+.072*sin(t*3+j*4)
-        actor(id,{x:x-L.centres[i],y:y-L.base,s,r,dir:side(i),look:side(i),
+        const bounce=beat(t-press[i],16,4)
+        const r=(j%2?1:-1)*(.20+.32*bounce)+.072*sin(t*3+j*4)
+        actor(id,{x:x-L.centres[i],y:y-L.base-34*bounce,s,r,dir:side(i),look:1,
           mood:t-landTime<.55?'laugh':acts.length||duo?'ooh':''},t)
         hitAreas.push({x,y:y+64*s,rx:max(w*.11,26),ry:max(s*79,42),slot:j})
       }
@@ -326,9 +359,10 @@ function showRope() {
   set.cord(W,cordY)
   for(const [i,u] of [.153,.325,.675,.847].entries()){
     const X=W*u, Y=cordY(X), ang=Math.atan((cordY(X+1)-Y))+.13*sin(t*2+i)
-    const clap=max(0,1-(t-pegs[i])*.82)
-    set.peg(X,Y,ang+clap*.25*sin(t*19),L.pegSize,clap,t)
-    hitAreas.push({peg:i,x:X,y:Y-16*L.pegSize,rx:max(27,L.pegSize*31),ry:53*L.pegSize})
+    const clap=max(0,1-(t-pegs[i])*.82), leapU=clamp((t-cheer-.107*i)/.54,0,1)
+    const leap=sin(leapU*PI)*64*L.pegSize
+    set.peg(X,Y-leap,ang+clap*.25*sin(t*19)+leapU*TAU,L.pegSize,clap,t)
+    hitAreas.push({peg:i,x:X,y:Y-leap-16*L.pegSize,rx:max(27,L.pegSize*31),ry:53*L.pegSize})
   }
   if(!performing(lead)) {
     const s=dim(lead), h=cast[lead][0]
@@ -376,12 +410,15 @@ function bubbleAt(b) {
   return {x:b.x+sin(t*2+b.y)*21+b.dx*dt*.61,y:b.y-dt*b.dy,r:b.r*min(1,dt*6)}
 }
 function draw() {
+  const phase=parade?'parade':duo?'duet':hold?'pull':flying(lead)?.phase||'ready'
+  if(canvas.dataset.phase!==phase) canvas.dataset.phase=phase
   hitAreas=[]
   c.drawImage(painted,0,0,W,900)
   home.details();dust()
   if(parade) festival()
   set.sign(W,L,pl,beat(t-signTime,18,4)*.14)
-  showRope();showBaskets()
+  if(hold) { showBaskets();showRope() }
+  else { showRope();showBaskets() }
   if(parade) march()
   if(duo) {
     const poses=stage.duet(duo,t-duo.start,W,L)
@@ -396,9 +433,19 @@ function draw() {
   for (const a of acts) {
     const p=pose(a)
     if(a.id===4) stage.trail(a.trail)
+    c.save()
+    if(a.target!==2 && a.phase==='land' || a.phase==='back' && a.id!==lead) {
+      // The arriving sock slips behind the near edge of the wicker liner.
+      const i=a.phase==='land'?a.target:seats.indexOf(a.id)>>1
+      const x=L.centres[i], y=L.base-L.bw*(.32-.06*beat(t-press[i],21,5))
+      c.beginPath();c.rect(-5,-5,W+10,y-2)
+      c.moveTo(x-L.bw*.45,y-12); c.quadraticCurveTo(x,y+15,x+L.bw*.45,y-12)
+      c.clip()
+    }
     actor(a.id,p,t)
     if(a.id===2 && a.phase==='fly') bubble(c,pen,p.x,p.y,169*p.s*min(1,(t-a.start)*4))
-    if(hats[a.id] && (a.phase==='land'||a.phase==='back')) stage.hat(hats[a.id],a.id,p,t)
+    if(hats[a.id] && (a.phase==='land'&&!a.invert||a.phase==='back')) stage.hat(hats[a.id],a.id,p,t)
+    c.restore()
     hitAreas.push({x:p.x,y:p.y,rx:103*p.s,ry:136*p.s,a})
   }
   home.flurry()
@@ -427,6 +474,8 @@ function point(e) {
 function down(e) {
   if(e.button!==0) return
   e.preventDefault(); sound.unlock()
+  // A tap can arrive between orientationchange and the first resize paint.
+  if(abs(W-900*canvas.clientWidth/canvas.clientHeight)>1) relayout()
   const {x,y}=point(e), id=e.pointerId
   canvas.setPointerCapture(id)
   const h=inside(x,y)
@@ -437,11 +486,11 @@ function down(e) {
     if(!h?.hero && h?.slot==null) return
   }
   if(h?.march!=null) return encore(h.march)
-  if(h?.duet) return finishDuet()
+  if(h?.duet && duo) return finishDuet()
   if(h?.a) return extra(h.a)
   if(h?.slot!=null) return partner(h.slot)
   if(h?.hero || (abs(x-W/2)<62 && abs(y-tip().y)<62 && !performing(lead))) {
-    if(!hold) hold={x,y,id,dx:0,dy:0}
+    if(!hold) {hold={x,y,id,dx:0,dy:0};tugStart=t}
     sound.play('peg',lead); return
   }
   if(h?.peg!=null) return clap(h.peg)
@@ -475,9 +524,11 @@ function move(e) {
   } else if(e.pointerType==='mouse') canvas.style.cursor=inside(x,y)?.hero?'grab':'pointer'
 }
 function up(e) {
+  // The end of a touch is the first allowed audio gesture on some phones.
+  sound.unlock()
   if(hold?.id===e.pointerId) {
     const {dx,dy}=hold
-    const power=dy>15?clamp(.24+dy/175,.32,1.24):.81
+    const power=dy>15?clamp(.24+dy/175,.32,1.24):clamp(.78+(t-tugStart)*.29,.78,1.14)
     const target=abs(dx)>W*.048?+(dx<0):dy>65?2:undefined
     jump(power,target)
   }
@@ -487,9 +538,9 @@ function cancel() {hold=null; hot=-1}
 function toggle() {
   sound.setMute(!sound.muted); saved('quiet',sound.muted?'1':'0'); labels(); sound.play('pluck',3)
 }
-function restart() {reset(); sound.play('roll')}
+function restart() {reset(); draw(); sound.play('roll')}
 function lang() {
-  pl=!pl; saved('lang',pl?'pl':'en'); labels(); resize()
+  pl=!pl; saved('lang',pl?'pl':'en'); labels(); relayout()
   if(t>=capUntil) speak(intro)
 }
 for (const [id,fn] of Object.entries({lang,restart,mute:toggle,magic})) {
@@ -514,7 +565,9 @@ window.addEventListener('keydown',e=>{
 })
 function loop(now) {
   if(document.hidden) return
-  if(now-last>1000/32) {
+  // A lower idle frame rate keeps the hand-sewn movement and saves power.
+  const playing=hold||acts.length||parade||duo||ripples.length||bits.length
+  if(now-last>1000/(playing?32:22)) {
     t+=min(.066,(now-last)/1000); last=now
     advance(); draw()
   }
@@ -524,8 +577,9 @@ document.addEventListener('visibilitychange',()=>{
   cancelAnimationFrame(frame); cancel(); sound.hush(document.hidden)
   if(!document.hidden){last=performance.now();frame=requestAnimationFrame(loop)}
 })
-window.addEventListener('resize',resize)
-labels();reset();resize();draw()
+function relayout() {resize();draw()}
+window.addEventListener('resize',relayout)
+labels();reset();relayout()
 canvas.dataset.ready='true'
 frame=requestAnimationFrame(loop)
 
