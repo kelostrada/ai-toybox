@@ -9,14 +9,15 @@ const picture=async name=>{
   await img.decode()
   return img
 }
-const [pen,{setPieces},{Foley},room,props,wool]=await Promise.all([
-  load('puppets'),load('set'),load('foley'),picture('sunroom'),picture('props'),picture('knit'),
+const [pen,{setPieces},{Foley},{acts:choreograph,pairs,bubble},room,props,wool]=await Promise.all([
+  load('puppets'),load('set'),load('foley'),load('acts'),picture('sunroom'),picture('props'),picture('knit'),
   document.fonts.load('700 82px Fredoka')
 ])
 const {oval,line,shine,star,tailor,cast}=pen
 const canvas=$('ring'), c=canvas.getContext('2d',{alpha:false})
 const art={room,props}, painted=document.createElement('canvas')
 const set=setPieces(c,art,pen), actor=tailor(c,wool)
+const stage=choreograph(c,pen,wool)
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const saved=(key,value)=>{
   try {
@@ -27,7 +28,7 @@ const saved=(key,value)=>{
 const sound=new Foley(saved('quiet')==='1')
 let pl=/^pl/i.test(new URLSearchParams(location.search).get('lang')||saved('lang')||navigator.language)
 let W,U,L,t=0,last=0,frame=0,capUntil=0,words,lead,seats,acts,hold,hot,press,pegs,ripples,
-    bits,bubbles,turns,ring,signTime,landTime,still,hitAreas,dragNote,seen
+    bits,bubbles,turns,ring,signTime,landTime,still,hitAreas,dragNote,seen,duo,parade,pending,solos,surprises,drums,hats
 const intro=['Pull a sock and let go!','Pociągnij skarpetkę i puść!']
 const names=[['Stripes','Paseczek'],['Pip','Pchełka'],['Midnight','Nocka'],['Pickle','Groszek'],['Zigzag','Zygzak']]
 const sayings=[
@@ -63,7 +64,8 @@ function reset() {
   lead=0; seats=[2,1,3,4]; acts=[]; hold=null; hot=-1
   press=[-10,-10,-10]; pegs=[-10,-10,-10,-10]; ripples=[]
   bits=[]; bubbles=[]; turns=0; ring=-10; signTime=-10; landTime=-10; still=t
-  hitAreas=[]; seen=new Set()
+  hitAreas=[]; seen=new Set();duo=null;parade=null;pending=false
+  solos=0;surprises=0;drums=0;hats=[0,0,0,0,0]
   speak(intro,6.5)
 }
 function resize() {
@@ -86,7 +88,8 @@ function resize() {
   if(old && old!==W) {
     hold=null
     for(const a of acts) {
-      a.from.x*=W/old; a.to.x*=W/old
+      a.from.x*=W/old; if(a.from!==a.to) a.to.x*=W/old
+      a.trail=[]
     }
     for (const q of bubbles) q.x*=W/old
   }
@@ -95,6 +98,7 @@ function resize() {
   c.setTransform(U,0,0,U,0,0)
 }
 const dim=id=>L.size*(id===1?.83:1)
+const performing=id=>!!(parade || duo?.ids.includes(id) || flying(id))
 function tip() {
   const idle=sin(t*2.7)*3+(reduced?0:7*max(0,sin((t-still)*2.1))**8)
   const dx=hold?.dx||0,dy=hold?.dy||0
@@ -167,7 +171,7 @@ function launch(id,target,power=.65,from=location(id)) {
   const s=dim(id),h=cast[id][0], dir=target===2?(turns%2?1:-1):side(target)
   const x=L.centres[target]-dir*min(31*s,L.bw*.092)
   const surface=L.base-(target===2?L.dw*.43:L.bw*.33)
-  const a={id,target,dir,power,spin:[1,3,1,2,2][id],boost:0}
+  const a={id,target,dir,power,spin:[1,3,1,2,2][id],boost:0,passes:id===3?1:0,trail:[]}
   const top=max(h*s*.54+20,305-142*power-(id===1?46:0))
   parabola(a,from,{x,y:surface-h*.5*s,s},top,[1,1.23,.83,1.12,.98][id],'fly')
   acts.push(a); seen.add(id)
@@ -175,6 +179,9 @@ function launch(id,target,power=.65,from=location(id)) {
   return a
 }
 function jump(power=.65,target=[0,1,2][turns%3]) {
+  if(parade) return encore(lead)
+  if(duo) return finishDuet()
+  if(++solos>=6) pending=true
   const a=flying(lead)
   if(a) return extra(a)
   launch(lead,target,power)
@@ -184,13 +191,33 @@ function jump(power=.65,target=[0,1,2][turns%3]) {
 }
 function partner(slot) {
   const id=seats[slot], old=lead
+  if(parade) return encore(id)
+  if(duo) {finishDuet(); return}
   if(flying(id)) return extra(flying(id))
+  const ids=[id,old].sort(), key=ids.join('')
+  if(pairs[key] && !acts.length) {
+    duo={key,ids,slot,old,id,start:t,beat:-1,origins:{[old]:location(old),[id]:location(id)}}
+    seats[slot]=old; lead=id; hold=null; ring=t; turns++
+    speak(pairs[key],3.4); sound.play('roll'); return
+  }
   const from=location(id)
   if(!flying(old)) launch(old,slot>>1,.9)
   seats[slot]=old; lead=id; hold=null
   launch(id,1-(slot>>1),1,from)
   ring=t; turns++; still=t
   speak([names[old][0]+' & '+names[id][0]+'!',names[old][1]+' i '+names[id][1]+'!'])
+}
+function finishDuet() {
+  const d=duo
+  const p=stage.duet(d,t-d.start,W,L)
+  duo=null
+  launch(d.old,d.slot>>1,.67,p[d.old])
+  launch(d.id,1-(d.slot>>1),.83,p[d.id])
+  spray(p[d.id].x,p[d.id].y,27)
+  if(d.key==='23') {
+    sound.play('fizz')
+    for(const id of d.ids) soap(p[id].x,p[id].y,6)
+  }
 }
 function extra(a) {
   const p=pose(a)
@@ -209,16 +236,17 @@ function pose(a) {
   const big=a.phase==='fly', roll=u*u*(3-2*u)
   let r=(big?-dir:dir)*TAU*roll*(big?a.spin:1)
   if(id===1) x+=v*24*sin(4*PI*u)
-  if(id===2) {r*=.12; x+=v*45*sin(u*TAU)}
+  if(id===2) {r=sin(TAU*u)*.31; x+=v*45*sin(u*TAU)}
   if(id===3) x+=v*22*sin(3*PI*u)
   if(id===4) r+=sin(u*3*PI)*.91
+  if(a.phase==='skip') r=-2*PI*roll*dir
   if(a.phase==='land') {
     const bounce=sin(u*PI)
     return {x:from.x,y:from.y+55*s*bounce,s,pivot,r:dir*bounce*.42,
       dir,bend:dir*26*bounce,kick:-.38*bounce,squash:1-.39*bounce,mood:'laugh'}
   }
   return {x,y,r,s,pivot,dir,bend:38*sin(PI*u*3)*v,kick:.53*v*sin(5*PI*u),
-    extend:id===0?48*v*sin(3*PI*u):0,squash:1+.16*sin(TAU*u)*v,
+    extend:id===0?38*v+50*v*sin(3*PI*u):0,squash:1+.16*sin(TAU*u)*v,
     mood:v>.7?'laugh':u<.26?'ooh':'high'}
 }
 function advance() {
@@ -226,14 +254,43 @@ function advance() {
   bubbles=bubbles.filter(b=>t-b.born<9&&b.y>-70)
   bits=bits.filter(b=>t-b.born<b.life)
   if(t>capUntil && $('caption').textContent) $('caption').textContent=''
+  if(duo) {
+    const age=t-duo.start, beat=floor((age-.48)/.51)
+    if(beat>duo.beat) {
+      duo.beat=beat; sound.play(duo.key==='23'?'pop':'honk',beat+1,.7)
+      pegs.fill(t)
+      const p=stage.duet(duo,age,W,L)[duo.id]
+      spray(p.x,p.y+35,7)
+    }
+    if(age>=2.36) finishDuet()
+  }
+  if(seen.size>=3) pending=true
+  if(pending&&!duo&&!acts.length&&!hold&&!parade) startParade()
+  if(parade) paradeTick()
   for(const a of [...acts]) {
+    if(a.id===4 && t<a.start+a.duration) {
+      const p=pose(a)
+      a.trail.push({x:p.x,y:p.y})
+      if(a.trail.length>11) a.trail.shift()
+    }
     if(t<a.start+a.duration) continue
-    if(a.phase==='fly') {
+    if(a.phase==='fly' || a.phase==='skip') {
       thump(a.target)
       if(a.id===2) soap(a.to.x,a.to.y,5)
+      if(!a.passes) hats[a.id]=(hats[a.id]+1)%5
       Object.assign(a,{phase:'land',start:t,duration:a.id===3?.17:.245,from:a.to})
       landTime=t; pegs.fill(t)
     } else if(a.phase==='land') {
+      if(a.passes>0){
+        a.passes--
+        a.target=a.target===2?turns%2:2
+        a.dir=a.target===2?-a.dir:side(a.target)
+        const surface=L.base-(a.target===2?L.dw*.43:L.bw*.33)
+        const to={x:L.centres[a.target],y:surface-cast[a.id][0]*.5*dim(a.id),s:dim(a.id)}
+        parabola(a,a.from,to,312,1.52,'skip')
+        sound.play('jump',6)
+        continue
+      }
       const home=location(a.id)
       parabola(a,a.from,home,min(home.y-75,316),1.24,'back')
       sound.play('jump',a.id,.5)
@@ -249,11 +306,11 @@ function showBaskets() {
     set.prop(i,L.centres[i],L.base,i===2?L.dw:L.bw,beat(t-press[i],21,5),i===2?null:(w,h)=>{
       for(let j=2*i;j<2*i+2;j++) {
         const id=seats[j]
-        if(flying(id)) continue
+        if(performing(id)) continue
         const {x,y,s}=seatAt(j)
         const r=(j%2?1:-1)*.20+.072*sin(t*3+j*4)
         actor(id,{x:x-L.centres[i],y:y-L.base,s,r,dir:side(i),look:side(i),
-          mood:t-landTime<.55?'laugh':acts.length?'ooh':''},t)
+          mood:t-landTime<.55?'laugh':acts.length||duo?'ooh':''},t)
         hitAreas.push({x,y:y+64*s,rx:max(w*.11,26),ry:max(s*79,42),slot:j})
       }
     })
@@ -268,12 +325,13 @@ function showRope() {
     set.peg(X,Y,ang+clap*.25*sin(t*19),L.pegSize,clap,t)
     hitAreas.push({peg:i,x:X,y:Y-16*L.pegSize,rx:max(27,L.pegSize*31),ry:53*L.pegSize})
   }
-  if(!flying(lead)) {
+  if(!performing(lead)) {
     const s=dim(lead), h=cast[lead][0]
     const tug=(hold?.dy||0)/180, r=.075*sin(t*2.24)+.12+beat(t-ring,14,4)*.26
-    actor(lead,{x,y:y+3,r,s,bend:10*sin(t*2.6)+(hold?.dx||0)*.16,
+    const p={x,y:y+3,r,s,bend:10*sin(t*2.6)+(hold?.dx||0)*.16,
       kick:sin(3*t)*.105-.06,extend:lead===0?tug*65:0,squash:1+.082*tug,
-      mood:hold?'ooh':t-ring<.5?'high':'',look:cos(t*1.3)},t)
+      mood:hold?'ooh':t-ring<.5?'high':'',look:cos(t*1.3)}
+    actor(lead,p,t)
     hitAreas.push({x:x+12*s,y:y+h*s*.52,rx:s*93,ry:s*h*.63,hero:true})
     hitAreas.push({x:x+77*s,y:y+h*s*.81,rx:s*89,ry:s*60,hero:true})
     if(!turns && !hold && !reduced) {
@@ -298,14 +356,14 @@ function effects() {
   for(const b of bits) {
     const d=t-b.born,u=d/b.life
     const x=b.x+b.vx*d,y=b.y+b.vy*d+334*d*d
-    star(c,x,y,b.s*(1-u),b.color,d*5+b.x)
+    if(b.style==='confetti'){
+      c.save();c.translate(x,y+128*d);c.rotate(b.x+d*6)
+      pen.rounded(c,-b.s/2,-b.s/4,b.s,b.s/1.5,2,b.color);c.restore()
+    } else star(c,x,y,b.s*(1-u),b.color,d*5+b.x)
   }
   for(const b of bubbles) {
     const {x,y,r}=bubbleAt(b)
-    const g=c.createRadialGradient(x-.15*r,y-.14*r,.46*r,x,y,r)
-    g.addColorStop(0,'#c7fcff25');g.addColorStop(.68,'#feeaff61');g.addColorStop(.94,'#82e5ffe0');g.addColorStop(1,'#fff8dfde')
-    oval(c,x,y,r,r,g); oval(c,x-r*.37,y-r*.6,r*.23,r*.12,'#fffdf3',-.55)
-    oval(c,x+r*.47,y+r*.5,r*.25,r*.12,'#ffb8d7af',-.65)
+    bubble(c,pen,x,y,r)
   }
 }
 function bubbleAt(b) {
@@ -316,11 +374,26 @@ function draw() {
   hitAreas=[]
   c.drawImage(painted,0,0,W,900)
   dust()
+  if(parade) festival()
   set.sign(W,L,pl,beat(t-signTime,18,4)*.14)
   showRope();showBaskets()
+  if(parade) march()
+  if(duo) {
+    const poses=stage.duet(duo,t-duo.start,W,L)
+    stage.duetTrim(duo,poses,t-duo.start,W)
+    for(const id of duo.ids) {
+      const p=poses[id]
+      actor(id,p,t)
+      if(p.radius>0) bubble(c,pen,p.x,p.y,p.radius)
+      hitAreas.push({x:p.x,y:p.y,rx:102*p.s,ry:136*p.s,duet:true})
+    }
+  }
   for (const a of acts) {
     const p=pose(a)
+    if(a.id===4) stage.trail(a.trail)
     actor(a.id,p,t)
+    if(a.id===2 && a.phase==='fly') bubble(c,pen,p.x,p.y,169*p.s*min(1,(t-a.start)*4))
+    if(hats[a.id] && (a.phase==='land'||a.phase==='back')) stage.hat(hats[a.id],a.id,p,t)
     hitAreas.push({x:p.x,y:p.y,rx:103*p.s,ry:136*p.s,a})
   }
   effects()
@@ -330,6 +403,10 @@ function inside(x,y) {
 }
 function magic() {
   signTime=t; soap(W/2,L.base-L.dw*.45,11)
+  if(parade) {encore(floor(random()*5));return}
+  if(++surprises%3===0) {pending=true; sound.play('roll');return}
+  const choice=seats.findIndex(id=>pairs[[lead,id].sort().join('')]&&!performing(id))
+  if(choice>=0 && !duo && !acts.length) return partner(choice)
   const free=seats.map((id,i)=>flying(id)?-1:i).filter(i=>i>=0)
   if(free.length) partner(free[floor(random()*free.length)])
   else jump()
@@ -349,9 +426,11 @@ function down(e) {
     bubbles.splice(bubbles.indexOf(b),1);spray(x,y);sound.play('pop',floor(random()*9));return
   }
   const h=inside(x,y)
+  if(h?.march!=null) return encore(h.march)
+  if(h?.duet) return finishDuet()
   if(h?.a) return extra(h.a)
   if(h?.slot!=null) return partner(h.slot)
-  if(h?.hero || (abs(x-W/2)<62 && abs(y-tip().y)<62 && !flying(lead))) {
+  if(h?.hero || (abs(x-W/2)<62 && abs(y-tip().y)<62 && !performing(lead))) {
     if(!hold) hold={x,y,id,dx:0,dy:0}
     sound.play('peg',lead); return
   }
@@ -362,6 +441,8 @@ function down(e) {
     const w=i===2?L.dw:L.bw
     if(abs(x-L.centres[i])<w*.54 && y>L.base-w*.53 && y<L.base+24) {
       thump(i)
+      if(parade) return encore(floor(random()*5))
+      if(i===2 && ++drums>=3) pending=true
       if(!hold) jump(.88,i)
       else soap(x,y)
       return
@@ -436,3 +517,76 @@ window.addEventListener('resize',resize)
 labels();reset();resize();draw()
 canvas.dataset.ready='true'
 frame=requestAnimationFrame(loop)
+
+// The laundry goes on parade. A touch adds a flourish without interrupting
+// the others. Even the last beat is playable.
+function startParade(){
+  pending=false;seen.clear();solos=0;drums=0
+  parade={start:t,step:-1,hops:[-10,-10,-10,-10,-10]}
+  speak(['Make way for the laundry parade!','Uwaga, pranie maszeruje!'],4.5)
+  signTime=t; sound.play('roll');sound.play('fizz')
+  for(let i=0;i<2;i++) soap(L.centres[i],L.base-L.bw*.37,7)
+}
+function paradeTick(){
+  const age=t-parade.start,j=floor(age/.38)
+  if(age>8.3) {
+    parade=null; ring=t; pegs.fill(t); hats.fill(0);sound.play('peg')
+    speak(['An encore?','Może bis?']);return
+  }
+  if(parade.step===j) return
+  parade.step=j
+  if(j===19) {sound.play('roll');spray(W/2,360,45);return}
+  if(j>19)return
+  pegs[j%4]=t;pegs[(j+2)%4]=t; press[j%3]=t
+  if(j%2===0) sound.play('drum',1,.67)
+  else sound.play('peg',0,.76)
+  if(j%4===0) sound.play('honk',j%5,.55)
+  spray(j%2?W*.8:W*.2,236,14,'confetti')
+}
+function encore(id){
+  if(!parade)return
+  parade.hops[id]=t
+  sound.play('honk',id)
+  const p=marching(id)
+  spray(p.x,p.y,25);soap(p.x,p.y,4)
+}
+function marching(id) {
+  const age=t-parade.start, home=location(id)
+  const u=clamp(min(age/.89,(8.3-age)/1.08),0,1)
+  const k=u*u*(3-2*u), arc=4*u*(1-u)
+  const theta=(id/5+age/6.4)*TAU
+  const depth=sin(theta)
+  const scale=min(1.09,W/925+.17)*(.84+.19*depth)
+  const leap=clamp((t-parade.hops[id])/.74,0,1)
+  const step=(age/.38+id*.43)*PI
+  const jump=abs(sin(step))*51+sin(leap*PI)*188
+  const x=mix(home.x,W/2+cos(theta)*min(W*.355,600),k)
+  const y=mix(home.y,497+depth*161-jump,k)-129*arc
+  return {x,y,id,depth,s:mix(home.s,scale,k),pivot:cast[id][0]*.5,
+    dir:depth>0?-1:1,squash:1-k*.09*cos(step*2),
+    r:.18*sin(step)+TAU*leap*leap*(3-2*leap),kick:.42*sin(step),bend:sin(step)*21,
+    mood:cos(step)>.2?'laugh':'high'}
+}
+function festival() {
+  const age=t-parade.start
+  const k=clamp(min(age/.7,(8.3-age)/.77),0,1)
+  c.save(); c.globalAlpha=k
+  c.fillStyle='#62235145'; c.fillRect(0,0,W,900)
+  for(const s of [-1,1]) {
+    const source=W*(s>0?.83:.17), foot=W*(.5+sin(t*1.6)*s*.23)
+    c.beginPath(); c.moveTo(source,110); c.lineTo(foot-167,820); c.lineTo(foot+167,820)
+    c.fillStyle=pen.fade(c,0,100,0,820,'#fff5b27d','#fffdd147','#fffacc03'); c.fill()
+  }
+  c.translate(0,-300*(1-k))
+  stage.canopy(W,L,t)
+  c.restore()
+}
+function march() {
+  const row=cast.map((_,id)=>marching(id)).sort((a,b)=>a.depth-b.depth)
+  for(const p of row) {
+    set.shade(p.x,775+p.depth*34,134*p.s,23*p.s,.32)
+    actor(p.id,p,t)
+    stage.hat(1+p.id%4,p.id,p,t)
+    hitAreas.push({x:p.x,y:p.y,rx:103*p.s,ry:173*p.s,march:p.id})
+  }
+}
