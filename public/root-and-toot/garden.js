@@ -32,7 +32,7 @@
   ];
   let caption=hints[0],lastSay=0;
   let t=0,last=0,l,scaleX,scaleY,harvest=-100,turn=0,rains=0,beat=0,nextBeat=0;
-  let roots,band,sky,routes,drops,particles,tasks,drawn;
+  let roots,band,sky,routes,drops,particles,tasks,drawn,props,tempo=.24;
   const hands=new Map();
   function say(pair){
     caption=pair;lastSay=t;
@@ -58,6 +58,7 @@
     roots=Array.from({length:4},actor);
     band=Array.from({length:3},actor);
     sky=Array.from({length:3},actor);
+    props=null;tempo=.24;
     hands.clear();drawn=[];particles=[];drops=[];tasks=[];
     harvest=-100;turn=0;rains=0;beat=0;nextBeat=t+.24;
     layout();
@@ -88,6 +89,7 @@
     Object.assign(sky[1],{x:W*.5,y:Y*.361,s:min(W/922,1.13)});
     Object.assign(sky[2],{x:.766*W,y:Y-(tall?154:121)*s,s:.92*s});
     l={W,H,Y,s,m,band,roots,sky,tall};
+    props=G.neighbours.places(l,props);
     paper(back);G.meadow(l);paper(c);
     // Keep an existing tangle when a phone is turned.
     if(W!==ow||H!==oh){
@@ -146,6 +148,20 @@
       scatter(x,l.Y*(.42+.5*random()),14,j%2?3:0,colors[(turn+j)%7],1.4);
     });
   }
+  function find(i,manual){
+    const b=props[i];
+    if(!manual&&t-b.hit<1)return;
+    const tales=G.neighbours.tales[i];
+    b.hit=t;b.count++;
+    if(manual||t-lastSay>3)say(tales[(b.count-1)%tales.length]);
+    scatter(b.x,b.y-23*b.s,12,i===4?2:i===3?3:0,colors[(i+2)%7],.89);
+    const notes=[[4,2,1],[0,2,0],[1,3,5,7],[3,4,0],[2,5,4],[1,2,3],[4,2,0]][i];
+    if(i===1){
+      tempo=[.24,.19,.31][b.count%3];
+      band.forEach((b,j)=>{b.awake=t+7;b.voice=j;});
+    }
+    for(const [k,n] of notes.entries())later(k*.124,()=>play([1,6,3,5,'water',1,2][i],n,.84));
+  }
   function note(i,manual=true){
     const b=band[i];
     b.hit=t;b.count++;
@@ -193,6 +209,9 @@
         play('water',3,.52);
       }
       if(r.dug){
+        for(const [i,b] of props.entries())if(distance(p,b)<57*b.s&&!d.wet.has(b)){
+          d.wet.add(b);find(i,false);
+        }
         for(const [i,b] of band.entries())if(distance(p,b)<101*l.m&&!d.wet.has(i)){
           d.wet.add(i);tickle(i,d.from);
         }
@@ -245,6 +264,8 @@
       return;
     }
     if(p.y<l.Y-136*l.s){rain();return;}
+    const q=closest(p,props);
+    if(q.gap<(t-q.b.hit<7?87:58)*q.b.s){find(q.i,true);return;}
     const r=closest(p,roots);
     if(p.y<l.Y+151*l.s && r.gap<187*l.s){pluck(r.i);return;}
     const a=closest(p,band);
@@ -260,7 +281,8 @@
   }
   canvas.onpointerdown=e=>{
     if(e.button>0)return;
-    G.sound.unlock();
+    // Touch only grants transient activation at pointerup.
+    if(e.pointerType==='mouse')G.sound.unlock();
     canvas.setPointerCapture(e.pointerId);
     const p=point(e);
     hands.set(e.pointerId,{start:p,path:[p],chip:t-.1});
@@ -334,8 +356,7 @@
       const a=along(r,(t*.29+r.from*.32)%1*r.length);
       dot(a.x,a.y,4*s,'#fff3b7');
     }
-    for(const r of drawn)route(r.path,true);
-    for(const hand of hands.values())if(hand.drag)route(hand.path,true);
+
   }
   function displayDrops(){
     for(const d of drops){
@@ -372,6 +393,9 @@
     const s=l.s,age=t-harvest;
     G.sky.weather(l,t);
     waterway();
+    G.neighbours.draw(props,t);
+    for(const r of drawn)route(r.path,true);
+    for(const hand of hands.values())if(hand.drag)route(hand.path,true);
     for(const [i,b] of band.entries())G.bandmate(b,i,t,l.m);
     for(const [i,b] of roots.entries()){
       const u=t-b.bud;
@@ -389,7 +413,7 @@
     const pending=tasks; tasks=[];
     for(const q of pending)if(q.when<=t)q.fn();else tasks.push(q);
     if(t>=nextBeat){
-      nextBeat+=.24;beat++;
+      nextBeat+=tempo;beat++;
       for(const [i,b] of band.entries()){
         if(t<b.awake&&t-b.hit>.18&&[0b00010001,0b01001010,0b10100100][i]&(1<<((beat+b.voice)%8)))note(i,false);
       }
