@@ -33,6 +33,8 @@
   let caption=hints[0],lastSay=0;
   let t=0,last=0,l,scaleX,scaleY,harvest=-100,turn=0,rains=0,beat=0,nextBeat=0;
   let roots,band,sky,routes,drops,particles,tasks,drawn,props,tempo=.24;
+  const V=G.visitors;
+  let guest,visitorNo=0,visitAt=0;
   const hands=new Map();
   function say(pair){
     caption=pair;lastSay=t;
@@ -58,6 +60,7 @@
     roots=Array.from({length:4},actor);
     band=Array.from({length:3},actor);
     sky=Array.from({length:3},actor);
+    guest=null;visitorNo=0;visitAt=t+1.5;
     props=null;tempo=.24;
     hands.clear();drawn=[];particles=[];drops=[];tasks=[];
     harvest=-100;turn=0;rains=0;beat=0;nextBeat=t+.24;
@@ -135,7 +138,9 @@
   function celebrate(){
     if(t-harvest<5)return;
     harvest=t;turn++;
+    guest=null;visitAt=t+6.6;
     say(['Harvest parade! Everybody toot!','Wielkie zbiory! Trąbimy razem!']);
+    for(let i=0;i<7;i++)later(.67+i*.31,()=>find(i,false));
     band.forEach((b,i)=>{b.awake=t+8;b.voice=(turn+i)%4;});
     for(let i=0;i<4;i++)later(.17*i,()=>{
       const b=roots[i];
@@ -153,10 +158,10 @@
     if(!manual&&t-b.hit<1)return;
     const tales=G.neighbours.tales[i];
     b.hit=t;b.count++;
-    if(manual||t-lastSay>3)say(tales[(b.count-1)%tales.length]);
+    if(manual||(t-harvest>5&&t-lastSay>3))say(tales[(b.count-1)%tales.length]);
     scatter(b.x,b.y-23*b.s,12,i===4?2:i===3?3:0,colors[(i+2)%7],.89);
     const notes=[[4,2,1],[0,2,0],[1,3,5,7],[3,4,0],[2,5,4],[1,2,3],[4,2,0]][i];
-    if(i===1){
+    if(i===1&&(manual||t-harvest>5)){
       tempo=[.24,.19,.31][b.count%3];
       band.forEach((b,j)=>{b.awake=t+7;b.voice=j;});
     }
@@ -249,7 +254,30 @@
     if(t-harvest>5)celebrate();
     else rain();
   }
+  function visit(){
+    guest=V.bring(visitorNo%4,t,l,visitorNo%3===1?-1:1);
+    visitorNo++;
+  }
+  function greet(p){
+    const i=guest.kind;
+    guest.hit=t;
+    guest.followers=i===1?(guest.followers%4)+1:0;
+    say(V.words[i]);
+    scatter(p.x,p.y,15,i===1?2:3,colors[i]);
+    play([1,5,3,6][i],3);
+    if(i===0||i===2){
+      const which=closest(p,roots).i;
+      leap(p,roots[which],()=>pluck(which,false),which);
+    }else{
+      for(let j=0;j<3;j++)later(.12*j,()=>{band[j].awake=t+5;note(j,false);});
+    }
+  }
   function tap(p){
+    if(V.hit(guest,p)){greet(p);return;}
+    if(t-harvest<5.6&&abs(p.y-l.Y)<26*l.s){
+      scatter(p.x,p.y,14,3,colors[turn%7]);
+      play(2,round(p.x/l.W*7));return;
+    }
     for(const [i,b] of sky.entries()){
       if(abs(p.x-b.x)>(i===1?116:79)*b.s||abs(p.y-b.y)>75*b.s)continue;
       if(i===1){rain();return;}
@@ -258,12 +286,13 @@
       scatter(b.x,b.y,13,0,'#fffaae');
       if(i===0)say(b.count%2?['Sunny puts on her shades.','Słonko wkłada okulary.']:['Hello, freckles!','Witajcie, piegi!']);
       else{
+        visit();
         say(['Even the mill spins to the beat.','Wiatrak też tańczy!']);
         band.forEach((b,i)=>later(i*.18,()=>{b.awake=t+6;note(i,false);}));
       }
       return;
     }
-    if(p.y<l.Y-136*l.s){rain();return;}
+    if(p.y<l.Y-136*l.s&&t-harvest>5){rain();return;}
     const q=closest(p,props);
     if(q.gap<(t-q.b.hit<7?87:58)*q.b.s){find(q.i,true);return;}
     const r=closest(p,roots);
@@ -343,8 +372,19 @@
       c.strokeStyle=col;c.lineWidth=s*w;c.stroke();
     }
   }
+  function lift(i){
+    const u=t-harvest-.17*i;
+    return clamp(u*2.5)*clamp((4.3-u)*1.75)*(1+.1*sin(t*7+i));
+  }
   function waterway(){
     const s=l.s;
+    for(const [i,b] of roots.entries()){
+      const height=lift(i)*103*s;
+      if(!height)continue;
+      for(const [col,w] of [['#713329',13],['#da854c',8],['#ffdb8d',5]]){
+        stroke(col,w*s,b.x,b.y+33*s,b.x-17*s,b.y,b.x+25*s,b.y-height*.53,b.x,b.y-height);
+      }
+    }
     for(const r of routes){
       route(r.path,false);
       for(let d=40;d<r.length-13;d+=43){
@@ -391,11 +431,13 @@
   function render(dt){
     c.drawImage(landscape,0,0,l.W,l.H);
     const s=l.s,age=t-harvest;
+    V.rainbow(l,max(clamp(age*2)*clamp(5.5-age),.8*clamp(4-(t-sky[0].hit))));
     G.sky.weather(l,t);
     waterway();
     G.neighbours.draw(props,t);
     for(const r of drawn)route(r.path,true);
     for(const hand of hands.values())if(hand.drag)route(hand.path,true);
+    V.lights(l,t,age);
     for(const [i,b] of band.entries())G.bandmate(b,i,t,l.m);
     for(const [i,b] of roots.entries()){
       const u=t-b.bud;
@@ -403,13 +445,16 @@
       G.plants.bloom(b.x,b.y-36*s,s,i,t,k,b.count);
     }
     for(const [i,b] of roots.entries()){
-      const u=age-.17*i,k=clamp(u*2.5)*clamp((4.3-u)*1.75);
-      G.plants.plant(b,i,t,s,k*(1+.1*sin(t*7+i)));
+      G.plants.plant(b,i,t,s,lift(i));
     }
+    V.parade(l,t,age,turn);
+    if(guest)V.show(guest,t,l);
     displayDrops();motes(dt);
   }
   function update(dt){
     t+=dt;
+    if(guest?.finished){guest=null;visitAt=t+2.6;}
+    if(!guest&&t>=visitAt)visit();
     const pending=tasks; tasks=[];
     for(const q of pending)if(q.when<=t)q.fn();else tasks.push(q);
     if(t>=nextBeat){
