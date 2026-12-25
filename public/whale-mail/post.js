@@ -19,7 +19,7 @@ const replies={
  whale:[['A heart as big as the sea.','Serce wielkie jak morze.'],['A wreath of your pictures!','Wianek z twoich obrazków!'],['A sky full of mail!','Całe niebo w listach!']]
 };
 const ids=Object.keys(replies),cast={},mail=[],bits=[],album=[],fingers=new Map();
-const pointer={x:0,y:0};
+const pointer={x:0,y:0},streams=[];
 const post={};
 const home=['Who gets a letter?','Do kogo wyślemy list?'];
 const sleepLine=['Hush… the reef is asleep.','Ciii… rafa śpi.'];
@@ -33,7 +33,8 @@ function preference(key,value){
   localStorage.setItem('whale-mail.'+key,value)
  }catch{}
 }
-pl=(preference('lang')|| (pl?'pl':'en'))==='pl';
+const requestedLanguage=new URLSearchParams(location.search).get('lang');
+pl=(['pl','en'].includes(requestedLanguage)?requestedLanguage:preference('lang')|| (pl?'pl':'en'))==='pl';
 muted=preference('mute')==='on';audio.mute(muted);
 function say(pair,time=3){
  words=pair;until=T+time;
@@ -43,14 +44,14 @@ function say(pair,time=3){
 }
 function reset(){
  Object.assign(post,{pic:0,seq:0,pick:-5,tap:-5,delight:-5,letters:0});
- mail.length=album.length=bits.length=0;fingers.clear();lastSeal=-2;flight=0;
+ mail.length=album.length=bits.length=streams.length=0;fingers.clear();lastSeal=-2;flight=0;
  for(const a of Object.values(cast))Object.assign(a,fresh());
  quiet=false;dusk=0;idle=T;audio.night(false);audio.hush();
  resetExtras();say(home);position();names()
 }
 function rest(b){
  quiet=b;idle=T;audio.night(b);
- if(b){audio.hush();settle();bits.length=0}
+ if(b){audio.hush();settle();bits.length=streams.length=0;fingers.clear()}
  say(b?sleepLine:home);names()
 }
 function select(i){
@@ -114,6 +115,13 @@ function advanceMail(dt){
   const target=back?{x:W/2-K*.362,y:base-K*.221}:end,origin=back?end:start;
   // A spring accepts an impulse from a fingertip or a neighbour's reply.
   // Subtle different bends keep outgoing and returning post apart.
+  for(const s of streams){
+   if(!s.curl)continue;
+   const dx=m.x-s.x,dy=m.y-s.y,d=max(16,hypot(dx,dy));
+   const force=clamp(1-d/max(105,220*U))*clamp(1-(T-s.time)/1.3);
+   m.vx+=force*dt*U*(-dy*s.curl-dx*.29)/d*2450;
+   m.vy+=force*dt*U*(dx*s.curl-dy*.29)/d*2450
+  }
   const k=exp(-dt*3.2);
   m.vx=(m.vx-m.ox*dt*14)*k;m.vy=(m.vy-m.oy*dt*14)*k;
   m.ox=clamp(m.ox+dt*m.vx,-U*215,U*215);m.oy=clamp(m.oy+dt*m.vy,-U*230,U*230);
@@ -141,11 +149,7 @@ function drawMail(){
   for(let i=0;i<3;i++)soap(x-r*.74+i*r*.21,y+r*(1.15+i*.36),r*(.16-i*.048),i)
  }
  for(const m of mail){
-  if(m.leg==='wait'||m.leg==='open')continue;
-  if(m.leg==='seal'){
-   letter(m.x,m.y,max(.55,K*.00144)*(.8+.2*sin(m.p*PI)),.08,m.pic,m.sealed);
-   continue
-  }
+  if(m.leg==='wait'||m.leg==='open'||m.leg==='seal')continue;
   const back=m.leg==='back',r=max(23,U*(back?32:42))*(.72+.28*sin(m.p*PI));
   soap(m.x,m.y,r,clock+m.n,true);
   if(back)picture(m.returnPic,m.x,m.y,r/22,.15*sin(T*6));
@@ -175,12 +179,63 @@ function particles(){
   })
  }
 }
+// A pair of ribbons curl into a little eddy at the end of each stroke.
+function trace(from,to,dx,dy,length){
+ const s=from.stroke||(from.stroke={points:[{x:from.x,y:from.y,at:T}],length:0,curl:0,time:T});
+ if(!s.length){
+  if(streams.length>=8)streams.shift();
+  streams.push(s)
+ }
+ s.length+=length;s.time=T;
+ const last=s.points.at(-1),angle=Math.atan2(dy,dx);
+ if(last.a!=null)s.turn=(s.turn||0)+sin(angle-last.a);
+ s.a=angle;s.x=to.x;s.y=to.y;
+ if(s.points.length>42)s.points.shift();
+ s.points.push({x:to.x,y:to.y,at:T,a:angle})
+}
+function drawCurrents(){
+ for(let i=streams.length-1;i>=0;i--){
+  const s=streams[i],age=T-s.time;
+  if(age>1.3){streams.splice(i,1);continue}
+  fade(1-ease(age/.86),()=>{
+   for(const side of [-1,1]){
+    g.beginPath();
+    let first=true;
+    for(const point of s.points){
+     const t=T-point.at;
+     if(t>.85)continue;
+     const d=side*(4+16*t+sin(t*12)*3)*U;
+     const a=point.a??s.a;
+     const x=point.x-sin(a)*d,y=point.y+cos(a)*d-23*t*U;
+     if(first)g.moveTo(x,y);else g.lineTo(x,y);
+     first=false
+    }
+    fill(null,side>0?'#99ffffad':'#ffffdadb',(side>0?4.7:2.1)*U)
+   }
+  });
+  if(!s.curl)continue;
+  const spin=s.a+age*s.curl*3.3;
+  const radius=max(24,56*U)*(.75+.6*ease(age*2));
+  fade(1-ease(age/1.3),()=>{
+   for(let j=0;j<3;j++){
+    const a=spin+j*tau/3,r=radius*(1-.09*j);
+    g.beginPath();
+    for(let n=0;n<=22;n++){
+     const u=n/22,b=a+u*s.curl*4.8;
+     g.lineTo(s.x+cos(b)*r*u,s.y+sin(b)*r*u)
+    }
+    fill(null,j?'#bcffff8a':'#ffffe9d9',U*(j?2:3));
+    soap(s.x+cos(a+4.8*s.curl)*r,s.y+sin(a+4.8*s.curl)*r,5.3*U,T)
+   }
+  })
+ }
+}
 // Only the thin trace of the finger is sampled. A swift swipe still crosses
 // everything between the two delivered pointer events.
 function sweep(from,to){
  const dx=to.x-from.x,dy=to.y-from.y,l=hypot(dx,dy);
  if(l<1)return;
- strum(from,to);
+ trace(from,to,dx,dy,l);strum(from,to);
  for(const m of mail){
   if(m.leg!=='out'&&m.leg!=='back')continue;
   const u=clamp(((m.x-from.x)*dx+(m.y-from.y)*dy)/(l*l));
@@ -253,7 +308,14 @@ function move(e){
   idle=T;sweep(last,pointer);last.x=x;last.y=y
  }else canvas.style.cursor=hit(x,y)?'pointer':'default'
 }
-function release(e){fingers.delete(e.pointerId)}
+function release(e){
+ const s=fingers.get(e.pointerId)?.stroke;
+ if(s&&e.type==='pointerup'&&T-s.time<.31&&s.length>max(33,55*U)){
+  s.curl=sign(s.turn||cos(s.a))||1;s.time=T;
+  audio.pop(s.x,6,.45)
+ }
+ fingers.delete(e.pointerId)
+}
 canvas.addEventListener('pointerdown',press);
 canvas.addEventListener('pointermove',move);
 canvas.addEventListener('pointerup',release);
@@ -308,7 +370,7 @@ function frame(ms){
  requestAnimationFrame(frame);
  if(document.hidden)return;
  const elapsed=lastFrame<0?0:ms-lastFrame;
- const interval=quiet&&dusk>.99?100:mail.length||bits.length||T-idle<5||T-show.born<7?32:64;
+ const interval=quiet&&dusk>.99?100:mail.length||streams.length||bits.length||T-idle<5||T-show.born<7?32:64;
  if(lastFrame>=0&&elapsed<interval)return;
  lastFrame=ms;
  const dt=min(.08,elapsed*.001);
@@ -323,7 +385,7 @@ function frame(ms){
  }
  paint()
 }
-function fit(){layout();touchTargets()}
+function fit(){fingers.clear();streams.length=bits.length=0;layout();touchTargets()}
 window.addEventListener('resize',fit);
 document.addEventListener('visibilitychange',()=>{lastFrame=-1;fingers.clear()});
 fit();reset();requestAnimationFrame(frame);

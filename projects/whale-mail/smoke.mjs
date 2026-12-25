@@ -41,7 +41,7 @@ class SilentAudio{
 }
 const elements=Object.fromEntries([...read.matchAll(/ id="(\w+)"/g)].map(([,id])=>[id,node()]));
 const document={...node(),documentElement:{},getElementById:id=>elements[id],createElement:node};
-const env=createContext({navigator:{language:'en'},document,window:{...node(),AudioContext:SilentAudio},
+const env=createContext({URLSearchParams,location:{search:''},navigator:{language:'en'},document,window:{...node(),AudioContext:SilentAudio},
   innerWidth:1440,innerHeight:900,devicePixelRatio:2,Image:class {naturalWidth=1457},
   Path2D:class {},requestAnimationFrame:noop,matchMedia:()=>({matches:false})});
 const run=code=>runInContext(code,env);

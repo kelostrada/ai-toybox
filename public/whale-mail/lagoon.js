@@ -10,12 +10,13 @@ function layout(){
  g.lineCap='round';g.lineJoin='round';
  U=tall?min(W/600,H/1020):min(H/820,W/1260);
  K=tall?min(.77*W,.515*H):min(.435*W,.65*H);
- base=H*(tall?.858:.887);
+ // Leave the posties on the sand and their stamps clear of a small thumb.
+ base=H*(tall?.815:.887);
  pointer.x=W/2;pointer.y=H*.25;
  const pos=tall?{
   turtle:[.245,.205,.99,107,69], jelly:[.194,.407,.99,70,83],
-  puffer:[.796,.413,1,86,67],crab:[.851,.834,.87,86,64],
-  shrimp:[.151,.833,.79,110,62]
+  puffer:[.796,.413,1,86,67],crab:[.831,.867,.91,86,64],
+  shrimp:[.178,.866,.84,110,62]
  }:{
   turtle:[.213,.274,1.08,103,71],jelly:[.158,.554,1.09,73,81],
   puffer:[.785,.52,1.19,86,68],crab:[.78,.814,1.14,86,61],
@@ -25,8 +26,8 @@ function layout(){
   const a=cast[id];[a.u,a.v,a.scale,a.rx,a.ry]=p
  }
  const a=cast.whale;
- a.u=tall?.588:.772;a.v=tall?.209:.246;
- a.scale=max(W*(1-a.u)/540,min((tall?.91:1.04)*U,H*.00116));
+ a.u=tall?.588:.772;a.v=tall?.218:.255;
+ a.scale=max(W*(1-a.u)/540,min((tall?.91:1.04)*U,H*.0011));
  for(const m of mail){m.ox=m.oy=m.vx=m.vy=0}
  position();
 }
@@ -35,7 +36,7 @@ function position(){
   const tick=clock*(a.id==='whale'?.69:1.47)+a.seed;
   const rock=reduced?.26:1;
   a.s=a.scale*(a.id==='whale'?1:U);
-  a.x=W*a.u+cos(tick*.72)*9*U*rock;
+  a.x=W*a.u+cos(tick*.72)*(a.id==='shrimp'||a.id==='crab'?2:9)*U*rock;
   a.y=H*a.v+sin(tick)*((a.id==='crab'||a.id==='shrimp')?1.5:10)*U*rock;
   if(a.id==='whale'){
    const age=T-show.born;
@@ -101,14 +102,42 @@ function friend(a,fn){
  pose(a.x,a.y-jump*(reduced?.2:1),a.s*(1+.11*wob(tap)),tilt,()=>fn(a),a.s*(1-.12*wob(tap)));
 }
 function counter(i){
- const step=max(K*.118,min(W*.109,45));
+ const step=max(K*.118,min(W*.109,45,K*.147));
  return {x:W*.5+(i-1.5)*step,y:base-K*.070+abs(i-1.5)*step*.064,size:step*.88}
+}
+function pier(x){
+ // In portrait the office stands on piles behind the twins' workbench.
+ const rise=H*.055;
+ shadow(x,base+rise,K*.46,K*.047);
+ for(const d of [-.29,-.125,.125,.29]){
+  pose(x+K*d,base,1,0,()=>{
+   const w=.026*K;
+   g.fillStyle=wash(-w,rise+w,'#482243','#773440','#ae673a');
+   g.fillRect(-w,-w,2*w,rise+w);
+   bend(-w*.54,-w,-w*.82,rise*.46,-w*.3,rise*.72,-w*.6,rise,'#d58b49',.32*w);
+   for(let i=0;i<2;i++)oval(0,rise*.61+i*w*.45,w*1.17,w*.29,'#ffc471','#89402f',.9);
+   oval(0,rise,w*1.7,w*.69,'#b4a1ac');
+   oval(-w,rise,w,w*.46,'#ffdea1')
+  })
+ }
+ g.fillStyle=wash(base-K*.022,K*.05,'#69334c','#b35322','#673044');
+ g.fillRect(x-K*.407,base-K*.022,K*.814,K*.041)
 }
 function officeScene(){
  const x=W/2,h=K*1080/1457;
+ if(tall)pier(x);
  shadow(x,base-3*U,K*.56,K*.063);
  if(office.naturalWidth)g.drawImage(office,x-K/2,base-h,K,h);
  for(const k of [-1,1])halo(x+k*K*.31,base-K*.307,K*.068,dusk>.2?'#ffcd57dc':'#ffe17985');
+ const arrival=T-post.delight;
+ if(arrival<1){
+  const y=base-K*.221;
+  fade(1-arrival,()=>{
+   halo(x-K*.362,y,K*.14,'#ffff94c5');
+   oval(x-K*.362,y,.033*K,.006*K,'#fff697');
+   shine(x-K*.362,y-.085*K*ease(arrival*3),K*.03,'#fffde6')
+  })
+ }
  souvenirs();postie();
  for(let i=0;i<4;i++){
   const {x,y,size}=counter(i),is=post.pic===i;
@@ -123,5 +152,5 @@ function paint(){
  water();whale(cast.whale);gifts();grass();
  friend(cast.turtle,turtle);friend(cast.puffer,puffer);friend(cast.jelly,jelly);
  officeScene();friend(cast.crab,crab);friend(cast.shrimp,shrimp);
- guest();drawMail();whaleReply();particles()
+ guest();drawCurrents();drawMail();whaleReply();particles()
 }

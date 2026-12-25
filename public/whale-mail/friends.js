@@ -174,6 +174,12 @@ function postie(){
     letter(0,-18,.41,0,0)
    })
   });
+  if(m){
+   // The letter travels from her left arm to the pad just before it lands.
+   const reach=ease(m.p/.43),lift=26*sin(clock*3.1-1);
+   letter(mix(-91,92,reach),mix(lift+5,61,reach)+sin(PI*reach)*28,
+    .75+.085*reach,mix(.29,.08,reach),m.pic,m.sealed)
+  }
   for(const k of [-1,1])pose(0,0,k,0,()=>{
    let down=8*sin(clock*3+k),lift=26*sin(clock*3.1+k);
    if(k===1&&m) lift=48*dip-15;
@@ -192,7 +198,7 @@ function postie(){
      line('M-18 7H18V16H-18Z','#ffae36','#8e412e',2.5);
      line('M-19 18H19',null,ink,5)
     })
-   }else if(!m)letter(91,lift+5,.67,-.29,post.pic)
+   }else if(!m)letter(91,lift+5,.75,-.29,post.pic)
   },1);
  })
 }

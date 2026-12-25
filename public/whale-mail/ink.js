@@ -94,7 +94,7 @@ function letter(x,y,s,r=0,i=0,sealed=true){
   line('M-29 -19H29Q32 -19 32 -16V18Q32 21 29 21H-29Q-32 21 -32 18V-16Q-32 -19 -29 -19',wash(-19,40,'#fffdeb','#ffe4a0'),'#a85238',1.65);
   line('M-31 19L-5 -2H6L31 19','#fff1bf','#eaac5c',1.5);
   line('M-31 -17L-3 3Q0 5 3 3L31 -17','#fffce4','#df9957',1.6);
-  if(sealed) picture(i,0,2,.69);
+  if(sealed) picture(i,0,1,.91);
  })
 }
 function soap(x,y,r,t=0,bright=false){
