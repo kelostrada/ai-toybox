@@ -382,6 +382,27 @@
     hands.set(e.pointerId,{start:p,path:[{...p}],chip:t-.1,down:t,leaves:new Set()});
     scatter(p.x,p.y,4,p.y<l.Y?0:2,'#ffec92',.4);
   };
+  function brushLeaves(hand,p){
+    // Touch moves can be coalesced, particularly in WebKit. Include every tuft
+    // crossed since the previous event, in the order the finger met them.
+    const a=hand.lastLeaf||hand.start;
+    hand.lastLeaf=p;
+    const dx=p.x-a.x;
+    const order=dx>=0?[0,1,2,3]:[3,2,1,0];
+    let strummed=false;
+    for(const i of order){
+      if(hand.leaves.has(i))continue;
+      const b=roots[i],u=dx?clamp((b.x-a.x)/dx):1;
+      const pt=mix(a,p,u);
+      if(abs(pt.x-b.x)>93*l.s || pt.y<l.Y-143*l.s)continue;
+      hand.leaves.add(i);pluck(i);strummed=true;
+    }
+    if(!strummed && p.y<l.Y*.5 && t-hand.chip>.046){
+      play('water',floor(p.x/l.W*7),.58);
+      scatter(p.x,p.y,5,0,colors[floor(p.x/l.W*6)],.44);
+      hand.chip=t;
+    }
+  }
   canvas.onpointermove=e=>{
     const hand=hands.get(e.pointerId);
     const p=point(e);
@@ -395,19 +416,7 @@
     }
     if(!hand.drag&&distance(hand.start,p)*scaleX<7)return;
     if(hand.rest)return;
-    if(p.y<l.Y&&!hand.drag){
-      if(t-hand.chip>.046){
-        const b=closest(p,roots);
-        if(!hand.leaves.has(b.i)&&b.gap<195*l.s){
-          hand.leaves.add(b.i);pluck(b.i);
-        }else if(p.y<l.Y*.5){
-          play('water',floor(p.x/l.W*7),.58);
-          scatter(p.x,p.y,5,0,colors[floor(p.x/l.W*6)],.44);
-        }
-        hand.chip=t;
-      }
-      return;
-    }
+    if(p.y<l.Y&&!hand.drag){brushLeaves(hand,p);return;}
     if(!hand.drag)hand.path[0].y=max(l.Y,hand.start.y);
     hand.drag=true;p.y=max(l.Y,p.y);
     const path=hand.path;
@@ -423,6 +432,8 @@
     const hand=hands.get(e.pointerId);if(!hand)return;
     G.sound.unlock();hands.delete(e.pointerId);
     if(hand.rest)return;
+    const up=point(e);
+    if(!hand.drag&&up.y<l.Y&&distance(hand.start,up)*scaleX>=7)brushLeaves(hand,up);
     if(!hand.drag||hand.path.length<2){
       if(!hand.leaves.size)tap(hand.start);
       else play('water',hand.leaves.size);

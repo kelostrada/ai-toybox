@@ -84,6 +84,24 @@ try {
   assert.match(await page.locator('#words').innerText(),/Tap a root/);
   console.log(engine,'Polish, touch unlock, signal, repeat tap, mute, resume and reset passed');
   if(!process.argv.includes('--short')){
+    if(engine==='chromium'){
+      const input=await page.context().newCDPSession(page);
+      const touch=(type,...touchPoints)=>input.send('Input.dispatchTouchEvent',{type,touchPoints});
+      const a={x:51,y:232,id:1},b={x:332,y:236,id:2};
+      await touch('touchStart',a);
+      await touch('touchStart',a,b);
+      await touch('touchEnd',b);
+      await touch('touchEnd');
+      await page.waitForFunction(()=>frame.l.roots[0].taps&&frame.l.roots[3].taps,null,{timeout:1200});
+      await page.locator('#reset').click();
+      await touch('touchStart',{x:95,y:299,id:3});
+      for(let j=1;j<=7;j++)await touch('touchMove',{x:95+17*j,y:299+j*12,id:3});
+      await touch('touchEnd');
+      await page.waitForFunction(()=>document.querySelector('#words').textContent.includes('trickle'),null,{timeout:1000});
+      await input.detach();
+      await page.locator('#reset').click();
+      console.log('Two simultaneous fingers and a touch drag passed');
+    }
     await page.evaluate(()=>{window.trail=[];});
     await page.mouse.move(30,320);await page.mouse.down();
     for(const [x,y] of [[110,321],[220,322],[317,335],[325,468]])await page.mouse.move(x,y,{steps:2});
@@ -111,6 +129,9 @@ try {
     await page.setViewportSize({width:1120,height:650});
     await page.waitForFunction(()=>frame.l.W>1300&&frame.l.W<1400);
     await page.keyboard.press('r');
+    await page.locator('#keys button').nth(3).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(()=>frame.l.roots[0].taps===1);
     await page.keyboard.press('3');
     await page.waitForFunction(()=>frame.l.roots[2].count===1);
     for(const [x,y] of [[.052,.531],[.344,.734],[.507,.442],[.658,.785],[.944,.549],[.257,.389],[.752,.41]]){
@@ -120,6 +141,17 @@ try {
     await page.keyboard.press('r');
     await page.waitForTimeout(250);
     assert.ok(await page.evaluate(()=>frame.l.roots.concat(frame.l.band).every(b=>b.count===0)));
+    await page.mouse.move(127,149);await page.mouse.down();
+    // A single coalesced move must still strum all four plants.
+    await page.mouse.move(975,152,{steps:1});await page.mouse.up();
+    await page.waitForFunction(()=>frame.l.roots.every(b=>b.taps>0),null,{timeout:1000});
+    await page.waitForFunction(()=>frame.l.roots.every(b=>!!b.flower),null,{timeout:3500});
+    const flower=await page.evaluate(()=>{
+      const f=frame.l.roots[0].flower;return [f.x*innerWidth/frame.l.W,f.y*innerHeight/frame.l.H];
+    });
+    await page.touchscreen.tap(...flower);
+    assert.match(await page.locator('#words').innerText(),/petal|sunshine/);
+    console.log(engine,'leaves and flowers passed');
     console.log(engine,'drawing, splits, melody, rotation, naps, cloud, harvest, replay, keyboard and neighbours passed');
   }
   assert.deepEqual(errors,[]);
