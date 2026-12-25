@@ -368,7 +368,20 @@ const Worlds = (() => {
     const act=Math.max(0,1-a/2.2);
     const pop=age<.55 ? 1-Math.exp(-age*9)*cos(age*10) : 1;
     const bob=sin(a*16)*act*.11;
-    const s=r/50*Math.max(.04,pop);
+    const ring=Math.max(0,1-(t-p.blink)/.36);
+    const s=r/50*p.depth*Math.max(.04,pop)*(1+ring*.066);
+    // Let a hitchhiker duck behind the planet on the far half of its orbit.
+    let passenger;
+    if(p.moon) {
+      const elapsed=Math.max(0,t-(p.wave??-100));
+      const hello=Math.max(0,1-elapsed/1.82);
+      const a=t*1.9+p.id+tau*(1-hello*hello);
+      const dx=cos(a)*66*s, dy=(24+35*sin(a))*s;
+      const radius=(11+6*hello)*s;
+      p.passenger={x:x+dx,y:y+dy,r:radius};
+      passenger=()=>moon(g,x+dx,y+dy,radius,t);
+      if(sin(a)<0) {passenger(); passenger=null;}
+    }
     put(g,x,y,s*(1+bob),.062*sin(t*1.5+p.id)+bob,s*(1-bob));
     glow(g,0,0,89,palettes[k][4],.26+act*.28);
     disk(g,3,7,50,'#0709275c');
@@ -378,7 +391,8 @@ const Worlds = (() => {
     [tower,crater,mill,burrow,observatory,balloon][k](g,t+p.id,act,hits%3,spin,e);
     g.restore();
     put(g,look*3,1+sin(t*1.8+p.id),1);
-    face(g,t+p.id,look,act>.22||party>.1,act?hits%3:2);g.restore();
+    face(g,t+p.id,look,act>.22 || ring>.05 || t-p.hello<1.6 || (party>.1 && sin(4*t+p.id)>0),
+      act?hits%3:ring>.05?0:t-p.hello<1.6?1:2);g.restore();
     const kept=t-p.prizeAt;
     if(kept<12) {
       const open=Math.min(1,kept*3,12-kept);
@@ -399,8 +413,8 @@ const Worlds = (() => {
       }
       g.restore();
     }
-    if(p.moon) moon(g,67*cos(t*1.9+p.id),22*sin(t*1.9+p.id)+27,10,t);
     g.restore();
+    if(passenger) passenger();
   }
   return {draw,moon,sun,palettes,face,flower};
 })();

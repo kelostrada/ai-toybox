@@ -23,7 +23,7 @@
     [['All aboard!','Wsiadamy!'],['Tickling the clouds','Łaskoczemy chmurki'],['A basket of sunshine','Koszyk słońca']]
   ];
   let words=hint,until=0, focus=null, zoom=0;
-  let giftNo=0,tempo=1,tint=0,guide=null;
+  let giftNo=0,tempo=1,tint=0,guide=null,duets=0;
   const guests=Visitors.company(say,burst,award);
   let t=0,w,h,u,stars=[],worlds=[],joints=[],particles=[],bridges=[],pointer=null;
   let serial=0,next=3,concert=-20,beat=-1,mouseX=0,lastAction=0;
@@ -80,9 +80,12 @@
   function fit(p) {
     p.wire=Tracks.wire(p.pts,w,h);p.r=(p.k===0?54:50)*u;
     Object.assign(p,p.wire.at(p.phase));
+    if(!p.period) p.period=min(32,max(6,Math.round(p.wire.length/(93*u)/2)*2));
+    p.pins=Tracks.pins(p.wire,p.times,min(10,max(3,Math.round(p.period/2.5))),h,p.k);
     const track=new Path2D();
     for(const q of p.wire.pts) track.lineTo(q.x,q.y);
     track.closePath();p.track=track;
+    p.flower=Concert.flower(p.wire);
   }
   function join(a,index) {
     for(let i=0;i<index;i++) {
@@ -91,7 +94,7 @@
         joints.push({...knot,a,b,lit:-20});
     }
   }
-  function spawn(pts,k=next++%6,phase=0,start=false) {
+  function spawn(pts,k=next++%6,phase=0,start=false,times=[]) {
     if(worlds.length===8) {
       const old=worlds.shift();
       if(old===focus) {focus=null;zoom=0;}
@@ -99,9 +102,8 @@
       burst(old.x,old.y,tone(old),15);
       joints=joints.filter(j=>j.a!==old && j.b!==old);
     }
-    const p={id:++serial,k,pts,phase,born:start?-5:t,hits:0,hit:-10,spin:0,hello:-8,blink:-8,moon:false,prizeAt:-30};
+    const p={id:++serial,k,pts,phase,times,depth:1,born:start?-5:t,hits:0,hit:-10,spin:0,hello:-8,blink:-8,moon:false,prizeAt:-30};
     fit(p);
-    p.period=min(32,max(6,Math.round(p.wire.length/(93*u)/2)*2));
     p.note=k%5+1+Math.round((1-p.y/h)*3);
     join(p,worlds.length);worlds.push(p);
     if(!start) {
@@ -128,12 +130,13 @@
     const action=p.hits++%3;
     say(again[p.k][action]); p.hit=t;
     burst(p.x,p.y-p.r,p.k===1?'#ff8b38':tone(p),22);
-    [0,2,action+3].forEach((n,i)=>Chimes.note(p.note+n,.16,.12*i,p.k,p.k===1?.7:-.09));
+    Chimes.trick(p.k,p.note,action);
   }
   function celebrate() {
     if(!worlds.length) spawn(Tracks.oval(.5,.52,.35,.21,.17),next++%6);
     concert=t;beat=-1;
-    say(['The sun is conducting!','Słońce dyryguje!'],5);
+    for(const p of worlds) p.solo=null;
+    say(['The sun is conducting!','Słońce dyryguje!'],7.65);
     burst(w*.5,h*.515,'#ffb343',40);
     Chimes.note(0,.18);
   }
@@ -148,7 +151,7 @@
     concert=-20;joints=[];bridges=[];particles=[];pointer=null;focus=null;zoom=0;
     worlds.forEach((p,i)=>{burst(p.x,p.y,tone(p),12);Chimes.note(8-i,.12,i*.08,p.k);});
     worlds=[];next=0;lastAction=t; say(hint,10);
-    guests.reset(t);tempo=1;giftNo=0;tint=0;$('sky').style.filter='';
+    guests.reset(t);tempo=1;giftNo=0;duets=0;tint=0;$('sky').style.filter='';
   }
   function mute() {
     Chimes.toggle(!Chimes.enabled); keep('quiet',Chimes.enabled?'0':'1');
@@ -166,7 +169,10 @@
     if(focus && t-focus.hit<1.6 && hypot(x-focus.x,y-focus.y)<focus.r*1.52) return focus;
     for(let i=worlds.length-1;i>=0;i--) {
       const p=worlds[i];
-      if(hypot(p.x-x,p.y-y)<p.r+6 || (Math.abs(p.x-x)<p.r*.75 && p.y>y && p.y-y<2.1*p.r)) return p;
+      const r=p.r*p.depth;
+      if(hypot(p.x-x,p.y-y)<r+4 || (Math.abs(p.x-x)<r*.75 && p.y>y && p.y-y<2.1*r)) return p;
+      const m=p.passenger;
+      if(m && hypot(m.x-x,m.y-y)<max(18,m.r*1.5)) return {moon:p};
     }
     if(hypot(x-w*.5,y-h*.515)<83*u) return 'sun';
     const dx=min(x,w-x), dy=min(y,h-y);
@@ -185,7 +191,7 @@
     Chimes.wake(); surface.setPointerCapture(e.pointerId);
     const {x,y}=locate(e);lastAction=t;
     const target=hit(x,y);
-    pointer={id:e.pointerId,x,y,born:t,target,pts:[[x/w,y/h]],length:0,stamp:-1,
+    pointer={id:e.pointerId,x,y,born:t,target,pts:[[x/w,y/h]],times:[e.timeStamp],length:0,stamp:-1,
       drawing:false,holding:false,startX:x,startY:y};
     if(target?.wire) { if(target!==focus) zoom=0;focus=target; }
 
@@ -199,7 +205,7 @@
     const d=hypot(x-m.x,y-m.y);
     if(d<2 || m.pts.length>1200) return;
     m.x=x; m.y=y; m.length+=d;
-    m.pts.push([x/w,y/h]);
+    m.pts.push([x/w,y/h]);m.times.push(e.timeStamp);
     if(m.drawing && t-m.stamp>.1) {
       m.stamp=t; Chimes.note(floor(11-y/h*8),.065,0,next%6);
       burst(x,y,'#ffe693',2);
@@ -214,12 +220,18 @@
     if(m.drawing) {
       const pts=Tracks.close(m.pts,w,h);
       const line=Tracks.wire(pts,w,h);
-      spawn(pts,next++%6,m.length/line.length);
+      spawn(pts,next++%6,m.length/line.length,false,m.times);
     } else tap(m);
   };
   function tap({target,x,y}) {
     if(target==='sun') celebrate();
     else if(target?.wire) prank(target);
+    else if(target?.moon) {
+      const p=target.moon;p.wave=t;
+      say(['A little moon loops the loop!','Księżyc fika koziołka!']);
+      burst(x,y,'#ffc079',14,1);
+      Chimes.note(p.note+2,.16,0,3,-.56);Chimes.note(p.note+4,.15,.22,3,-.41);
+    }
     else if(target?.guest) guests.touch(target.guest,t,w,h,u);
     else if(target==='key') {
       const rate=x<w/2?.46:1.75;
@@ -263,10 +275,20 @@
   function meet(a,b,x,y,invited=false) {
     if(!invited && t-max(a.hello,b.hello)<4) return;
     a.hello=b.hello=t;
-    const p=a.moon?b:a;p.moon=true;
-    bridges.push({a,b,born:t});burst(x,y,'#ffcf6d',12,1);
+    const type=duets++%3;
+    let message;
+    if(type===0) {
+      const p=a.moon?b:a;p.moon=true;
+      message=['A moon has come along!','Księżyc leci z nami!'];
+    } else {
+      a.prizeAt=b.prizeAt=t;
+      a.prize=b.prize=type;
+      message=type===1?['A bridge of bubbles','Most z baniek']:['Two garlands of flowers','Dwa wianki z kwiatów'];
+    }
+    a.friend=b.x; b.friend=a.x;
+    bridges.push({a,b,born:t,type});burst(x,y,'#ffcf6d',12,1);
     Chimes.note(a.note,.083,0,a.k); Chimes.note(b.note,.086,.2,b.k);
-    if(invited || t>until) say(['A moon has come along!','Księżyc leci z nami!']);
+    if(invited || t>until) say(message);
   }
   function step(dt,party) {
     // A held planet becomes a magnifying glass. A child can keep a
@@ -281,10 +303,16 @@
     guests.tick(t,dt,w,h,u,party>0 || zoom>0 || !!pointer);
     if(elapsed>=0 && elapsed<8 && floor(elapsed*4)>beat && worlds.length) {
       beat=floor(elapsed*4);
-      const p=worlds[beat%worlds.length], q=p.wire.at(p.phase+.5);
-      Chimes.note(p.note+(beat%4===3?5:0),.14,0,p.k);
-      if(beat%4===0) Chimes.note(p.note-5,.15,0,5);
-      p.blink=t; burst(q.x,q.y,tone(p),beat<26?7:22);
+      // Round robin through the children's drawings, one new pin each
+      // time a player comes round. Follow the last four with a low answer.
+      const p=worlds[beat%worlds.length], round=floor(beat/worlds.length);
+      const q=p.pins[(round+p.hits)%p.pins.length];
+      Chimes.note(q.key,.155,0,p.k,0,q.x/w*2-1);
+      if(beat%4===0) Chimes.note(q.key-7,.18,0,5);
+      if(beat%8===7) Chimes.note(q.key+2,.095,.123,p.k);
+      if(beat===30) [0,2,4,5].forEach((key,i)=>Chimes.note(key,.125,i*.115,0));
+      p.solo={x:q.x,y:q.y,at:elapsed};
+      p.blink=q.last=t; burst(q.x,q.y,tone(p),beat<26?6:23);
       if(beat===30) say(['You made the sky sing','Niebo śpiewa dla ciebie']);
     }
     for(const p of worlds) {
@@ -294,17 +322,35 @@
       p.delta=dt/p.period*speed*(1+party*.85)*tempo;
       p.phase=Tracks.wrap(p.phase+p.delta);
       Object.assign(p,p.wire.at(p.phase));
-      if(p.phase<p.delta || (p.phase>=.5 && p.phase-p.delta<.5)) {
-        p.blink=t; Chimes.note(p.note,.085,0,p.k);
+      for(const pin of p.pins) {
+        if(Tracks.wrap(p.phase-pin.phase)<p.delta && !party && !pointer?.holding) {
+          pin.last=t;
+          if(t-p.blink>.27) {
+            Chimes.note(pin.key,worlds.length>5?.067:.093,0,p.k,0,pin.x/w*2-1);
+            p.blink=t;
+          }
+        }
       }
     }
     for(const j of joints) {
       const {a,b,x,y,ta,tb}=j;
-      const arrive=Tracks.wrap(a.phase-ta)<a.delta?a:Tracks.wrap(b.phase-tb)<b.delta?b:null;
-      if(arrive) {
-        if(j.last && j.last!==arrive && t-j.lit<3.6) meet(a,b,x,y);
+      const first=Tracks.wrap(a.phase-ta)<a.delta, second=Tracks.wrap(b.phase-tb)<b.delta;
+      if(first || second) {
+        const arrive=first?a:b;
+        if((first && second) || (j.last && j.last!==arrive && t-j.lit<3.6)) meet(a,b,x,y);
         j.lit=t;j.last=arrive;
       }
+    }
+    // Keep every centre exactly on its own wire. A receding planet
+    // becomes a little smaller when a closer one passes in front.
+    const size=1-.042*max(0,worlds.length-4);
+    for(let i=0;i<worlds.length;i++) {
+      const p=worlds[i];let depth=size;
+      for(let j=i+1;j<worlds.length;j++) {
+        const b=worlds[j],d=hypot(p.x-b.x,p.y-b.y);
+        depth=min(depth,size*(.77+.23*min(1,d/(p.r+b.r))));
+      }
+      p.depth+=(depth-p.depth)*(1-Math.exp(-dt*5));
     }
     bridges=bridges.filter(b=>t-b.born<2.5);
     particles=particles.filter(p=>t-p.born<p.life);
@@ -323,6 +369,15 @@
     for(let i=0;i<n;i++) {
       const q=p.wire.at(i/n);
       disk(g,q.x,q.y,(i%4?1.18:2.05)*u,'#ffe6a3');
+    }
+    for(const pin of p.pins) {
+      const strike=max(0,1-(t-(pin.last??-10))/.82);
+      g.globalAlpha=.92;
+      if(strike) {
+        glow(g,pin.x,pin.y,45*u,c,strike*.7);
+        star(g,pin.x,pin.y,24*strike*u,'#fff6b8',t);
+      }
+      disk(g,pin.x,pin.y,(2.75+2*strike)*u,c,'#fff2bb',u);
     }
     for(let i=1;i<=27;i++) {
       const q=p.wire.at(p.phase-i*6*u/p.wire.length);
@@ -349,14 +404,15 @@
         g.restore();
       }
     }
+    Concert.sky(g,worlds,t-concert,w,h,u);
     for(const p of worlds) orbit(p,party);
     for(const j of joints) {
       const lit=t-j.lit<3.6;
-      if(lit) glow(g,j.x,j.y,25*u,'#ffbc4c',.67);
-      star(g,j.x,j.y,(lit?14:7)*u,'#ffe398',t*.34);
+      const size=worlds.length>5?.74:1;
+      if(lit) glow(g,j.x,j.y,25*u*size,'#ffbc4c',.61);
+      star(g,j.x,j.y,(lit?14:7)*u*size,'#ffe398',t*.34);
     }
-    Worlds.sun(g,w*.5,h*.515,u*52,t,party,mouseX/w*2-1);
-    for(const {a,b,born} of bridges) {
+    for(const {a,b,born,type} of bridges) {
       const f=sin((t-born)/2.5*Math.PI);
       g.save();g.globalAlpha=f;
       const y=min(a.y,b.y)-94*u;
@@ -365,12 +421,21 @@
         g.quadraticCurveTo((a.x+b.x)*.5,y+i*9*u,b.x,b.y);
         g.lineWidth=2.2*u;g.strokeStyle=['#ff9174','#fff4ab','#63fff2'][i];g.stroke();
       }
-      star(g,(a.x+b.x)*.5,(a.y+b.y)*.25+y*.5,19*f*u,'#fff5b9');g.restore();
+      for(let i=0;i<3;i++) {
+        const q=max(0,min(1,(t-born)*.58-i*.17)),m=1-q;
+        const x=a.x*m+b.x*q, height=a.y*m*m+2*m*q*y+b.y*q*q;
+        if(type===1) disk(g,x,height,8*u,'#7cdaff6e','#adfffc',1.4*u);
+        else if(type===2) Worlds.flower(g,x,height,10*u,t+i,i%2?'#ff8fd8':'#fff4bf');
+        else if(!i) Worlds.moon(g,x,height,13*u,t);
+        else star(g,x,height,10*f*u,'#fff5b9',t);
+      }
+      g.restore();
     }
+    Worlds.sun(g,w*.5,h*.515,u*52,t,party,mouseX/w*2-1);
     for(const p of worlds) {
       if(p===focus && zoom>0) continue;
       if(t-p.blink<.6) glow(g,p.x,p.y,110*u,tone(p),.42*(1-(t-p.blink)/.6));
-      Worlds.draw(g,p,t,Math.tanh((mouseX-p.x)/180),party);
+      Worlds.draw(g,p,t,Math.tanh(((t-p.hello<1.6?p.friend:mouseX)-p.x)/150),party);
     }
     for(const p of particles) {
       const a=t-p.born,s=1-a/p.life;
@@ -407,7 +472,7 @@
         star(g,x+cos(a)*size*2.39,y-size*.5+sin(a)*size*2.39,(i%4?4:11)*u,'#ffe19b',a);
       }
       g.restore();
-      Worlds.draw(g,{...focus,x,y,r:size},t,0,party);
+      Worlds.draw(g,{...focus,x,y,r:size,depth:1},t,0,party);
     }
     if(pointer && !pointer.holding) {
       g.beginPath();
@@ -427,7 +492,7 @@
   window.addEventListener('resize',resize);
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden) Chimes.nap();
-    else { last=performance.now(); if(lastAction) Chimes.wake(); }
+    else { last=performance.now(); if(Chimes.started) Chimes.wake(); }
   });
   requestAnimationFrame(tick);
 })();

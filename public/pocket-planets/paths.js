@@ -115,6 +115,29 @@ const Tracks = (() => {
     }
     return found;
   }
-  return {oval, through, petal, wire, close, crossings, wrap};
+  // Sample an equal share of time and distance. A lingering finger brings
+  // the pins closer. A swift flourish spreads them out. Fill in the journey
+  // home at the average speed of the hand.
+  function pins(wire, times, count, h, kind) {
+    const {pts,length,at}=wire;
+    const end=times.length-1, span=times[end]-times[0];
+    const hand=end>0 && span>80 && pts[end].d>0;
+    const ticks=pts.map((p,i)=>{
+      const fraction=p.d/length;
+      return hand && i<=end ?
+        .48*fraction+.52*((times[i]-times[0])/span)*(pts[end].d/length) : fraction;
+    });
+    let cursor=1;
+    return Array.from({length:count},(_,i)=>{
+      const target=i/count;
+      while(cursor<ticks.length-1 && ticks[cursor]<target) cursor++;
+      const a=pts[cursor-1], b=pts[cursor];
+      const u=(target-ticks[cursor-1])/(ticks[cursor]-ticks[cursor-1] || 1);
+      const phase=(a.d+(b.d-a.d)*u)/length;
+      const {x,y}=at(phase);
+      return {phase,x,y,key:1+kind%3+Math.round((1-y/h)*7)};
+    });
+  }
+  return {oval, through, petal, wire, close, crossings, wrap, pins};
 })();
 if (typeof module !== 'undefined') module.exports = Tracks;

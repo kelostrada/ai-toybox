@@ -30,3 +30,16 @@ test('a pair of tilted ellipses has four shared junctions', () => {
     for(const p of [a.at(ta),b.at(tb)]) { near(p.x,x); near(p.y,y); }
   }
 });
+test('the time between pins remembers a pause and the pitch remembers the height',()=>{
+  const {pins}=require('../../public/pocket-planets/paths.js');
+  const path=wire([[0,1],[0,0],[1,0],[1,1]],500,500);
+  const plain=pins(path,[],4,500,0);
+  const slow=pins(path,[0,810,900,1000],4,500,0);
+  assert.ok(plain[1].key>plain[0].key);
+  assert.ok(slow[1].phase<plain[1].phase);
+  near(slow[3].phase,.75);
+  for(const p of slow) {
+    const {x,y}=path.at(p.phase);
+    near(x,p.x); near(y,p.y);
+  }
+});
