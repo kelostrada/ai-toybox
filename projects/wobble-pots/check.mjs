@@ -77,7 +77,9 @@ try {
   assert.ok(Math.min(...(await state()).pot.r.slice(19,30))<113);
   await tap('ink',3);
   await drag(-70,-92,84,-128);
-  assert.ok((await state()).pot.strokes[0].points.length>6);
+  const stripe=(await state()).pot.strokes[0];
+  assert.ok(stripe.points.length>6);
+  assert.ok(stripe.returnArc[2]>stripe.returnArc[0]);
   await tap('ears');await tap('feet');await tap('pattern');await tap('face');
   const p=(await state()).pot;
   assert.deepEqual([p.ears,p.feet,p.face,p.pattern],[0,2,1,1]);
@@ -121,6 +123,41 @@ try {
     await tap('surprise');await tap('surprise');await tap('reset');
     await tap('ink',1);await tap('ink',1);
     assert.equal((await state()).pot.color,1);
+  }
+  if(process.argv.includes('--concert')){
+    // Exercise a whole second shelf and a complete call-and-response.
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(()=>Pots.state.layout.tall);
+    const v=(await state()).layout;
+    await tap('reset');
+    if(engine==='chromium'){
+      const input=await page.context().newCDPSession(page);
+      const touch=async (type,x,y)=>input.send('Input.dispatchTouchEvent',{
+        type,touchPoints:type==='touchEnd'?[]:[{x:(v.x+v.k*x)*v.S,y:(v.y+v.k*y)*v.S}]
+      });
+      await touch('touchStart',-147,-167);
+      for(let j=1;j<=6;j++)await touch('touchMove',-147+j*11,-167+3*j);
+      await touch('touchEnd');
+      assert.ok(Math.min(...(await state()).pot.r.slice(19,31))<112);
+      await input.detach();
+    }
+    for(let i=2;i<v.slots.length+1;i++){
+      await tap('surprise');await tap('save');
+      await page.waitForFunction(()=>!Pots.state.flight);
+    }
+    assert.equal((await state()).saved.length,v.slots.length+1);
+    const pageTurn=()=>page.touchscreen.tap((v.shelfX+v.shelfW*.5)*v.S,(v.shelfY+v.rows*156-110)*v.S);
+    await pageTurn();assert.equal((await state()).page,1);
+    await pageTurn();assert.equal((await state()).page,0);
+    await tap('sound');assert.equal((await state()).mute,false);
+    await tap('music');
+    await page.waitForFunction(()=>Pots.state.pour!==null,null,{timeout:5500});
+    await page.waitForFunction(()=>!Pots.state.choir,null,{timeout:23000});
+    assert.match(await page.locator('#caption').textContent(),/Ukłon/);
+    await tap('reset');await page.reload();
+    await page.waitForFunction(()=>window.Pots?.state?.turn>0);
+    assert.deepEqual((await state()).saved.at(-1),p);
+    console.log('Second shelf and complete chorus passed');
   }
   // Native synthesis into a private offline buffer, never a speaker.
   if(engine==='chromium'){

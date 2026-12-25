@@ -116,7 +116,7 @@
   function chorus() {
     if(!s.choir||now<choirAt)return;
     const {pots}=pals(),n=pots.length;
-    const j=beat%(n+1),p=pots[j]||s.pot,slot=L.slots[j];
+    const j=beat%(n+1),p=pots[j]||s.pot,slot=j<n?L.slots[j]:null;
     const x=slot?.x??L.x,y=slot?slot.y-p.h*slotScale(p,slot):L.y-p.h*L.k;
     sing(p,x,y,[0,2,0,1,0,-1,2,0][beat%8]);
     if(beat===3||beat===19){
@@ -206,7 +206,9 @@
     }
     if(id==='reset'){
       s.choir=false;s.page=0;s.ink=-1;s.turn=0;s.pot=make();s.flight=null;s.pour=null;spin=0;
-      delete reactions.fresh;friends.reset(now);
+      for(const key in taps)delete taps[key];
+      for(const key in reactions)if(key!=='reset0'&&key!=='change')delete reactions[key];
+      friends.reset(now);
       events.length=0;s.dust.length=0;again('change');audio.pop();record();
       return say('Fresh clay. Your shelf stays!','Nowa glina! Półka zostaje.');
     }
@@ -450,7 +452,9 @@
         }
       }
     }else if(!cancel) {
-      if(d.mode==='paint') {spin=2.3;s.ink=-1;audio.pop(7)}
+      if(d.mode==='paint') {
+        W.finishStripe(d.stroke,now);spin=1.37;s.ink=-1;audio.pop(7);
+      }
       else {again('change');audio.note(s.pot)}
     }
     record();

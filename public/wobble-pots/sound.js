@@ -26,7 +26,7 @@
     if(!ctx && !mute) {
       const Context=window.AudioContext||window.webkitAudioContext;
       if(!Context)return;
-      ctx=new Context();
+      try{ctx=new Context()}catch{return}
       level=ctx.createGain();level.gain.value=.64;
       bus=ctx.createDynamicsCompressor();bus.threshold.value=-16;bus.ratio.value=5;
       bus.connect(level);level.connect(ctx.destination);

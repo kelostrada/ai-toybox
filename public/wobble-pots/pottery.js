@@ -86,24 +86,52 @@
     }
     line(a.concat(b),null,0,col);
   }
-  function ribbon(p,s,turn) {
+  // A swipe leaves its exact finger trace. Carry both ends around the
+  // unpainted side until they meet, even on a very short stroke.
+  const drying=new WeakMap();
+  function finishStripe(stroke,time) {
+    const d=stroke.points;
+    let lo=0,hi=0;
+    for(let i=2;i<d.length;i+=2){
+      if(d[i]<d[lo])lo=i;
+      if(d[i]>d[hi])hi=i;
+    }
+    if(d[hi]-d[lo]<TAU-.03){
+      stroke.returnArc=[d[hi],d[hi+1],d[lo]+TAU,d[lo+1]];
+      drying.set(stroke,time);
+    }
+  }
+  function ribbon(p,s,turn,time) {
     const d=s.points;
     c.lineCap=c.lineJoin='round';
     const w=s.width*p.h;
-    c.strokeStyle=c.fillStyle=colors[s.color][0];
-    c.lineWidth=w;
+    const [main,light,dark]=colors[s.color];
     let active=false;
     c.beginPath();
-    for(let j=0;j<d.length;j+=2) {
-      const a=d[j]+turn,y=d[j+1];
-      if(cos(a)<-.025){active=false;continue}
+    function point(a,y) {
+      a+=turn;
+      if(cos(a)<-.025){active=false;return}
       const [x,Y]=pos(p,y,a);
       if(!active)c.moveTo(x,Y);
-      c.lineTo(x+.01,Y); active=true;
+      c.lineTo(x+.01,Y);active=true;
     }
-    c.stroke();
+    for(let j=0;j<d.length;j+=2)point(d[j],d[j+1]);
+    if(s.returnArc){
+      const [a,u,b,v]=s.returnArc;
+      const f=clamp((time-(drying.get(s)??-1))*1.6);
+      const n=Math.ceil((b-a)*12);
+      active=false;
+      for(let j=0;j<=n;j++){
+        const t=j/n;
+        if(t>f*.5&&t<1-f*.5){active=false;continue}
+        point(mix(a,b,t),mix(u,v,t*t*(3-2*t)));
+      }
+    }
+    const R=max(...p.r);
+    c.strokeStyle=dark+'80';c.lineWidth=w+1.5;c.stroke();
+    c.strokeStyle=grad(-R,0,R,0,main,light,main,main,dark);c.lineWidth=w;c.stroke();
   }
-  function decorate(p,a,small) {
+  function decorate(p,a,small,time) {
     const bright=p.color===5?'#31548d':'#fff4cd', gold=colors[p.color][4], red=p.color===0?'#69324a':'#ed6143';
     const tile=(t,n,size,draw)=>{
       const r=spline(p.r,t);
@@ -142,7 +170,7 @@
       tile(.154,20,.022,()=>dot(0,0,1,bright));
       band(p,.22,.025,gold,u=>.186+.035*sin(10*(u-a)));
     }
-    for(const s of p.strokes)ribbon(p,s,a);
+    for(const s of p.strokes)ribbon(p,s,a,time);
   }
   function ear(p,dir,wiggle) {
     const [base,light,dark,deep]=colors[p.color], start=spline(p.r,.26), bottom=spline(p.r,.7);
@@ -219,7 +247,7 @@
     begin(); section(p); c.clip();
     c.fillStyle=dark;c.fillRect(-R,-h,2*R,H);
     c.drawImage(pix,-R,-h,R*2,H);
-    decorate(p,turn,small);
+    decorate(p,turn,small,time);
     if(!small) {
       c.fillStyle=grad(-R,0,R,0,'#ffefa73a','#fff3b300','#feffd000','#35134037','#ffd28d29');
       c.fillRect(-R,-h,2*R,H);
@@ -253,5 +281,5 @@
     }
     end();
   }
-  Object.assign(W,{drawPot,pitch,pos});
+  Object.assign(W,{drawPot,pitch,pos,finishStripe});
 })(Pots);
