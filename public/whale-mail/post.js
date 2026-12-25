@@ -282,6 +282,10 @@ function hit(x,y){
   const c=counter(i);
   if(abs(x-c.x)<c.size*.57&&abs(y-c.y)<max(23,c.size*.72))return 'stamp'+i
  }
+ if(T-clam.born<6.4){
+  const p=shellPoint();
+  if(inside(p.x,p.y-21*p.s,44*p.s,55*p.s))return 'shell'
+ }
  // Presents and visitors can pass right over an animal. Reserve the middle
  // of the animal for the child who immediately wants to send another letter.
  for(const a of Object.values(cast)){
@@ -289,7 +293,7 @@ function hit(x,y){
  }
  const bead=findBead(x,y);
  if(bead)return {bead};
- if(!quiet&&inside(visitor.x,visitor.y,max(26,U*43)))return 'guest';
+ if(!quiet&&(inside(visitor.x,visitor.y,max(26,U*43))||visitor.train.some(v=>inside(v.x,v.y,max(19,U*22)))))return 'guest';
  const treasure=trinket(x,y);
  if(treasure)return treasure;
  for(const a of Object.values(cast)){
@@ -302,6 +306,8 @@ function hit(x,y){
   const blade=blades.find(b=>{const p=grassPoint(b);return abs(x-p.x)<max(12,W*.011)&&y>p.y-12});
   if(blade)return blade
  }
+ if(onRay(x,y)||y<.193*H)return 'ray';
+ if(y>H*.853)return 'shell';
  return null
 }
 function press(e){
@@ -319,7 +325,9 @@ function press(e){
  else if(m&&!direct){
   m.vy=-540*U;m.vx=(m.x>x?1:-1)*275*U;
   burst(x,y,7);audio.pop(x,7);
- }else if(typeof h==='string')tap(h);
+ }else if(h==='ray')summonRay(x);
+ else if(h==='shell')dig(x);
+ else if(typeof h==='string')tap(h);
  else if(h?.hat)catchHat(h.hat);
  else if(h?.flower!=null)bloom(h.flower);
  else if(h)pluck(h,1);
@@ -329,7 +337,6 @@ function press(e){
    visitor.dir=x<W/2?1:-1;visitor.born=T-1.6;visitor.taps=0
   }
   burst(x,y,8);audio.pop(x,clamp(floor(9-6*y/H),2,9));
-  if(y<H*.19)fleck('pic',x,y,0,47,19,1.45,post.pic)
  }
 }
 function move(e){

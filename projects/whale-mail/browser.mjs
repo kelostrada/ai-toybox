@@ -4,12 +4,14 @@ import { strict as assert } from 'node:assert';
 import { mkdir } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 const engine=process.env.ENGINE==='webkit'?webkit:chromium;
+const desktop=process.argv.includes('--desktop');
 const url=process.env.WHALE_URL||new URL('../../public/whale-mail/index.html',import.meta.url).href;
 const snapshots=new URL('node_modules/.cache/reef/',import.meta.url);
 await mkdir(snapshots,{recursive:true});
 const browser=await engine.launch({headless:true,args:engine===chromium?['--mute-audio']:[]});
 const page=await browser.newPage({
- viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'en-GB',deviceScaleFactor:1
+ viewport:desktop?{width:1120,height:670}:{width:390,height:844},
+ isMobile:!desktop,hasTouch:!desktop,locale:'en-GB',deviceScaleFactor:1
 });
 const failures=[];
 page.on('pageerror',e=>failures.push(e.message));
@@ -63,8 +65,17 @@ async function play(){
  await at(()=>[counter(2).x,counter(2).y]);
  await actor('crab');await advance(1.15);
  const [x,y]=await page.evaluate(()=>[mail[0].x,mail[0].y]);
- await page.mouse.move(x,y);await page.mouse.down();
- await page.mouse.move(x-65,y-65,{steps:5});await page.mouse.move(x-108,y,{steps:5});await page.mouse.up();
+ if(engine===chromium){
+  const cdp=await page.context().newCDPSession(page);
+  const finger=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+  await finger('touchStart',x,y);
+  await finger('touchMove',x-24,y-37);await finger('touchMove',x-65,y-65);
+  await finger('touchMove',x-108,y);await finger('touchEnd');
+  await cdp.detach()
+ }else{
+  await page.mouse.move(x,y);await page.mouse.down();
+  await page.mouse.move(x-65,y-65,{steps:5});await page.mouse.move(x-108,y,{steps:5});await page.mouse.up()
+ }
  assert.ok(await page.evaluate(()=>streams.some(s=>s.curl)&&Math.abs(mail[0].vx)>0));
  await snap('current');await advance(2.1);
  assert.deepEqual(await page.evaluate(()=>[cast.crab.n,cast.crab.pic]),[1,2]);
@@ -100,10 +111,43 @@ async function play(){
  assert.ok(await page.evaluate(()=>!flowers.length&&!mail.length&&!presents.length&&!album.length));
  console.log('Round trips, currents, gifts, picture garden, strum and whale checked.');
 }
+async function desktopPlay(){
+ const click=async fn=>page.mouse.click(...await page.evaluate(fn));
+ await snap('desktop');
+ await page.mouse.click(524,74);
+ await advance(1.7);
+ assert.equal(await page.evaluate(()=>ray.peeks),1);
+ await click(()=>[visitor.x,visitor.y]);
+ await advance(.48);
+ assert.equal(await page.evaluate(()=>visitor.train.length),1);
+ await page.mouse.click(342,614);
+ await advance(.71);
+ await click(()=>[shellPoint().x,shellPoint().y-12]);
+ await advance(.19);
+ assert.equal(await page.evaluate(()=>clam.n),1);
+ await snap('visitors');
+ await page.locator('#friends button').first().focus();
+ await page.keyboard.press('Space');
+ await advance(.66);
+ assert.equal(await page.evaluate(()=>mail[0]?.id),'turtle');
+ await page.locator('#sound').click();
+ await wait(230);assert.ok(await measure()<.00001);
+ await page.locator('#sound').click();await wait(82);
+ assert.ok(await measure()>.00001,'unmute plays a confirmation');
+ await page.locator('#reset').click();
+ assert.ok(await page.evaluate(()=>ray.peeks===0&&clam.n===0&&mail.length===0));
+ await page.locator('#lang').click();
+ await page.locator('#sound').click();
+ await page.reload();await wait(70);
+ assert.deepEqual(await page.evaluate(()=>[document.documentElement.lang,muted]),['pl',true]);
+ console.log('Desktop checked visitors, keyboard, reset, preferences, mute and unmute.');
+}
 try{
  await page.goto(url,{waitUntil:'load'});
  await page.evaluate(()=>document.fonts.ready);
  await wait(90);
+ if(desktop)await desktopPlay();
+ else{
  await snap('portrait');
  await actor('crab');await wait(95);
  const pop=await measure();
@@ -123,5 +167,6 @@ try{
  await resize(320,568);
  await snap('small');
  if(process.argv.includes('--play'))await play();
+ }
  assert.deepEqual(failures,[]);
 }finally{await browser.close()}

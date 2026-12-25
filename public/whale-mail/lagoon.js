@@ -74,7 +74,7 @@ function water(){
   g.beginPath();g.moveTo(x,0);g.lineTo(x+W*.027,0);g.lineTo(end+W*.099,H*.79);g.lineTo(end,H*.79);
   fill(wash(0,H*.76,'#ffffe600','#faffc814','#e2ffff00'))
  }
- school();
+ school();rayScene();
  for(const [u,v,w,z] of drifters){
   const x=u*W+U*24*sin(clock*.5+v*60),y=H*(1-(v+clock*(.013+.018*z))%1);
   if(w>.92)soap(x,y,(w-.91)*93*U,clock+v*3);
@@ -155,5 +155,5 @@ function paint(){
  water();whale(cast.whale);gifts();grass();garden();
  friend(cast.turtle,turtle);friend(cast.puffer,puffer);friend(cast.jelly,jelly);
  officeScene();friend(cast.crab,crab);friend(cast.shrimp,shrimp);
- hats();guest();drawCurrents();drawMail();whaleReply();particles()
+ hats();guest();shellScene();drawCurrents();drawMail();whaleReply();particles()
 }

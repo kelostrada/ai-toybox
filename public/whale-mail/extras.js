@@ -65,7 +65,8 @@ function strum(from,to){
 }
 let visitor;
 function resetExtras(){
- show.born=-30;show.beads=[];show.photos=[];visitor={born:T-2,dir:1,last:-5,x:-200,y:0,taps:0};
+ show.born=-30;show.beads=[];show.photos=[];visitor={born:T-2,dir:1,last:-5,x:-200,y:0,taps:0,train:[]};
+ resetVisitors();
  blades.forEach(b=>b.at=-10)
 }
 function settle(){show.born=-30;visitor.born=T+6}
@@ -151,12 +152,23 @@ function gifts(){
 }
 // A small courier slips in from either edge. A touch turns it around.
 function guest(){
+ visitor.train.length=0;
  if(T-visitor.born>20){visitor.dir*=-1;visitor.born=T;visitor.taps=0}
  const p=(T-visitor.born)/14;
  if(quiet||p<0||p>1){visitor.x=-500;return}
  const {dir}=visitor;
  const x=visitor.x=mix(-55*U,W+55*U,dir===1?p:1-p);
  const y=visitor.y=H*(tall?.52:.405)+24*U*sin(clock*2.7)+18*U*sin(p*9);
+ for(let i=0;i<min(5,visitor.taps);i++){
+  const u=x-dir*(62+i*43)*U,v=y+18*U*sin(clock*3-1.6*i);
+  visitor.train.push({x:u,y:v});
+  pose(u,v,.62*U*dir,.2*cos(clock*4+i),()=>{
+   line('M-16 0L-34 -14Q-41 0 -33 15Z','#ffba45','#d94d3d',2);
+   oval(0,0,23,17,wash(-17,34,cream,stampColors[(i+1)%4]),'#764572',1.8);
+   eye(10,-2,7,dir,0,0);mouth(12,7,.38);
+   stamp((i+post.pic)%4,-10,-14,23,-.33)
+  },.62*U)
+ }
  pose(x,y,U*dir,.12*sin(T*3),()=>{
   pose(-28,0,1,.24*sin(clock*9),()=>line('M4 0Q-25 -35 -16 -2Q-22 31 4 0', '#ff7845','#b33939',2));
   oval(0,0,30,18,wash(-18,36,'#ffdf69','#ff6f42','#ec3935'),'#b33f44',2);
