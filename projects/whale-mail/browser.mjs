@@ -44,6 +44,60 @@ const button=id=>page.locator('#'+id).tap();
 const resize=async(width,height)=>{await page.setViewportSize({width,height});await page.waitForTimeout(140)};
 const measure=async()=>page.evaluate(()=>signal.measure());
 const wait=ms=>page.waitForTimeout(ms);
+// For long routes, let the application run its ordinary physics and draw
+// just the frame being checked. Input still comes through the real canvas.
+const advance=seconds=>page.evaluate(s=>{
+ for(let i=0;i<Math.round(30*s);i++)swim(1/30);
+ paint()
+},seconds);
+async function play(){
+ await resize(390,844);
+ await button('reset');
+ await button('lang');
+ const at=async fn=>page.touchscreen.tap(...await page.evaluate(fn));
+ await at(()=>[W/2+.39*K,base-.12*K]);
+ await advance(1.34);
+ assert.equal(await page.evaluate(()=>presents.at(-1)?.to),'crab');
+ await at(()=>[presents[0].x,presents[0].y-10]);
+ assert.equal(await page.evaluate(()=>post.hops),1);
+ await at(()=>[counter(2).x,counter(2).y]);
+ await actor('crab');await advance(1.15);
+ const [x,y]=await page.evaluate(()=>[mail[0].x,mail[0].y]);
+ await page.mouse.move(x,y);await page.mouse.down();
+ await page.mouse.move(x-65,y-65,{steps:5});await page.mouse.move(x-108,y,{steps:5});await page.mouse.up();
+ assert.ok(await page.evaluate(()=>streams.some(s=>s.curl)&&Math.abs(mail[0].vx)>0));
+ await snap('current');await advance(2.1);
+ assert.deepEqual(await page.evaluate(()=>[cast.crab.n,cast.crab.pic]),[1,2]);
+ await actor('crab');await advance(3.2);
+ assert.equal(await page.evaluate(()=>cast.crab.n),2);
+ await snap('envelope');
+ await at(()=>[blossom(0).x,blossom(0).y]);
+ assert.equal(await page.evaluate(()=>post.pic),2);
+ await actor('turtle');await actor('jelly');await actor('puffer');
+ await advance(6.6);
+ assert.equal(await page.evaluate(()=>show.photos.length),5);
+ await snap('whale');
+ await advance(4.7);await actor('shrimp');await advance(.64);await actor('whale');
+ await advance(6.45);
+ await snap('heart');
+ assert.equal(await page.evaluate(()=>show.photos.length),7);
+ await advance(4);
+ await resize(1100,680);
+ await snap('reef');
+ await page.mouse.move(7,655);await page.mouse.down();
+ await page.mouse.move(170,662,{steps:9});await page.mouse.up();
+ assert.ok(await page.evaluate(()=>blades.filter(b=>T-b.at<1).length)>=5);
+ await actor('turtle');await advance(.9);
+ await button('quiet');await advance(2.3);
+ const p=await page.evaluate(()=>mail[0].p);
+ await snap('night');
+ assert.equal(await page.evaluate(()=>mail[0].p),p);
+ await button('quiet');await advance(.24);
+ assert.ok(await page.evaluate(()=>mail[0].p)>p);
+ await button('reset');
+ assert.ok(await page.evaluate(()=>!flowers.length&&!mail.length&&!presents.length&&!album.length));
+ console.log('Round trips, currents, gifts, picture garden, strum and whale checked.');
+}
 try{
  await page.goto(url,{waitUntil:'load'});
  await page.evaluate(()=>document.fonts.ready);
@@ -66,5 +120,6 @@ try{
  assert.equal(await page.evaluate(()=>mail.length),0);
  await resize(320,568);
  await snap('small');
+ if(process.argv.includes('--play'))await play();
  assert.deepEqual(failures,[]);
 }finally{await browser.close()}

@@ -6,6 +6,7 @@ const labels={
  puffer:['Pip the puffer','Rozdymka Puszek'],crab:['Hermie the crab','Krab Pustelnik'],
  shrimp:['The stamp twins','Krewetki bliźniaczki'],whale:['Willa the whale','Wieloryb Wanda'],
  postie:['Oona, postmaster','Listonoszka Ola'],grass:['Play the sea grass','Zagraj na trawie morskiej'],
+ parcel:['Open a parcel','Otwórz paczkę'],
  quiet:['Quiet reef','Cicha rafa'],reset:['Start again','Od początku'],sound:['Mute','Wycisz'],
  lang:['Po polsku','In English'],friends:['Reef post office','Poczta na rafie']
 };
@@ -23,7 +24,7 @@ const pointer={x:0,y:0},streams=[];
 const post={};
 const home=['Who gets a letter?','Do kogo wyślemy list?'];
 const sleepLine=['Hush… the reef is asleep.','Ciii… rafa śpi.'];
-const fresh=()=>({n:0,poke:-20,got:-20,pic:0});
+const fresh=()=>({n:0,poke:-20,got:-20,pic:0,tick:-20});
 ids.forEach((id,i)=>cast[id]={id,seed:1.55+i*2.85,...fresh()});
 let quiet=false,muted=false,pl=navigator.language.startsWith('pl'),words=home,until=0;
 let idle=0,lastSeal=-2,lastSwipe=-1,lastFrame=-1,flight=0;
@@ -43,7 +44,8 @@ function say(pair,time=3){
  p.textContent=pair[+pl];p.classList.remove('tell');void p.offsetWidth;p.classList.add('tell')
 }
 function reset(){
- Object.assign(post,{pic:0,seq:0,pick:-5,tap:-5,delight:-5,letters:0});
+ Object.assign(post,{pic:0,seq:0,pick:-5,tap:-5,delight:-5,letters:0,gifts:0,hops:0,seeds:0});
+ flowers.length=presents.length=0;
  mail.length=album.length=bits.length=streams.length=0;fingers.clear();lastSeal=-2;flight=0;
  for(const a of Object.values(cast))Object.assign(a,fresh());
  quiet=false;dusk=0;idle=T;audio.night(false);audio.hush();
@@ -89,7 +91,7 @@ function receive(m){
  say(replies[m.id][(a.n-1)%3]);
  burst(m.x,m.y,14,m.pic);audio.pop(m.x,5);audio.pluck(3+ids.indexOf(a.id),m.x,.83,.08);
  m.leg='open';m.born=T;m.p=0;m.vx=m.vy=m.ox=m.oy=0;
- reply(a,m)
+ give(a,m);reply(a,m)
 }
 function advanceMail(dt){
  let busy=mail.some(m=>m.leg==='seal');
@@ -136,14 +138,14 @@ function advanceMail(dt){
   if(p===1){
    if(!back)receive(m);
    else{
-    post.delight=T;audio.pluck(6+m.returnPic,m.x,.68);
+    sow(m);post.delight=T;audio.pluck(6+m.returnPic,m.x,.68);
     burst(m.x,m.y,11,m.returnPic);mail.splice(i--,1)
    }
   }
  }
 }
 function drawMail(){
- if(!mail.length&&!quiet){
+ if(!mail.length&&!quiet&&T-show.born>7){
   const {x,y,r}=preview();
   soap(x,y,r,clock,true);letter(x,y,r/44,-.15+.12*sin(clock*1.63),post.pic);
   for(let i=0;i<3;i++)soap(x-r*.74+i*r*.21,y+r*(1.15+i*.36),r*(.16-i*.048),i)
@@ -255,6 +257,7 @@ function tap(id){
  if(quiet)rest(false);
  if(id in cast)send(id);
  else if(id==='postie')send(ids[post.seq++%ids.length]);
+ else if(id==='parcel')unwrap();
  else if(id==='grass')pluck(blades[post.seq++%blades.length],1);
  else if(id==='guest')turnGuest();
  else if(id.startsWith('stamp'))select(+id.slice(-1))
@@ -266,11 +269,13 @@ function hit(x,y){
   if(abs(x-c.x)<c.size*.57&&abs(y-c.y)<max(23,c.size*.72))return 'stamp'+i
  }
  if(!quiet&&inside(visitor.x,visitor.y,max(26,U*43)))return 'guest';
+ const treasure=trinket(x,y);
+ if(treasure)return treasure;
  for(const a of Object.values(cast)){
   if(inside(a.x,a.y,max(25,a.rx*a.s),max(25,a.ry*a.s)))return a.id
  }
  const b=preview();
- if(!mail.length&&inside(b.x,b.y,b.r*1.25))return 'postie';
+ if(!mail.length&&T-show.born>7&&inside(b.x,b.y,b.r*1.25))return 'postie';
  if(inside(W/2,base-K*.323,K*.49,K*.371))return 'postie';
  if(x<W*.153||x>W*.847){
   const blade=blades.find(b=>{const p=grassPoint(b);return abs(x-p.x)<max(12,W*.011)&&y>p.y-12});
@@ -290,6 +295,8 @@ function press(e){
   m.vy=-540*U;m.vx=(m.x>x?1:-1)*275*U;
   burst(x,y,7);audio.pop(x,7);
  }else if(typeof h==='string')tap(h);
+ else if(h?.hat)catchHat(h.hat);
+ else if(h?.flower!=null)bloom(h.flower);
  else if(h)pluck(h,1);
  else{
   // Empty water makes its own bubbles. Both edges can summon a visitor.
@@ -324,7 +331,7 @@ canvas.addEventListener('lostpointercapture',release);
 document.addEventListener('touchend',audio.start,{passive:true});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 const targets={};
-for(const id of [...ids,'postie','grass','stamp0','stamp1','stamp2','stamp3']){
+for(const id of [...ids,'postie','parcel','grass','stamp0','stamp1','stamp2','stamp3']){
  const b=targets[id]=document.createElement('button');
  b.type='button';b.addEventListener('click',()=>tap(id));$('friends').appendChild(b)
 }
@@ -351,6 +358,7 @@ function touchTargets(){
  }
  for(const a of Object.values(cast))put(a.id,a.x,a.y,1.8*a.rx*a.s,1.8*a.ry*a.s);
  put('postie',W*.5,base-.25*K,K*.36,K*.25);put('grass',.075*W,.9*H,.14*W,.19*H);
+ put('parcel',W/2+.382*K,base-.11*K,.16*K);
  for(let i=0;i<4;i++){const c=counter(i);put('stamp'+i,c.x,c.y,c.size)}
 }
 for(const id of ['reset','sound','lang','quiet'])$(id).addEventListener('click',()=>{
@@ -366,14 +374,7 @@ for(const id of ['reset','sound','lang','quiet'])$(id).addEventListener('click',
  if(id==='quiet'){rest(!quiet);audio.pluck(quiet?1:6,W*.64)}
  names()
 });
-function frame(ms){
- requestAnimationFrame(frame);
- if(document.hidden)return;
- const elapsed=lastFrame<0?0:ms-lastFrame;
- const interval=quiet&&dusk>.99?100:mail.length||streams.length||bits.length||T-idle<5||T-show.born<7?32:64;
- if(lastFrame>=0&&elapsed<interval)return;
- lastFrame=ms;
- const dt=min(.08,elapsed*.001);
+function swim(dt){
  clock+=dt*(quiet?.25:reduced?.38:1);
  dusk+=((quiet?1:0)-dusk)*(1-exp(-dt*3.1));
  if(!quiet)T+=dt;
@@ -383,7 +384,15 @@ function frame(ms){
   for(let i=bits.length-1;i>=0;i--)if(T-bits[i].born>bits[i].life)bits.splice(i,1);
   if(T>until&&words!==home)say(home)
  }
- paint()
+}
+function frame(ms){
+ requestAnimationFrame(frame);
+ if(document.hidden)return;
+ const elapsed=lastFrame<0?0:ms-lastFrame;
+ const interval=quiet&&dusk>.99?100:mail.length||streams.length||bits.length||T-idle<5||T-show.born<7?32:64;
+ if(lastFrame>=0&&elapsed<interval)return;
+ lastFrame=ms;
+ swim(min(.08,elapsed*.001));paint()
 }
 function fit(){fingers.clear();streams.length=bits.length=0;layout();touchTargets()}
 window.addEventListener('resize',fit);

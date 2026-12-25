@@ -3,7 +3,7 @@
 function looks(a){
  const b=mail.find(m=>m.id===a.id&&m.leg==='out'),p=b||pointer;
  const d=max(36*U,hypot(p.x-a.x,p.y-a.y)),t=T-a.got;
- return [(p.x-a.x)/d,(p.y-a.y)/d,dusk>.72?2:((t<.42||T-a.poke<.11||(clock+a.seed)%4.8<.14)?1:0),t<1.42]
+ return [(p.x-a.x)/d,(p.y-a.y)/d,dusk>.72?2:((t<.42||T-a.poke<.11||T-a.tick<.24||(clock+a.seed)%4.8<.14)?1:0),t<1.42||T-a.tick<1]
 }
 function turtle(a){
  const [dx,dy,lid,happy]=looks(a),wave=sin(clock*3.35);

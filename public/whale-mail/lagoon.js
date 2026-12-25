@@ -95,7 +95,7 @@ function water(){
 function friend(a,fn){
  const tick=clock*1.88+a.seed, tap=T-a.poke,got=T-a.got;
  const jump=36*U*(abs(wob(tap,10))+abs(wob(got,10)));
- let tilt=.068*sin(tick)+.23*wob(tap)-.2*wob(got);
+ let tilt=.068*sin(tick)+.23*wob(tap)-.2*wob(got)+.28*wob(T-a.tick);
  const grounded=a.id==='crab'||a.id==='shrimp';
  if(a.n%3===2&&got<1.6&&!grounded&&!reduced)tilt+=tau*ease((got-.25)/1.22);
  if(grounded)shadow(a.x,a.y+46*a.s,106*a.s,14*a.s);
@@ -149,8 +149,8 @@ function officeScene(){
  }
 }
 function paint(){
- water();whale(cast.whale);gifts();grass();
+ water();whale(cast.whale);gifts();grass();garden();
  friend(cast.turtle,turtle);friend(cast.puffer,puffer);friend(cast.jelly,jelly);
  officeScene();friend(cast.crab,crab);friend(cast.shrimp,shrimp);
- guest();drawCurrents();drawMail();whaleReply();particles()
+ hats();guest();drawCurrents();drawMail();whaleReply();particles()
 }
