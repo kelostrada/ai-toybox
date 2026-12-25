@@ -160,6 +160,7 @@ function drawTrack(){
   const {x,y,u}=track;
   at(x,y,0,u);
   const n=memory.length;
+  bloomBadge();
   for(let i=0;i<8;i++){
     const pos=(i-3.5)*43,y=i%2?7:-5,col=i<n?inks[memory[i].lead]:'#a75a31';
     const beat=memory[i]&&memory[i]===pulse?arch((time-pulsed)/.47):0;

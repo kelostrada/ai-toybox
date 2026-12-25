@@ -26,7 +26,10 @@ function eye(x,y,f,pose,side){
   at(0,5*(1-a),0,1,a*(1+surprise*.07));
   oval(0,2,23.5,29,'#7c3a302f');oval(0,0,22.3,27.5,grad(-24,20,'#ead4c0','#fffdef','#fffdf3'),0,'#59312e',2.9);
   stroke('M-21 -10 Q-14 -30 3 -27 Q17 -26 22 -6','#422031',3.3);
-  at(lookX*4-side*2,clamp(lookY*5,-5,4)-1);
+  if(pose.kind===0||pose.kind===3){
+    curve(15*side,-21,23*side,-21,26*side,-29,'#422031',3.3)
+  }
+  at(lookX*5-side*2,clamp(lookY*5,-5,4)-1);
   oval(0,0,16.9,22.2,grad(-16,21,'#2d1e2c','#482833','#af6030'),0,'#261e2b',1.8);
   oval(0,-2,14.7,18.3,grad(-17,17,'#271b30','#1d1422'));
   oval(-6*pose.dir,-10,6.6,6.4,'#fffef9');oval(6*pose.dir,7,3.2,3.2,'#fff6d8');oval(-3,17,4.7,1.3,'#ffb052ac',.2);
@@ -76,7 +79,7 @@ function crest(p,k){
     end();
     stroke('M-125 -60 Q-119 -68 -102 -68 Q-103 -117 -53 -109 Q-18 -152 34 -115','#ffe0ff9c',5);
     end()
-  } else if(k===1||k===4){
+  } else if(k===1){
     for(let i=0;i<4;i++){
       at(-89+27*i,-54-17*i+2*i*i,-.98+.24*i,1-i*.045);
       shape('M-20 1 C-28 -27 -36 -45 -22 -44 C2 -42 21 -20 20 1Z',grad(-45,0,'#ffbd50','#ff6840','#ce3422'),'#b14923',2.6);
@@ -111,6 +114,7 @@ function face(pose){
   if(k===2){
     horn(-66,-59,-.34,.99);horn(59,-61,.21,.9)
   }
+  if(k===3){beak(pose);return}
   at(3,-open*2);
   // A soft muzzle mixes the skin colour into the vanilla chin.
   const pad='M-66 37 C-64 10 -35 4 -7 5 Q6 3 22 5 C55 3 85 11 85 38 C84 65 52 83 9 83 Q-53 83 -66 48Z';
@@ -124,12 +128,17 @@ function face(pose){
   grin(pose,39,k===1?45:k===0?36:39);
   end();
   if(k===0){leaf(-83,-52,.98,-2.16);flower(-86,-56,1.58,.22+joy*.7,'#ff8369')}
-  if(k===4)flower(-49,-81,1.16,.5,'#ff9b25');
+  if(k===4){
+    leaf(-13,-90,1.1,-.28+joy*.24);leaf(-6,-91,.85,-1.69);
+    shape('M-54 -84 Q-54 -126 -11 -125 Q33 -128 50 -92 L19 -95 L4 -79 L-16 -96 L-34 -80Z',
+      grad(-122,-86,'#fffdf2','#ffe8b9','#eac283'),'#874128',3);
+    oval(-9,-115,9,7,'#88bd4d');oval(28,-105,6,6,'#88bd4d')
+  }
 }
 function tail(p,k,wag){
   at(-47,-88,wag);
   const tip='M12 38 C-58 52 -146 22 -154 -47 C-155 -58 -145 -59 -139 -50 Q-99 -3 -12 -36Z';
-  if(k===1||k===4){
+  if(k===1){
     for(let i=0;i<4;i++){
       at(-116+25*i,-28+3*sin(i),-.75+i*.16,.58+.12*i);
       shape('M-16 2 Q-19 -21 -7 -28 Q3 -32 18 2L8 16Z',grad(-28,3,'#ffb345','#f05831'),'#ae4528',3);end()
@@ -144,7 +153,13 @@ function leg(p,x,y,r,far,big){
   at(x,y,r,big?1.12:.9,1);
   const form='M-33 -69 Q-34 -103 0 -105 Q34 -104 30 -66 L26 -28 Q50 -17 43 -2 Q40 4 -23 2 Q-39 1 -36 -15Z';
   shape(form,linear(-33,-39,40,-23,far?p[3]:p[2],far?p[2]:p[1],far?p[3]:p[2],p[3]),p[4],2.6);
-  if(!far)oval(-5,-52,25,27,ball(-2,-49,26,p[0]+'64',p[0]+'00'));
+  if(!far){
+    oval(-5,-52,25,27,ball(-2,-49,26,p[0]+'64',p[0]+'00'));
+    stroke('M-30 -64 Q-31 -86 -17 -95',p[0]+'9d',4);
+    for(const [x,y,a] of [[-21,-67,4],[-14,-75,6],[-8,-63,3]])
+      oval(x,y,a,a*.82,p[5]+'73',-.2);
+    curve(-23,-24,-11,-20,1,-23,p[4]+'44',2)
+  }
   for(let i=0;i<3;i++){
     at(1+i*14,-2+sin(i)*1.3,0,1-.08*i);
     shape('M-8 0C-8 -18 7 -16 8 -1Q3 2 -8 0',grad(-13,1,warmWhite,p[7]),p[4]+'aa',1.5);
@@ -179,6 +194,9 @@ function longNeck(p,x,y){
   bib.moveTo(-1,-55);bib.bezierCurveTo(39,-129,x-31,y+60,x+5,y+22);bib.lineTo(x+33,y+1);
   bib.bezierCurveTo(x+45,y+78,84,-98,50,-61);bib.quadraticCurveTo(26,-32,-1,-55);
   shape(bib,grad(y,-37,p[7],p[6],p[6],p[7]));
+  c.save();c.clip(bib);
+  for(let i=0;i<6;i++)curve(-20,y+94+16*i,32,y+118+16*i,81,y+98+16*i,'#d99b4452',2);
+  end();
 }
 
 
@@ -207,7 +225,7 @@ function poseFor(d){
   let bob=0,bend=0,tilt=0,foot=0,jump=0,dx=0,dy=0,wag=0,wave=0,squish=0;
   let joy=0,open=.06,surprise=0;
   if(m&&age>=0&&!sleeping){
-    const t=age, power=(k===0?.85:k===2?.94:1)*(m.direct?1:1.04);
+    const t=age, power=(k===0?.85:k===2?.94:k===3?.58:k===4?1.26:1)*(m.direct?1:1.04);
     const pop=arch(t/.33),pre=arch(t/.14);
     joy=arch(t/.65);surprise=pop;
     if(dance){
@@ -234,9 +252,9 @@ function poseFor(d){
       wave=1.95*dip;wag=.52*dip;open=.15+dip*.8;squish=.13*dip;foot=23*dip;
     }
   }
-  if(age>1.3)open=[.16,.36,.065,.22,.38][k]+.035*breath;
+  if(age>1.3&&(!dance||age>a.length))open=[.16,.36,.065,.22,.38][k]+.035*breath;
   const ground=sin(phase+time*2)*f;
-  const action=clamp(f),low=nap*(k===0?103:k===1?52:24);
+  const low=nap*(k===0?103:k===1?52:24);
   const hx=homeX[k]+twist*4+bend*f*.62+dx*f*(k===0?.64:.3);
   const hy=homeY[k]+breath*4+low+bob*f+dy*f*(k===0?.39:.18);
   const cx=(bend*.55+dx*(k===0?.19:.42))*f+ground*2.7;
@@ -261,9 +279,11 @@ function shade(d){
 }
 function puppet(d){
   const k=d.id,po=d.pose,{p,dir,hx,hy,cx,cy,sx,sy,foot,wave,tilt,wag}=po;
+  if(k===3){flyer(d);return}
   at(d.x,d.y,0,d.s*dir,d.s);
   at(cx,cy-5,0,sx,sy);
   tail(p,k,wag);
+  if(k===4)plates(p,wag);
   const tallBody=k===1;
   leg(p,tallBody?38:-69,-4+min(0,foot),.035,true,tallBody);
   if(!tallBody)leg(p,61,-4+min(0,foot),.08,true,false);
@@ -281,6 +301,7 @@ function puppet(d){
 function hitPuppet(d,x,y){
   const po=d.pose,dx=(x-d.x)/d.s*d.dir,dy=(y-d.y)/d.s;
   if(!po)return false;
+  if(d.id===3&&abs(dx)<202&&abs(dy+112)<67)return true;
   return ((po.px-x)/(d.s*123))**2+((po.py-y)/(d.s*121))**2<1 ||
     ((dx-po.cx+9)/119)**2+((dy-po.cy+91)/106)**2<1 ||
     (d.id===0&&abs(dx-23)<51&&dy>-293&&dy<-65)||

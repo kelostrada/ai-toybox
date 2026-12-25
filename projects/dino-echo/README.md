@@ -7,3 +7,9 @@ Tap a dinosaur or draw a shape anywhere. Pause to hear and see the answer. The t
 The editable code lives in `src/`. Run `node build.mjs` here after editing to write the standalone page and a versioned script to `public/dino-echo/`. The builder only needs Node. The two illustrations are documented in [ART.md](ART.md). The caption font is Baloo 2 from Fontsource, distributed under the [SIL Open Font License](../../public/dino-echo/fonts/OFL.txt).
 
 For local checks, run `npm ci`, `npx playwright install chromium webkit` and `npm test`. Use `WEBKIT=1 npm test` for WebKit or set `SITE` to test a hosted page. The audio test samples Web Audio output and silences the test browser. `node tests/look.mjs 840 480 cover play` saves gameplay captures in the ignored node_modules/.shots directory.
+
+## The flower dance
+
+Touch a speckled egg to welcome a new dancer. After eight moves, pause and watch the whole valley copy them. Tap the flower to perform the current eight moves together again, or tap the tracks for the shorter version. You can keep playing during the show. Your new phrase gets its own echo afterwards.
+
+Run `node tests/encore.mjs` to play through both eggs, the eight-move finale and the encore. Add a width and height to capture those states, for example `node tests/encore.mjs 390 844`.
