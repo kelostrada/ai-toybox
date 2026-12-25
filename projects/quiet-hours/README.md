@@ -1,12 +1,14 @@
 # Quiet hours
 
-[Open the house](https://api.kelostrada.pl/ai/quiet-hours/). It is the longest night of the year and you forgot your keys. Throw snowballs at the windows of a sleeping apartment house: everyone you wake joins in, in time and in tune with everybody else, until all twenty-four are up and the sun rises.
+[Open the house](https://api.kelostrada.pl/ai/quiet-hours/). It is the longest night of the year and you forgot your keys. Throw snowballs at the windows of a sleeping apartment house: everyone you wake joins in, in time and in tune with everybody else, until all twenty-four are up and somebody comes down to open the door.
 
-Click a window to throw at it, click again to let them sleep. The wheel, a pinch or <kbd>Z</kbd> leans in, <kbd>Esc</kbd> steps back, and <kbd>M</kbd> turns the sound off.
+It is a toy for small children, so everything answers when it is touched. Tap a window to wake whoever lives there, and tap again to see something silly happen to them. Tap the moon, the snowman, the bench, the sled, the tree, the drainpipe and the front door. Tap whatever falls out of the presents, and one of the two girls in the street comes to eat it, hug it, drum on it or ride on it. Keep a finger on a window to say good night.
+
+A pinch, the wheel or <kbd>Z</kbd> leans in, <kbd>Esc</kbd> steps back, <kbd>S</kbd> brings a surprise and <kbd>M</kbd> turns the sound off. The house speaks English and Polish. It picks the browser's language, and `?lang=pl` or `?lang=en` picks for you.
 
 ## Run locally
 
-The published files are the source. There is nothing to build, and [public/quiet-hours/index.html](../../public/quiet-hours/index.html) also works when you open it straight from the folder. Or, from the repository root:
+There is nothing to build, but the pictures only load from a web server. From the repository root:
 
 ```sh
 python3 -m http.server 8000 --bind 127.0.0.1 --directory public
@@ -16,34 +18,37 @@ and visit [localhost:8000/quiet-hours/](http://localhost:8000/quiet-hours/).
 
 ## Edit the house
 
-[public/quiet-hours/](../../public/quiet-hours/) holds the page, its sharing picture and seventeen plain scripts. They share `window.QH`, and `index.html` loads them in the order they need.
+[public/quiet-hours/](../../public/quiet-hours/) holds the page, its scripts and the finished pictures. The scripts are plain JavaScript and are their own source, except `flats.js` and `art-index.js`, which [art/](art/) writes. They share `window.QH`, and `index.html` loads them in the order they need.
 
 | Files in `js/` | What they do |
 | --- | --- |
 | `score.js` | The music: harmony, the tune, and what each of the 24 residents plays. Plain arithmetic, no sound. |
-| `synth.js`, `kitchen.js` | Every sound, worked out from scratch. `kitchen.js` runs `synth.js` in a worker. |
+| `synth.js`, `fx.js`, `kitchen.js` | Every instrument and every noise, worked out from scratch. `kitchen.js` runs the other two in a worker. |
 | `engine.js` | Hands the sounds to the loudspeaker on time, and muffles them behind closed windows. |
-| `reader.js` | Tells a drawing what its resident has just played and what comes next. |
-| `cast.js` | Names, captions and curtains. |
-| `rooms-1.js`, `rooms-2.js`, `rooms-3.js` | The 24 rooms and the people in them, drawn with the cut-paper kit in `puppet.js`. |
-| `house.js`, `sky.js`, `street.js` | The building, the weather, and everything outdoors that moves. |
-| `windows.js`, `stage.js` | One window; and the camera, the light and the order things are painted in. |
-| `together.js` | Company in the street (see below). |
-| `main.js` | Input, captions and the course of the night. Start here. |
+| `reader.js` | Tells a picture what its resident has just played and what comes next. |
+| `cast.js` | Every name and caption, in both languages. |
+| `plan.js` | Where everything stands, for a wide and a tall window. |
+| `gl.js`, `art.js`, `art-index.js` | The WebGL 2 renderer, and which picture is where on which sheet. |
+| `flats.js`, `windows.js` | Which pose every resident is in, and one window with its curtain. |
+| `silly.js` | The skits: people who blow up like a balloon, turn into a duck or dance the conga. |
+| `stage.js`, `sky.js`, `bits.js`, `puppet.js` | The camera, the light and the order things are painted in; the sky and the snow; small things drawn by hand. |
+| `street.js`, `props.js`, `treats.js`, `visitors.js`, `play.js` | The two girls, everything that can be touched, what they do with the toys, and who comes by. |
+| `main.js` | Fingers, captions and the course of the night. Start here. |
 
 A few ideas hold it together:
 
 - **The music is a function of the clock.** A bar lasts four seconds, and the time of day says which bar it is. Two people who open the page at the same moment hear the same bar. Chance comes from a hash of the bar number, so it is the same chance for everybody.
-- **The drawings never guess.** Sound and picture read the same list of events, so a hammer lands when its note does.
-- **The house is painted once, in daylight.** Each lamp adds to a coarse grid of light that is multiplied over the paint. That is how an amber window warms the snow on the sill next door.
+- **The pictures never guess.** Sound and picture read the same list of events, so a hammer lands when its note does.
+- **The house was photographed once in daylight, and once more for every lamp.** The night is the first picture in blue plus all the others, each as bright as its lamp happens to be. That is how an amber window warms the snow on the sill next door.
+- **Every flat is a miniature stage.** One picture shows it at rest, and small patches laid over it show every other pose. [art/README.md](art/README.md) tells how they are made.
 
-In the browser console, `QH.debug` gives you the stage, the street, the score and the sound engine. `QH.debug.ring()` wakes the whole house, and once everybody is up `QH.debug.shift = 20` skips twenty seconds of the sunrise.
+In the browser console, `QH.debug.ring()` wakes the whole house and `QH.debug.prank('piano', 'balloon')` plays one skit in one flat (`QH.SUITS` lists them). `?awake=all` starts with everybody up except Milo in his blanket tent, on the right of the second floor. Wake him, and the end of the night begins.
 
-The live site's cache may keep the scripts for four hours. If you deploy a change, add or raise a `?v=` on the changed files in `index.html`, or visitors will get old and new scripts mixed.
+After any change to the published files, run `node projects/quiet-hours/tools/stamp.mjs`. Caches keep scripts and pictures for hours, so `index.html` asks for them by an address that changes with their contents.
 
 ## In this folder
 
-Made with Node 24. The first three need no packages.
+Made with Node 20 or newer. The first three need no packages.
 
 ```sh
 node --test projects/quiet-hours/test/score.mjs   # everybody has a part, the same bar is the same music, hardly anything clashes
@@ -54,18 +59,19 @@ node projects/quiet-hours/tools/balance.mjs       # how loud each flat is on its
 The others open the page in Google Chrome. Install the driver once with `npm install --no-save playwright-core`, in this folder.
 
 ```sh
-node projects/quiet-hours/test/browser.mjs        # presses everything; add --night to stay until morning
+node projects/quiet-hours/test/browser.mjs        # plays with it; add --skits, --play 3 or --night for more
 node projects/quiet-hours/tools/card.mjs          # the sharing picture
-node projects/quiet-hours/tools/film.mjs          # a film of the real page with its real sound, frame by frame (needs ffmpeg)
 ```
 
-`QH_BROWSER=webkit` runs the browser test in Safari's engine, after `npx playwright-core install webkit`.
+`QH_BROWSER=webkit` runs the browser test in Safari's engine, after `npx playwright-core install webkit`. `QH_URL=<address>` runs it against a page on the web.
+
+[art/](art/) is the workshop: the puppets, the rooms and the house as Python for Blender, and the scripts that turn the renders into the sheets in `public/quiet-hours/art/`.
 
 ## Known gaps
 
-- `together.js` and the `<claude-…>` tags in the page let visitors see each other in the street when the page runs as an artifact on claude.ai. Anywhere else there is no such room, so you have the street to yourself.
+- It needs WebGL 2, and says so if there is none.
 - It has been tried in Chrome and in Safari's engine, but not in Firefox.
 
 ## Sources and licences
 
-There are no recordings, pictures or libraries from anybody else in here. The page asks Google Fonts for two typefaces, both under the [SIL Open Font License](https://openfontlicense.org/): [Sofia Sans Condensed](https://github.com/lettersoup/Sofia-Sans) by the Sofia Sans Project Authors, and [Sorts Mill Goudy](https://fonts.google.com/specimen/Sorts+Mill+Goudy) by Barry Schwartz. Without a connection it falls back to the fonts on your computer.
+There are no recordings, pictures or libraries from anybody else in here. The two typefaces are subsets of [Sofia Sans Condensed](https://github.com/lettersoup/Sofia-Sans) by the Sofia Sans Project Authors and [Sorts Mill Goudy](https://fonts.google.com/specimen/Sorts+Mill+Goudy) by Barry Schwartz, both under the [SIL Open Font License](../../public/quiet-hours/fonts/OFL.txt).

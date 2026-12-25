@@ -1,6 +1,6 @@
 /* Quiet Hours: the kitchen. A worker that cooks sounds to order, so the
    drawing never has to wait for a cello. */
-importScripts('score.js', 'synth.js');
+importScripts('score.js' + self.location.search, 'synth.js' + self.location.search, 'fx.js' + self.location.search);
 self.onmessage = (m) => {
   const { key, sr, e, loop } = m.data;
   if (loop) {

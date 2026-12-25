@@ -1,0 +1,12 @@
+# Renders, and whatever the texture scripts can print again. The few printed pictures no script makes are kept.
+out/
+final/
+fonts/
+node_modules
+.blender
+tex/*
+!tex/*.jpg
+!tex/bass-word-*.png
+!tex/gramophone-*.png
+!tex/morse-word-*.png
+!tex/plants-*.png

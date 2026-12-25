@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const js = new URL('../../../public/quiet-hours/js/', import.meta.url);
 
-require(fileURLToPath(new URL('score.js', js)));
-export const QH = require(fileURLToPath(new URL('synth.js', js)));
+globalThis.QH = {};
+for (const file of ['score.js', 'synth.js', 'fx.js']) require(fileURLToPath(new URL(file, js)));
+export const { QH } = globalThis;
 
 export const RATE = 48000;
 

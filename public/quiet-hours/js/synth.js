@@ -1461,5 +1461,6 @@
   }
 
   QH.synth = { SOUNDS, LOOPS, LEVEL, HALF, courtyard, soundKey, makeSound, mtof, rng };
+  QH.synth.kit = { TAU, SIZE, clamp, biquad, buf, norm, fadeEnd, modal, burst, table, hump, vowel, line, tiles, hit };
   if (typeof module !== 'undefined') module.exports = QH;
 })(typeof window !== 'undefined' ? window : globalThis);

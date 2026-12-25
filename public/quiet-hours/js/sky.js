@@ -1,285 +1,414 @@
 /* Quiet Hours: the sky, the town behind, and the snow in front.
 
    `dawn` runs from 0 (the longest night of the year) to 1 (the morning after).
-   The moon is the real one: whatever phase it is in outside, it is in here. */
+   The moon is the real one: whatever phase it is in outside, it is in here. It
+   also has a face, which the one outside keeps to itself. */
 (function (root) {
   'use strict';
   const QH = root.QH,
     P = QH.P,
-    h = QH.hash;
+    h = QH.hash,
+    lin = QH.lin;
   const { lerp, clamp, ease, TAU } = P;
-  const { sin, cos, PI, floor, abs, max, min } = Math;
+  const { sin, cos, PI, floor, abs, max, min, exp, hypot, pow, round } = Math;
 
-  /* ---------- colour through the night ---------- */
-
-  const rgb = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
-  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-  const css = (c, a) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a === undefined ? 1 : a})`;
-  // Colours at a few moments, blended between.
-  const track = (...stops) => {
-    const s = stops.map(([t, col]) => [t, rgb(col)]);
+  // Linear colours at a few moments, blended between.
+  const tone = (...stops) => {
+    const s = stops.map(([t, col]) => [t, lin(col)]);
     return (d) => {
-      for (let i = 1; i < s.length; i++) if (d <= s[i][0]) return mix(s[i - 1][1], s[i][1], clamp((d - s[i - 1][0]) / (s[i][0] - s[i - 1][0]), 0, 1));
+      for (let i = 1; i < s.length; i++)
+        if (d <= s[i][0]) {
+          const k = clamp((d - s[i - 1][0]) / (s[i][0] - s[i - 1][0]), 0, 1);
+          return [0, 1, 2].map((j) => lerp(s[i - 1][1][j], s[i][1][j], k));
+        }
       return s[s.length - 1][1];
     };
   };
-  QH.tone = { rgb, mix, css, track };
-
   const SKY = [
-    track([0, '#0d1738'], [0.25, '#17204e'], [0.55, '#3d4a86'], [1, '#86b2dc']),
-    track([0, '#1a2858'], [0.25, '#35366f'], [0.55, '#8d6f9f'], [1, '#b4d0e6']),
-    track([0, '#34407c'], [0.25, '#79527f'], [0.55, '#e59a92'], [1, '#f0dccb']),
-    track([0, '#635f95'], [0.25, '#c4737a'], [0.55, '#fbc48c'], [1, '#fdeac8'])
+    tone([0, '#0b1536'], [0.25, '#17204e'], [0.55, '#3d4a86'], [1, '#7fb0de']),
+    tone([0, '#182657'], [0.25, '#35366f'], [0.55, '#8d6f9f'], [1, '#aed0ea']),
+    tone([0, '#303d7c'], [0.25, '#79527f'], [0.55, '#e59a92'], [1, '#f0e0d0']),
+    tone([0, '#575a98'], [0.25, '#c4737a'], [0.55, '#fbc48c'], [1, '#fdeed0'])
   ];
-  const FAR = track([0, '#2b3870'], [0.25, '#5a4a78'], [0.55, '#b98aa0'], [1, '#c4c3d8']);
-  const NEAR = track([0, '#1c2856'], [0.25, '#3f3866'], [0.55, '#8d6a90'], [1, '#a3a3c2']);
-  const ROOFSNOW = track([0, '#4d5e9c'], [0.25, '#8f7398'], [0.55, '#fbd6c4'], [1, '#ffffff']);
-  const CLOUD = track([0, '#3a4475'], [0.25, '#94607f'], [0.55, '#ffc0a4'], [1, '#ffffff']);
-
-  /* ---------- the moon ---------- */
+  // what the light far away does to things that are far away
+  const FAR = tone([0, '#5a6cab'], [0.25, '#8a6c98'], [0.55, '#e0a8a4'], [1, '#f6f2ee']);
+  const CLOUD = tone([0, '#6a7ab4'], [0.25, '#b07f97'], [0.55, '#ffc8ac'], [1, '#ffffff']);
+  const LAMPLIT = [1.5, 0.95, 0.42];
 
   // 0 is new, 0.5 is full. Good to a few hours, which is good enough for a window.
   QH.moonPhase = function (ms) {
     const days = (ms - Date.UTC(2000, 0, 6, 18, 14)) / 86400000;
     return (((days / 29.530588853) % 1) + 1) % 1;
   };
-  function drawMoon(c, x, y, r, phase, a) {
-    if (a <= 0) return;
-    c.save();
-    c.globalAlpha *= a;
-    c.translate(x, y);
-    c.rotate(-0.32);
-    const g = c.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 5.4);
-    g.addColorStop(0, 'rgba(226,232,255,.36)');
-    g.addColorStop(0.24, 'rgba(180,196,255,.13)');
-    g.addColorStop(1, 'rgba(160,180,255,0)');
-    c.fillStyle = g;
-    c.fillRect(-r * 6, -r * 6, r * 12, r * 12);
-    P.circ(c, 0, 0, r, 'rgba(70,84,138,.55)');
-    // the lit part: half a disc, and half an ellipse added or taken away
-    const lit = (1 - cos(phase * TAU)) / 2,
+  // The dark part of the moon, as a picture to lay over it.
+  function shade(phase) {
+    const k = document.createElement('canvas'),
+      S = 256,
+      r = S / 2 - 2;
+    k.width = k.height = S;
+    const c = k.getContext('2d'),
       side = phase < 0.5 ? 1 : -1,
-      k = cos(phase * TAU);
+      q = cos(phase * TAU);
+    c.translate(S / 2, S / 2);
+    c.filter = 'blur(3px)';
+    c.fillStyle = '#fff';
     c.beginPath();
-    c.arc(0, 0, r, -PI / 2, PI / 2, side < 0);
-    c.ellipse(0, 0, max(0.001, abs(k) * r), r, 0, PI / 2, -PI / 2, k > 0 === side > 0);
+    c.arc(0, 0, r, -PI / 2, PI / 2, side > 0);
+    c.ellipse(0, 0, max(0.001, abs(q) * r), r, 0, PI / 2, -PI / 2, q > 0 !== side > 0);
     c.closePath();
-    if (lit > 0.01) {
-      c.fillStyle = '#fbf3dc';
-      c.fill();
-      c.clip();
-      for (const [u, v, s, q] of [
-        [-0.34, -0.3, 0.3, 0.1],
-        [0.16, -0.42, 0.2, 0.1],
-        [0.3, 0.02, 0.27, 0.08],
-        [-0.2, 0.3, 0.2, 0.09],
-        [0.3, 0.52, 0.13, 0.1],
-        [-0.58, 0.1, 0.12, 0.09],
-        [-0.02, -0.04, 0.12, 0.07]
-      ])
-        P.circ(c, u * r, v * r, s * r, `rgba(120,116,150,${q * 1.7})`);
-      P.circ(c, 0.12 * r, 0.7 * r, 0.05 * r, '#fffdf2');
-    }
-    c.restore();
+    c.fill();
+    c.filter = 'none';
+    c.globalCompositeOperation = 'destination-in';
+    c.beginPath();
+    c.arc(0, 0, r, 0, TAU);
+    c.fill();
+    return k;
   }
-
-  /* ---------- the town ---------- */
-
-  function building(c, x, w, t, kind, col, snow, seed, light) {
-    P.rect(c, x, -t, w, t + 6, col);
-    const y = -t;
-    if (kind === 0) {
-      P.poly(c, [x - 4, y, x + w / 2, y - w * 0.42, x + w + 4, y], col);
-      P.path(c, [x - 4, y - 1, x + w / 2, y - w * 0.42 - 1, x + w + 4, y - 1], 5, snow);
-    } else if (kind === 1) {
-      P.poly(c, [x - 2, y, x + 9, y - 30, x + w - 9, y - 30, x + w + 2, y], col);
-      P.seg(c, x + 8, y - 31, x + w - 8, y - 31, 5, snow);
-    } else if (kind === 2) {
-      P.rect(c, x - 3, y - 4, w + 6, 6, col);
-      P.seg(c, x - 1, y - 5, x + w + 1, y - 5, 5, snow);
-      P.rect(c, x + w * 0.62, y - 26, 12, 24, col);
-      P.seg(c, x + w * 0.62, y - 26, x + w * 0.62 + 12, y - 26, 4, snow);
-    } else if (kind === 3) {
-      // a church, a bit fat
-      const m = x + w / 2;
-      P.rect(c, m - 13, y - 74, 26, 80, col);
-      P.poly(c, [m - 17, y - 72, m, y - 150, m + 17, y - 72], col);
-      P.path(c, [m - 15, y - 78, m, y - 148], 3.4, snow);
-      P.seg(c, m, y - 150, m, y - 166, 2, col);
-      P.seg(c, m - 5, y - 160, m + 5, y - 160, 2, col);
-      P.poly(c, [x - 4, y, x + w / 2, y - 26, x + w + 4, y], col);
-      P.path(c, [x - 4, y - 1, m - 14, y - 22], 4, snow);
-      P.path(c, [x + w + 4, y - 1, m + 14, y - 22], 4, snow);
-      if (light > 0) P.circ(c, m, y - 58, 6.4, `rgba(255,220,150,${light})`);
-    } else {
-      // a gasometer
-      for (let i = 0; i <= 5; i++) P.seg(c, x + (w * i) / 5, y - 40, x + (w * i) / 5, y, 1.6, col);
-      P.seg(c, x, y - 40, x + w, y - 40, 2.4, col);
-      P.seg(c, x, y - 20, x + w, y - 20, 1.2, col);
-      P.seg(c, x + 1, y - 42, x + w - 1, y - 42, 2.4, snow);
-      P.seg(c, x + 1, y - 1, x + w - 1, y - 1, 5, snow);
-    }
-    // somebody else who cannot sleep
-    if (light > 0)
-      for (let i = 0; i < 3; i++)
-        if (h(seed, i, 7) < 0.3) {
-          const u = x + 8 + h(seed, i, 8) * (w - 24),
-            v = y + 16 + floor(h(seed, i, 9) * (t / 30)) * 24;
-          P.rect(c, u, v, 8, 11, `rgba(255,206,122,${light * 0.9})`);
-        }
-  }
-  function town(c, x0, x1, d) {
-    const light = clamp(1 - d * 2.6, 0, 1),
-      far = css(FAR(d)),
-      near = css(NEAR(d)),
-      snow = css(ROOFSNOW(d)),
-      snow2 = css(mix(ROOFSNOW(d), FAR(d), 0.45));
-    const from = floor(x0 / 104) - 1,
-      to = Math.ceil(x1 / 104) + 1;
-    for (let i = from; i <= to; i++) {
-      const w = 70 + 60 * h(i, 1, 20),
-        t = 250 + 150 * h(i, 2, 20),
-        k = i === -2 ? 3 : i === 15 ? 4 : floor(h(i, 3, 20) * 3);
-      building(c, i * 104 + 20 * h(i, 4, 20), w, t, k, far, snow2, i + 500, light * 0.7);
-    }
-    for (let i = from; i <= to; i++) {
-      const w = 80 + 50 * h(i, 1, 21),
-        t = 130 + 120 * h(i, 2, 21);
-      building(c, i * 104 + 40 * h(i, 4, 21) - 30, w, t, floor(h(i, 3, 21) * 3), near, snow, i + 900, light);
-    }
-  }
-
-  /* ---------- the picture ---------- */
 
   class Sky {
-    constructor() {
-      this.pic = document.createElement('canvas');
-      this.at = -1;
+    constructor(stage) {
+      this.stage = stage;
       this.stars = [];
+      this.phase = 0.5;
+      this.moon = { x: 0, y: 0, r: 40, face: 'sleep', until: 0, cap: 1, bob: -9, dx: 0, dy: 0 };
+      this.path = []; // stars that have been touched, in order
+      this.clouds = [
+        { p: 'cloud-a', x: 0.12, y: 0.3, v: 1, k: 1 },
+        { p: 'cloud-b', x: 0.55, y: 0.12, v: 0.7, k: 0.8 },
+        { p: 'cloud-c', x: 0.86, y: 0.36, v: 1.2, k: 0.9 },
+        { p: 'cloud-face-0', x: 0.93, y: 0.2, v: 0.5, k: 1, face: true, state: 0, until: 0, blow: -9 }
+      ];
+      this.windows = [];
+      this.bell = { hit: -99, v: 0 };
+      this.first = { x: 0, y: 0, r: 20, hit: -99, spin: 0, v: 0, at: [-99, -99] };
+      this.mill = { a: 0, v: 0.35 };
+      this.aurora = 0;
+      this.auroraWant = 0;
+      this.night = null;
     }
-    // The view at rest: `rest` is the camera that shows the whole house.
-    resize(vw, vh, px, rest, L) {
+    forget() {
+      this.night = null;
+    }
+    // Everything here is measured in pixels of the page, as seen when nobody leans in.
+    resize() {
+      const { vw, vh, rest, L } = this.stage;
       this.vw = vw;
       this.vh = vh;
-      this.px = px;
       this.rest = rest;
       this.L = L;
-      this.pic.width = Math.ceil(vw * px);
-      this.pic.height = Math.ceil(vh * px);
-      this.at = -1;
-      const n = Math.round((vw * vh) / 5200);
+      const n = min(420, round((vw * vh) / 4200));
       this.stars = [];
       for (let i = 0; i < n; i++) {
-        const y = Math.pow(h(i, 2, 31), 1.35);
-        this.stars.push([
-          h(i, 1, 31) * vw,
-          y * vh * 0.8,
-          0.45 + 1.05 * Math.pow(h(i, 3, 31), 4),
-          h(i, 4, 31) * 40,
-          (1 - y) * (0.45 + 0.55 * h(i, 5, 31))
-        ]);
+        const y = pow(h(i, 2, 31), 1.35),
+          big = pow(h(i, 3, 31), 4);
+        this.stars.push({
+          x: h(i, 1, 31) * vw,
+          y: y * vh * 0.8,
+          r: 0.7 + 1.25 * big,
+          k: h(i, 4, 31) * 40,
+          a: (1 - y * 0.8) * (0.4 + 0.6 * h(i, 5, 31)),
+          warm: h(i, 4, 31) > 0.75,
+          hit: -99
+        });
       }
+      this.path = [];
       const roomy = vw > vh,
-        top = rest.sy(-118);
-      this.moonR = clamp(min(vw, vh) * 0.043, 17, 40);
-      this.moon = roomy
-        ? [max(this.moonR * 2.2, rest.sx(-60) * 0.52), max(this.moonR * 2.6, vh * 0.17)]
-        : [vw * 0.83, max(this.moonR * 2.4, top * 0.46)];
-    }
-    paint(d) {
-      const { vw, vh, px, rest, L } = this,
-        c = this.pic.getContext('2d');
-      this.at = d;
-      c.setTransform(px, 0, 0, px, 0, 0);
-      const hor = rest.sy(L.GY),
-        g = c.createLinearGradient(0, 0, 0, hor);
-      [0, 0.42, 0.78, 1].forEach((q, i) => g.addColorStop(q, css(SKY[i](d))));
-      c.fillStyle = g;
-      c.fillRect(0, 0, vw, vh);
-      const sa = clamp(1 - d * 2.4, 0, 1);
-      if (sa > 0)
-        for (const [x, y, r, k, a] of this.stars) {
-          c.globalAlpha = a * sa * 0.75;
-          c.fillStyle = k > 30 ? '#ffe9c4' : '#dfe8ff';
-          c.fillRect(x - r / 2, y - r / 2, r, r);
-        }
-      c.globalAlpha = 1;
-      // long thin clouds, cut with the same scissors as everything else
-      const cl = CLOUD(d),
-        ca = lerp(0.34, 0.7, ease(d * 1.6));
-      for (let i = 0; i < 9; i++) {
-        const y = hor * (0.1 + 0.62 * h(i, 1, 44)),
-          w = vw * (0.12 + 0.2 * h(i, 2, 44)),
-          x = vw * (h(i, 3, 44) * 1.2 - 0.1),
-          t = 3 + 7 * h(i, 4, 44);
-        P.blob(
-          c,
-          [
-            x - w / 2,
-            y,
-            x - w * 0.22,
-            y - t,
-            x,
-            y - t * 0.5,
-            x + w * 0.2,
-            y - t * 1.4,
-            x + w / 2,
-            y,
-            x + w * 0.15,
-            y + t * 0.36,
-            x - w * 0.2,
-            y + t * 0.3
-          ],
-          css(cl, ca * (0.4 + 0.6 * h(i, 5, 44)))
-        );
+        top = rest.sy(-118),
+        m = this.moon;
+      m.r = clamp(min(vw, vh) * 0.062, 25, 62);
+      const free = rest.sx(-50);
+      if (roomy) {
+        m.r = min(m.r, max(24, free * 0.36));
+        m.x = max(m.r * 1.35, free * 0.5);
+        m.y = max(m.r * 2.2, vh * 0.17);
+      } else {
+        m.r = min(m.r, max(24, top * 0.33));
+        m.x = vw - m.r * 1.75;
+        // (the nightcap is as tall as the moon)
+        m.y = max(m.r * 2.2, top * 0.48);
       }
-      c.save();
-      c.translate(rest.sx(0), hor + 2);
-      c.scale(rest.z, rest.z);
-      town(c, rest.wx(0), rest.wx(vw), d);
-      c.restore();
-      // mist along the ground
-      const m = c.createLinearGradient(0, hor - 170 * rest.z, 0, hor);
-      m.addColorStop(0, css(SKY[3](d), 0));
-      m.addColorStop(1, css(SKY[3](d), 0.55));
-      c.fillStyle = m;
-      c.fillRect(0, hor - 170 * rest.z, vw, 170 * rest.z);
+      // The first star hangs on the other side.
+      const f = this.first,
+        gap = vw - rest.sx(L.W + 40);
+      f.r = roomy ? clamp(min(gap * 0.13, vh * 0.036), 13, 30) : clamp(top * 0.11, 12, 24);
+      f.x = roomy ? min(vw - f.r * 1.8, vw - gap * 0.5) : vw * 0.15;
+      f.y = roomy ? max(f.r * 2.4, vh * 0.2) : max(f.r * 2.4, top * 0.46);
+      this.phase = QH.moonPhase(Date.now());
+      this.town = this.streets();
+      this.night = null;
     }
-    draw(c, cam, d, t, sparkle) {
-      const { vw, vh, rest } = this;
-      if (abs(d - this.at) > 0.004 || (d !== this.at && (d === 0 || d === 1))) this.paint(d);
-      // the town is far away, so it moves less than the house does
-      const k = Math.pow(cam.z / rest.z, 0.3),
+    // The town, as far as one can see to either side: strips a and b in turn.
+    streets() {
+      const { box, L } = this.stage,
+        k = L.wide ? 1.32 : 1.2,
+        w = 1200 * k,
+        y = L.GY - 66,
+        x0 = L.W / 2 - w * (L.wide ? 1 : 0.86),
+        S = [];
+      for (let i = floor((box.x0 - x0) / w); x0 + i * w < box.x1; i++) S.push({ n: ((i % 2) + 2) % 2 ? 'b' : 'a', x: x0 + i * w, i });
+      return { k, w, y, S };
+    }
+    // Windows of the town that somebody has lit, by strip and number.
+    lit(key, i) {
+      const o = this.lights || (this.lights = new Map());
+      if (!o.has(key)) o.set(key, { on: h(i, key.length, 7) < 0.34 ? 1 : 0, hit: -99 });
+      return o.get(key);
+    }
+    // From the page to the sky: it moves less than the house does.
+    drift(cam) {
+      const { vw, vh, rest } = this,
+        k = pow(cam.z / rest.z, 0.3),
         ox = (cam.x - rest.x) * rest.z * 0.22 * k,
-        oy = (cam.y - rest.y) * rest.z * 0.22 * k;
-      const lim = (o, s) => clamp(o, -(s * k - s) / 2, (s * k - s) / 2);
-      c.save();
-      c.translate(vw / 2 - lim(ox, vw), vh / 2 - lim(oy, vh));
-      c.scale(k, k);
-      c.translate(-vw / 2, -vh / 2);
-      c.drawImage(this.pic, 0, 0, vw, vh);
+        oy = (cam.y - rest.y) * rest.z * 0.22 * k,
+        lim = (o, s) => clamp(o, -(s * k - s) / 2, (s * k - s) / 2);
+      return { k, x: vw / 2 - lim(ox, vw) - (vw / 2) * k, y: vh / 2 - lim(oy, vh) - (vh / 2) * k };
+    }
+    at(sx, sy) {
+      const d = this.drift(this.stage.cam);
+      return [(sx - d.x) / d.k, (sy - d.y) / d.k];
+    }
+
+    draw(g, art, cam, d, t) {
+      const { vw, vh, rest, L } = this,
+        dpr = this.stage.dpr,
+        q = this.drift(cam),
+        hor = rest.sy(L.GY),
+        dt = min(0.1, t - (this.last || t));
+      this.last = t;
+      g.view(dpr * q.k, dpr * q.k, dpr * q.x, dpr * q.y);
+      const c = SKY.map((f) => f(d)),
+        wash = this.stage.wash,
+        y = [-40, hor * 0.42, hor * 0.78, hor, vh + 60];
+      for (const p of c) for (let i = 0; i < 3; i++) p[i] += wash[i] * 0.1;
+      for (let i = 0; i < 4; i++) g.fade(-60, y[i], vw + 120, y[i + 1] - y[i] + 0.5, c[i], 1, c[min(3, i + 1)], 1);
       const sa = clamp(1 - d * 2.4, 0, 1);
-      if (sa > 0) {
-        c.fillStyle = '#f4f7ff';
-        for (let i = 0; i < this.stars.length; i += 6) {
-          const [x, y, r, q, a] = this.stars[i],
-            tw = 0.5 + 0.5 * sin(t * (0.7 + (q % 7) * 0.22) + q);
-          const z = r * (0.8 + 0.7 * tw + (sparkle || 0) * (i % 12 ? 0 : 1.4));
-          c.globalAlpha = sa * a * (0.25 + 0.75 * tw);
-          c.fillRect(x - z / 2, y - z / 2, z, z);
-          if (sparkle > 0.2 && i % 12 === 0) {
-            c.globalAlpha = sa * a * sparkle * 0.8;
-            c.fillRect(x - z * 1.8, y - 0.3, z * 3.6, 0.6);
-            c.fillRect(x - 0.3, y - z * 1.8, 0.6, z * 3.6);
-          }
+      if (this.aurora > 0.003) this.lights3(g, t, this.aurora * sa);
+      if (sa > 0) this.drawStars(g, t, sa);
+      this.drawMoon(g, art, t, d);
+      this.drawFirst(g, art, t, dt, d);
+      this.drawClouds(g, art, t, dt, d);
+      // the town stands in the house's units
+      g.push();
+      g.move(rest.sx(0), rest.sy(0));
+      g.scale(rest.z, rest.z);
+      this.drawTown(g, art, t, dt, d);
+      g.pop();
+    }
+
+    drawStars(g, t, sa) {
+      const sparkle = this.stage.sparkle || 0,
+        cool = [0.75, 0.85, 1.15],
+        warm = [1.15, 0.9, 0.55];
+      this.stars.forEach((s, i) => {
+        const tw = 0.5 + 0.5 * sin(t * (0.7 + (s.k % 7) * 0.22) + s.k),
+          e = t - s.hit,
+          pop = e >= 0 && e < 3 ? exp(-e * 1.4) : 0,
+          held = s.held ? 0.8 : 0,
+          a = sa * s.a * (0.35 + 0.65 * tw) + held + pop * 1.6 + (i % 9 ? 0 : sparkle * 0.7),
+          c = s.warm ? warm : cool,
+          r = s.r * (1 + 1.6 * pop + held);
+        g.glow(s.x, s.y, r * 1.9, c, min(2, a * 1.1));
+        if (s.r > 1.5 || pop > 0.02 || held || (sparkle > 0.2 && i % 9 === 0)) {
+          const w = r * (7 + 10 * pop + sparkle * 5);
+          QH.bits.draw(g, 'spark', s.x, s.y, w, w, c, min(1.4, a * 0.6), { rot: pop * 1.5, add: 1 });
         }
-        c.globalAlpha = 1;
+      });
+      // lines between the stars that belong together
+      for (let i = 1; i < this.path.length; i++) {
+        const a = this.path[i - 1],
+          b = this.path[i],
+          k = ease(clamp((t - b.hit) / 0.35, 0, 1)),
+          fade = this.pathEnd ? clamp(1 - (t - this.pathEnd) / 2.4, 0, 1) : 1;
+        g.line(a.x, a.y, lerp(a.x, b.x, k), lerp(a.y, b.y, k), 2.4, [0.8, 0.9, 1.3], 0.5 * fade * sa, 1);
       }
-      drawMoon(c, this.moon[0], this.moon[1] + d * 30, this.moonR, this.phase === undefined ? 0.45 : this.phase, clamp(1 - d * 0.9, 0.12, 1));
-      c.restore();
+      if (this.pathEnd && t - this.pathEnd > 2.4) {
+        for (const s of this.path) s.held = 0;
+        this.path = [];
+        this.pathEnd = 0;
+      }
+    }
+
+    // Curtains of green and violet, hung from nowhere.
+    lights3(g, t, v) {
+      const { vw, vh } = this,
+        n = 46;
+      for (let b = 0; b < 3; b++) {
+        const Y = vh * (0.13 + 0.1 * b),
+          H = vh * (0.3 - 0.05 * b);
+        for (let i = 0; i < n; i++) {
+          const u = i / n,
+            q = u * 7 + b * 2.1 + t * (0.11 + b * 0.05),
+            x = u * vw * 1.1 - vw * 0.05 + sin(q * 1.3 + t * 0.2) * vw * 0.03,
+            y = Y + sin(q) * vh * 0.05 + sin(q * 2.7 + t * 0.3) * vh * 0.018,
+            a = v * (0.35 + 0.65 * pow(0.5 + 0.5 * sin(u * 23 + t * 0.9 + b), 2)) * sin(PI * clamp(u * 1.1, 0, 1)),
+            w = (vw / n) * 3.4,
+            lo = b === 1 ? [0.05, 0.5, 0.34] : [0.04, 0.62, 0.2],
+            hi = b === 2 ? [0.42, 0.08, 0.5] : [0.16, 0.12, 0.5];
+          // soft all round, tall, and brightest at the hem
+          g.quad(g.white.t, x - w / 2, y - H * 1.15, w, H * 1.4, 0, 0, 1, 1, hi, 0.3 * a, 3, 1);
+          g.quad(g.white.t, x - w / 2, y - H * 0.62, w, H * 0.8, 0, 0, 1, 1, lo, 0.42 * a, 3, 1);
+          g.quad(g.white.t, x - w * 0.4, y - H * 0.16, w * 0.8, H * 0.24, 0, 0, 1, 1, lo, 0.4 * a, 3, 1);
+        }
+      }
+    }
+
+    drawMoon(g, art, t, d) {
+      const m = this.moon,
+        a = clamp(1 - d * 0.9, 0.1, 1),
+        b = t - m.bob,
+        hop = b >= 0 && b < 1.4 ? sin(b * 9) * exp(-b * 3) : 0,
+        x = m.x + m.dx,
+        y = m.y + m.dy + d * 30 - hop * m.r * 0.16,
+        k = m.r / 48,
+        lit = (1 - cos(this.phase * TAU)) / 2;
+      g.glow(x, y, m.r * 5.6, [0.5, 0.58, 0.95], 0.2 * a * (0.35 + 0.65 * lit));
+      g.glow(x, y, m.r * 2.1, [0.85, 0.8, 0.7], 0.3 * a * (0.35 + 0.65 * lit));
+      // by day it is still there, only very pale
+      const p = clamp(d * 1.5 - 0.4, 0, 1),
+        c = [lerp(1.18, 1.0, p), lerp(1.12, 1.12, p), lerp(0.98, 1.9, p)],
+        o = { lit: 0, tint: c, sx: k * (1 + hop * 0.05), sy: k * (1 - hop * 0.05), rot: -0.14 + hop * 0.12, a: lerp(1, 0.5, p) };
+      if (!art.draw('moon-' + m.face, x, y, o)) QH.bits.draw(g, 'disc', x, y, m.r * 2.04, m.r * 2.04, c, 1, { rot: 0 });
+      if (lit < 0.97 && p < 1) {
+        // on a moonless night it keeps its face in the dark
+        if (!this.night) this.night = g.texture(shade(this.phase));
+        const r = m.r * 1.02;
+        g.push();
+        g.move(x, y);
+        g.turn(-0.32);
+        g.quad(this.night.t, -r, -r, r * 2, r * 2, 0, 0, 1, 1, SKY[0](d).map((v, i) => v * 1.5 + [0.004, 0.006, 0.02][i]), 0.8 * (1 - p), 0, 0);
+        g.pop();
+      }
+      if (m.cap > 0.01) art.draw('moon-cap', x, y - (1 - ease(m.cap)) * m.r * 5, { ...o, a: min(1, m.cap * 2) * o.a, rot: o.rot + (1 - m.cap) * 1.2 });
+    }
+    // A star of gold foil on a thread. Everybody looks for it on Christmas Eve.
+    drawFirst(g, art, t, dt, d) {
+      const f = this.first,
+        a = clamp(1 - d * 1.5, 0, 1),
+        e = t - f.hit,
+        kick = e >= 0 && e < 6 ? exp(-e * 0.8) : 0,
+        swing = 0.03 * sin(t * 0.83) + 0.2 * kick * sin(e * 3.3),
+        len = f.y + 90,
+        x = f.x + sin(swing) * len,
+        y = cos(swing) * len - 90 + 9 * kick * sin(e * 11),
+        k = f.r / 9;
+      f.at = [x, y];
+      f.v *= exp(-dt * 0.9);
+      f.spin += f.v * dt;
+      if (abs(f.v) < 1.2) f.spin += (round(f.spin / PI) * PI - f.spin) * (1 - exp(-dt * 3)); // it comes to rest facing us
+      if (a <= 0) return;
+      const tw = 0.5 + 0.5 * sin(t * 1.9),
+        w = f.r * (6.2 + 1.3 * tw + 7 * kick);
+      g.line(f.x, -90, x, y - f.r * 0.8, 1.1, [0.5, 0.55, 0.85], 0.55 * a, 0);
+      g.glow(x, y, f.r * (9 + 3 * kick), [1.1, 0.85, 0.55], (0.05 + 0.02 * tw + 0.12 * kick) * a);
+      g.glow(x, y, f.r * (3.2 + 2 * kick), [1.2, 0.92, 0.5], (0.12 + 0.06 * tw + 0.4 * kick) * a);
+      QH.bits.draw(g, 'spark', x, y, w, w, [1.4, 1.12, 0.6], (0.55 + 0.25 * tw + kick) * a, { rot: 0, add: 1 });
+      const c = cos(f.spin);
+      art.draw('foilstar-0', x, y, { lit: 0, tint: [1.55, 1.4, 1.05], a, sx: k * (abs(c) < 0.1 ? 0.1 : c), sy: k, rot: -swing });
+    }
+    overFirst(x, y) {
+      const f = this.first;
+      return this.stage.dawn < 0.6 && hypot(x - f.at[0], y - f.at[1]) < max(30, f.r * 1.7);
     }
     overMoon(x, y) {
-      return Math.hypot(x - this.moon[0], y - this.moon[1]) < this.moonR * 1.3;
+      const m = this.moon;
+      return hypot(x - m.x - m.dx, y - m.y - m.dy) < m.r * 1.25;
+    }
+
+    drawClouds(g, art, t, dt, d) {
+      const { vw, vh } = this,
+        s = clamp(min(vw, vh) / 900, 0.5, 1.25),
+        c = CLOUD(d),
+        w = this.stage.wash;
+      for (const q of this.clouds) {
+        const span = vw + 460 * s;
+        q.x = (q.x + (dt * 5.5 * q.v * s) / span) % 1;
+        const x = q.x * span - 230 * s,
+          y = q.y * vh * 0.62 + sin(t * 0.21 + q.v * 9) * 4,
+          p = q.face ? 'cloud-face-' + q.state : q.p,
+          b = t - (q.blow || -9),
+          puff = b > 0 && b < 1.2 ? sin((b / 1.2) * PI) * 0.12 : 0,
+          j = t - (q.hit || -9),
+          jig = j > 0 && j < 1.2 ? sin(j * 14) * exp(-j * 3.4) : 0;
+        q.at = [x, y, 62 * s * q.k];
+        art.draw(p, x, y + 18 * s * q.k, { lit: 0, tint: [c[0] + w[0] * 0.5, c[1] + w[1] * 0.5, c[2] + w[2] * 0.5], a: 0.94, sx: s * q.k * (1 + puff + jig * 0.06), sy: s * q.k * (1 + puff - jig * 0.06), rot: jig * 0.05 });
+      }
+    }
+    overCloud(x, y) {
+      return this.clouds.find((q) => q.at && abs(x - q.at[0]) < q.at[2] && abs(y - q.at[1]) < q.at[2] * 0.5);
+    }
+
+    drawTown(g, art, t, dt, d) {
+      const { k, y, S } = this.town,
+        c = FAR(d),
+        w = this.stage.wash,
+        tint = [c[0] + w[0] * 0.5, c[1] + w[1] * 0.5, c[2] + w[2] * 0.5],
+        dark = clamp(1 - d * 2.2, 0, 1);
+      this.panes = [];
+      this.mill.a += this.mill.v * dt;
+      this.mill.v += (0.35 - this.mill.v) * (1 - exp(-dt / 2.5));
+      for (const s of S) {
+        const n = 'town-' + s.n,
+          o = { lit: 0, tint, sx: k, sy: k };
+        if (!art.draw(n, s.x, y, o)) continue;
+        const p = art.info(n).pts || {};
+        if (p.mill) {
+          const X = s.x + p.mill[0] * k,
+            Y = y + p.mill[1] * k;
+          this.millAt = [X, Y];
+          art.draw('mill-sails', X, Y, { ...o, rot: this.mill.a });
+        }
+        if (p.bell) {
+          const X = s.x + p.bell[0] * k,
+            Y = y + p.bell[1] * k,
+            e = t - this.bell.hit;
+          this.bellAt = [X, Y];
+          art.draw('church-bell', X, Y, { ...o, rot: e < 9 ? 0.75 * sin(e * 4.2) * exp(-e * 0.42) : 0 });
+        }
+        for (let i = 0; p['w' + i]; i++) {
+          const [a, b] = p['w' + i],
+            X = s.x + a * k,
+            Y = y + b * k,
+            q = this.lit(s.i + ':' + i, i * 31 + s.i),
+            e = t - q.hit,
+            pop = e >= 0 && e < 2 ? exp(-e * 2.4) : 0,
+            v = (q.on ? 0.85 : 0) + pop;
+          this.panes.push([X, Y, q, i, s.i]);
+          if (v * dark > 0.02) {
+            g.rect(X - 3.5 * k, Y - 5 * k, 7 * k, 10 * k, LAMPLIT, min(1, v) * dark, 0, 0);
+            g.glow(X, Y, 15 * k * (1 + pop), LAMPLIT, 0.16 * v * dark);
+          }
+        }
+      }
+      for (const s of S) art.draw('hill-' + s.n, s.x, y + 6, { lit: 0, tint: [tint[0] * 1.08, tint[1] * 1.08, tint[2] * 1.08], sx: k, sy: k });
+      // mist along the ground
+      const f = SKY[3](d);
+      g.fade(S[0].x - 100, y - 190, S.length * 1200 * k + 200, 200, f, 0, f, lerp(0.42, 0.2, d));
+    }
+    // A window of the town near (x, y), in the house's units as seen at rest.
+    pane(x, y, reach) {
+      let best = null,
+        m = reach || 15;
+      for (const p of this.panes || []) {
+        const e = hypot(p[0] - x, p[1] - y);
+        if (e < m) {
+          m = e;
+          best = p;
+        }
+      }
+      return best;
+    }
+    // The nearest star to a place on the sky.
+    star(x, y, reach) {
+      let best = null,
+        m = reach || 26;
+      for (const s of this.stars) {
+        const e = hypot(s.x - x, s.y - y) - s.r * 3;
+        if (e < m) {
+          m = e;
+          best = s;
+        }
+      }
+      return best;
     }
   }
   QH.Sky = Sky;
@@ -289,39 +418,48 @@
   class Snow {
     constructor(n) {
       this.f = [];
+      this.gust = 0;
+      this.lift = 0; // somebody has shaken it,
+      this.thick = 0; // and now there is snow everywhere
+      this.shift = 0;
+      this.fall = 0;
       for (let i = 0; i < n; i++)
         this.f.push({
           x: h(i, 1, 71),
           y: h(i, 2, 71),
-          z: 0.45 + 0.55 * Math.pow(h(i, 3, 71), 1.6),
+          z: 0.45 + 0.55 * pow(h(i, 3, 71), 1.6),
           k: h(i, 4, 71) * TAU,
           s: 0.6 + 0.8 * h(i, 5, 71)
         });
     }
     // Flakes take the colour of whatever light they are falling past.
-    draw(c, view, cam, t, light, amount) {
+    draw(g, view, cam, t, amount, dt) {
       const { vw, vh, rest } = view,
-        k = Math.pow(cam.z / rest.z, 0.75),
-        n = floor(this.f.length * amount),
+        k = pow(cam.z / rest.z, 0.5),
+        n = floor(this.f.length * min(1, amount * (0.62 + 0.38 * min(1, this.gust)))),
         wind = 7 * sin(t * 0.11) + 4 * sin(t * 0.37);
+      this.gust *= exp(-dt / 1.6);
+      this.shift += dt * (wind * 0.14 + this.gust * 260 * (this.way || 1));
+      this.lift *= exp(-dt / 0.9);
+      this.thick = max(this.lift, this.thick * exp(-dt / 3.5));
+      this.fall += dt * (1 + this.gust * 1.4 - this.lift * 22);
       const pw = vw * 1.1,
-        ph = vh * 1.08;
-      for (let i = 0; i < n; i++) {
-        const f = this.f[i],
+        ph = vh * 1.08,
+        size = k * min(1.3, max(0.85, rest.z * 1.2)),
+        c = [2.1, 2.1, 2];
+      for (let i = 0, all = this.thick > 0.03 ? n * 3 : n; i < all; i++) {
+        const f = this.f[i % n],
+          more = floor(i / n),
           fall = (18 + 34 * f.z) * k;
-        let x = f.x * pw + (t * wind * 0.12 + sin(t * f.s + f.k) * 9 * f.z) - (cam.x - rest.x) * cam.z * f.z * 0.5,
-          y = f.y * ph + t * fall - (cam.y - rest.y) * cam.z * f.z * 0.5;
+        let x = (f.x + more * 0.37) * pw + (this.shift * (0.5 + f.z) + sin(t * f.s + f.k) * 9 * f.z) - (cam.x - rest.x) * cam.z * f.z * 0.5,
+          y = (f.y + more * 0.61) * ph + this.fall * fall - (cam.y - rest.y) * cam.z * f.z * 0.5;
         x = (((x % pw) + pw) % pw) - vw * 0.05;
         y = (((y % ph) + ph) % ph) - vh * 0.04;
-        const r = (0.7 + 1.35 * f.z) * k * min(1.25, max(0.8, rest.z * 1.15));
-        const [lr, lg, lb] = light(cam.wx(x), cam.wy(y));
-        c.globalAlpha = 0.35 + 0.6 * f.z;
-        c.fillStyle = `rgb(${min(255, 96 + lr * 170) | 0},${min(255, 108 + lg * 160) | 0},${min(255, 140 + lb * 130) | 0})`;
-        c.beginPath();
-        c.arc(x, y, r, 0, TAU);
-        c.fill();
+        const r = ((1 + 1.7 * f.z) * size) / cam.z,
+          X = cam.wx(x),
+          Y = cam.wy(y);
+        QH.bits.draw(g, 'dent', X - r * 1.25, Y - r * 1.25, r * 2.5, r * 2.5, c, (0.4 + 0.6 * f.z) * (more ? min(1, this.thick * 1.6) : 1), { lit: 1 });
       }
-      c.globalAlpha = 1;
     }
   }
   QH.Snow = Snow;

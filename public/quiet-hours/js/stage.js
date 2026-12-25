@@ -1,19 +1,20 @@
 /* Quiet Hours: the stage.
 
-   Holds the camera, the light, and the order things are painted in.
+   Holds the camera, the lamps, and the order things are put in.
 
-   The house is painted once, in daylight. Every lamp in it adds to a coarse
-   grid of light, and that grid is multiplied over the paint, so an amber
-   window really does warm the snow on the sill next door. */
+   The house was photographed once in daylight, and once more for every lamp in
+   it, with only that lamp on. The night is the first picture in blue plus all the
+   others, each as bright as its lamp happens to be: so an amber window really does
+   warm the snow on the sill next door. Everything that moves is lit by a coarser
+   map of the same lamps. */
 (function (root) {
   'use strict';
   const QH = root.QH,
     P = QH.P,
     h = QH.hash;
-  const { lerp, clamp, ease, TAU } = P;
-  const { sin, cos, PI, floor, ceil, min, max, abs, exp, hypot } = Math;
-  const { OW, OH } = QH.dim,
-    { track } = QH.tone;
+  const { lerp, clamp, ease } = P;
+  const { sin, cos, PI, floor, ceil, min, max, abs, exp, hypot, sqrt } = Math;
+  const { OW, OH } = QH.dim;
 
   /* ---------- the camera ---------- */
 
@@ -47,190 +48,120 @@
 
   /* ---------- the light ---------- */
 
-  const AMB = track([0, '#3e5795'], [0.25, '#5f558a'], [0.55, '#c39aa4'], [1, '#fdf8f0']);
-  const SUN = [0.62, 0.36, 0.16];
-  const CELL = 8;
+  // Linear light at a few moments between the longest night and the morning after.
+  const track = (...s) => (d) => {
+    for (let i = 1; i < s.length; i++)
+      if (d <= s[i][0]) {
+        const k = clamp((d - s[i - 1][0]) / (s[i][0] - s[i - 1][0]), 0, 1);
+        return s[i - 1][1].map((v, j) => lerp(v, s[i][1][j], k));
+      }
+    return s[s.length - 1][1];
+  };
+  QH.track = track;
+  const AMB = track([0, [0.082, 0.122, 0.3]], [0.25, [0.15, 0.125, 0.27]], [0.55, [0.47, 0.33, 0.39]], [1, [0.74, 0.76, 0.8]]);
+  const SUN = [0.62, 0.27, 0.075];
+  const CELL = 9;
 
   class Light {
     constructor(L, x0, y0, x1, y1) {
       this.L = L;
+      this.cell = CELL;
       this.x0 = floor(x0 / CELL) * CELL;
       this.y0 = floor(y0 / CELL) * CELL;
       this.w = ceil((x1 - this.x0) / CELL) + 1;
       this.h = ceil((y1 - this.y0) / CELL) + 1;
-      const n = this.w * this.h;
-      this.v = new Float32Array(n * 3);
+      this.all = new Float32Array(this.w * this.h * 4).fill(1);
+      this.sky = new Float32Array(this.w * this.h * 4).fill(1);
       this.src = [];
-      const mk = () => {
-        const k = document.createElement('canvas');
-        k.width = this.w;
-        k.height = this.h;
-        return k;
-      };
-      this.mul = mk();
-      this.add = mk();
-      this.mc = this.mul.getContext('2d');
-      this.ac = this.add.getContext('2d');
-      this.mi = this.mc.createImageData(this.w, this.h);
-      this.ai = this.ac.createImageData(this.w, this.h);
     }
     // A lamp: a colour, and how much of it arrives at each place it reaches.
-    source(name, rgb, box, fn, air) {
+    source(name, rgb, box, fn) {
       const i0 = max(0, floor((box[0] - this.x0) / CELL)),
         i1 = min(this.w - 1, ceil((box[2] - this.x0) / CELL)),
         j0 = max(0, floor((box[1] - this.y0) / CELL)),
         j1 = min(this.h - 1, ceil((box[3] - this.y0) / CELL)),
         at = [],
-        amt = [],
-        fog = [];
+        amt = [];
       for (let j = j0; j <= j1; j++)
         for (let i = i0; i <= i1; i++) {
-          const x = this.x0 + i * CELL,
-            y = this.y0 + j * CELL,
-            a = fn(x, y);
-          if (a > 0.004) {
-            at.push((j * this.w + i) * 3);
+          const a = fn(this.x0 + i * CELL, this.y0 + j * CELL);
+          if (a > 0.003) {
+            at.push((j * this.w + i) * 4);
             amt.push(a);
-            fog.push(a * (air ? air(x, y) : 1) * (y > this.L.GY - 4 ? 0.3 : 1));
           }
         }
-      this.src.push({
-        name,
-        rgb: rgb.map((q) => Math.pow(q / 255, 1.45)),
-        at: Uint32Array.from(at),
-        amt: Float32Array.from(amt),
-        fog: Float32Array.from(fog),
-        level: 0
-      });
-      return this.src[this.src.length - 1];
+      const q = { name, rgb, at: Uint32Array.from(at), amt: Float32Array.from(amt), level: 0 };
+      this.src.push(q);
+      return q;
     }
-    compose(dawn) {
-      const { v, w, h: hh, L } = this,
-        a = AMB(dawn).map((q) => q / 255),
-        sun = clamp((dawn - 0.18) / 0.5, 0, 1) * clamp(1.25 - dawn * 0.75, 0, 1),
-        md = this.mi.data,
-        ad = this.ai.data;
-      const night = clamp(1 - dawn * 2, 0, 1),
-        soft = clamp(1 - dawn * 0.85, 0, 1);
+    // `wash` is added everywhere (northern lights, fireworks), `spots` are sudden little lights.
+    compose(dawn, wash, spots) {
+      const { all, sky, w, h: hh, L } = this,
+        a = AMB(dawn),
+        sun = clamp((dawn - 0.18) / 0.5, 0, 1) * clamp(1.2 - dawn * 0.8, 0, 1),
+        night = clamp(1 - dawn * 2, 0, 1),
+        lamps = clamp(1 - dawn * 0.8, 0, 1);
       for (let j = 0, k = 0; j < hh; j++) {
         const y = this.y0 + j * CELL,
-          up = clamp(y / L.GY, 0, 1);
-        // sunrise starts at the chimneys and walks down
-        const s = sun * ease((dawn * 2.3 - 0.35 - up) / 0.5);
-        for (let i = 0; i < w; i++, k += 3) {
+          up = clamp(y / L.GY, 0, 1),
+          // sunrise starts at the chimneys and walks down
+          s = sun * ease((dawn * 2.3 - 0.35 - up) / 0.5),
+          high = 1 - 0.7 * up;
+        for (let i = 0; i < w; i++, k += 4) {
           const x = (this.x0 + i * CELL) / L.W,
-            moon = 1 + night * (0.2 - 0.26 * x + 0.12 * (1 - up));
-          v[k] = a[0] * moon + SUN[0] * s * (0.7 + 0.3 * x);
-          v[k + 1] = a[1] * moon + SUN[1] * s * (0.7 + 0.3 * x);
-          v[k + 2] = a[2] * moon + SUN[2] * s;
+            moon = 1 + night * (0.2 - 0.24 * x + 0.16 * (1 - up) - 0.12 * up),
+            m = s * (0.7 + 0.3 * x),
+            r = a[0] * moon + SUN[0] * m + wash[0] * high,
+            g = a[1] * moon + SUN[1] * m + wash[1] * high,
+            b = a[2] * moon + SUN[2] * m + wash[2] * high,
+            q = 1 + 0.42 * night;
+          sky[k] = r;
+          sky[k + 1] = g;
+          sky[k + 2] = b;
+          all[k] = r * q;
+          all[k + 1] = g * q;
+          all[k + 2] = b * q;
         }
       }
       for (const q of this.src) {
-        if (q.level < 0.004) continue;
+        const f = (q.out === undefined ? q.level : q.out) * lamps;
+        if (f < 0.004) continue;
         const [r, g, b] = q.rgb,
-          { at, amt } = q,
-          f = q.level;
+          { at, amt } = q;
         for (let i = 0; i < at.length; i++) {
           const k = at[i],
             m = amt[i] * f;
-          v[k] += r * m;
-          v[k + 1] += g * m;
-          v[k + 2] += b * m;
+          all[k] += r * m;
+          all[k + 1] += g * m;
+          all[k + 2] += b * m;
         }
       }
-      for (let i = 0, k = 0, p = 0; i < w * hh; i++, k += 3, p += 4) {
-        // too much light keeps its colour instead of going white
-        const top = max(v[k], v[k + 1], v[k + 2]),
-          lim = this.y0 + floor(i / w) * CELL > L.GY ? 0.62 + 0.5 * ease(dawn) : 0.8,
-          f = top > lim ? (lim + 0.34 * (1 - exp((lim - top) * 1.5))) / top : 1;
-        v[k] *= f;
-        v[k + 1] *= f;
-        v[k + 2] *= f;
-        md[p] = v[k] * 255;
-        md[p + 1] = v[k + 1] * 255;
-        md[p + 2] = v[k + 2] * 255;
-        md[p + 3] = 255;
-        ad[p] = 0;
-        ad[p + 1] = 0;
-        ad[p + 2] = 0;
-        ad[p + 3] = 255;
+      for (const q of spots) {
+        const R = q.r * 2.4,
+          i0 = max(0, floor((q.x - R - this.x0) / CELL)),
+          i1 = min(w - 1, ceil((q.x + R - this.x0) / CELL)),
+          j0 = max(0, floor((q.y - R - this.y0) / CELL)),
+          j1 = min(hh - 1, ceil((q.y + R - this.y0) / CELL));
+        for (let j = j0; j <= j1; j++)
+          for (let i = i0; i <= i1; i++) {
+            const dx = (this.x0 + i * CELL - q.x) / q.r,
+              dy = (this.y0 + j * CELL - q.y) / q.r,
+              m = q.v * exp(-(dx * dx + dy * dy)),
+              k = (j * w + i) * 4;
+            if (m < 0.002) continue;
+            for (let n = 0; n < 3; n++) {
+              all[k + n] += q.c[n] * m;
+              sky[k + n] += q.c[n] * m;
+            }
+          }
       }
-      for (const q of this.src) {
-        if (q.level < 0.004) continue;
-        const [r, g, b] = q.rgb,
-          { at, fog } = q,
-          f = q.level * soft * 42 * (q.haze === undefined ? 1 : q.haze);
-        for (let i = 0; i < at.length; i++) {
-          const p = (at[i] / 3) * 4,
-            m = fog[i] * f;
-          ad[p] += r * m;
-          ad[p + 1] += g * m;
-          ad[p + 2] += b * m;
-        }
-      }
-      this.mc.putImageData(this.mi, 0, 0);
-      this.ac.putImageData(this.ai, 0, 0);
     }
-    at(x, y) {
+    at(x, y, only) {
       const i = clamp(floor((x - this.x0) / CELL + 0.5), 0, this.w - 1),
         j = clamp(floor((y - this.y0) / CELL + 0.5), 0, this.h - 1),
-        k = (j * this.w + i) * 3;
-      return [this.v[k], this.v[k + 1], this.v[k + 2]];
-    }
-    blit(c, img) {
-      c.drawImage(img, this.x0 - CELL / 2, this.y0 - CELL / 2, this.w * CELL, this.h * CELL);
-    }
-  }
-
-  /* ---------- the house, painted and then lit ---------- */
-
-  class Layer {
-    constructor() {
-      this.base = document.createElement('canvas');
-      this.lit = document.createElement('canvas');
-      this.ok = false;
-    }
-    paint(L, cam, dpr) {
-      const w = ceil(cam.vw * dpr),
-        hh = ceil(cam.vh * dpr);
-      for (const k of [this.base, this.lit]) {
-        k.width = w;
-        k.height = hh;
-      }
-      this.s = cam.z * dpr;
-      this.wx = cam.wx(0);
-      this.wy = cam.wy(0);
-      this.ww = cam.vw / cam.z;
-      this.wh = cam.vh / cam.z;
-      this.z = cam.z;
-      this.w = w;
-      this.h = hh;
-      const c = this.base.getContext('2d');
-      c.setTransform(this.s, 0, 0, this.s, -this.wx * this.s, -this.wy * this.s);
-      QH.paintHouse(c, L, min(this.wx, -60) - 20, max(this.wx + this.ww, L.W + 60) + 20, max(this.wy + this.wh, L.GY + 130) + 10);
-      this.ok = true;
-      this.stale = true;
-    }
-    relight(light) {
-      const c = this.lit.getContext('2d');
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.globalCompositeOperation = 'copy';
-      c.drawImage(this.base, 0, 0);
-      c.setTransform(this.s, 0, 0, this.s, -this.wx * this.s, -this.wy * this.s);
-      c.globalCompositeOperation = 'multiply';
-      c.imageSmoothingEnabled = true;
-      light.blit(c, light.mul);
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.globalCompositeOperation = 'destination-in';
-      c.drawImage(this.base, 0, 0);
-      c.globalCompositeOperation = 'source-over';
-      this.stale = false;
-    }
-    draw(c) {
-      c.drawImage(this.lit, this.wx, this.wy, this.ww, this.wh);
-    }
-    covers(cam) {
-      return this.ok && abs(this.z / cam.z - 1) < 0.004 && abs(this.wx - cam.wx(0)) * cam.z < 0.6 && abs(this.wy - cam.wy(0)) * cam.z < 0.6;
+        k = (j * this.w + i) * 4,
+        v = only ? this.sky : this.all;
+      return [v[k], v[k + 1], v[k + 2]];
     }
   }
 
@@ -248,7 +179,7 @@
   const GLASS = {
     Q: [0.72, [arc(0.36, 0.5, 0.36, 0.5, -PI / 2, PI * 1.5, 26), [0.42, 0.72, 0.76, 1.06]]],
     U: [0.6, [[0, 0, 0, 0.66, ...arc(0.3, 0.68, 0.3, 0.32, PI, 0, 10), 0.6, 0]]],
-    I: [0.02, [[0.01, 0, 0.01, 1]]],
+    I: [0.04, [[0.02, 0, 0.02, 1]]],
     E: [
       0.46,
       [
@@ -283,25 +214,44 @@
       0.52,
       [
         [
-          ...arc(0.26, 0.255, 0.25, 0.255, -0.35, -PI * 1.0, 10),
+          ...arc(0.26, 0.255, 0.25, 0.255, -0.35, -PI, 10),
           ...arc(0.26, 0.255, 0.25, 0.255, PI, PI * 0.5, 5),
           ...arc(0.26, 0.755, 0.26, 0.245, -PI / 2, PI * 0.88, 14)
         ]
       ]
-    ]
+    ],
+    C: [0.6, [arc(0.36, 0.5, 0.36, 0.5, -0.86, -PI * 2 + 0.86, 24)]],
+    Z: [0.52, [[0, 0, 0.52, 0, 0, 1, 0.52, 1]]],
+    A: [
+      0.64,
+      [
+        [0, 1, 0.32, 0, 0.64, 1],
+        [0.13, 0.62, 0.51, 0.62]
+      ]
+    ],
+    N: [0.58, [[0, 1, 0, 0, 0.58, 1, 0.58, 0]]]
   };
+  // How many people have to be up for each letter. Ten letters in either language.
   QH.SIGN_AT = Array.from({ length: 10 }, (_, i) => Math.round(1 + (i * 23) / 9));
+  const NEON = [1, 0.1, 0.06],
+    TUBE = [0.42, 0.36, 0.36],
+    IRON = [0.09, 0.08, 0.1];
 
   class Sign {
-    constructor(L) {
+    constructor(L, words) {
       this.L = L;
       this.on = new Float32Array(10);
       this.since = new Float64Array(10).fill(-99);
-      const { x, y, h: hh } = L.sign,
-        gap = 0.24;
+      this.poked = new Float64Array(10).fill(-99);
+      this.write(words);
+    }
+    write(words) {
+      const { x, y, h: hh } = this.L.sign,
+        gap = 0.25;
       let at = 0;
+      this.words = words;
       this.glyphs = [];
-      for (const ch of 'QUIET HOURS') {
+      for (const ch of words) {
         if (ch === ' ') {
           at += 0.34;
           continue;
@@ -315,95 +265,115 @@
       this.y0 = y - hh;
       this.h = hh;
       this.strokes = this.glyphs.map(([ch, u]) => GLASS[ch][1].map((p) => p.map((v, i) => (i % 2 ? this.y0 + v * hh : this.x0 + (u + v) * hh))));
+      this.boxes = this.glyphs.map(([ch, u]) => [this.x0 + u * hh, GLASS[ch][0] * hh]);
+    }
+    // Which letter is at (x, y)?
+    over(x, y) {
+      if (y < this.y0 - 10 || y > this.y0 + this.h + 8) return -1;
+      return this.boxes.findIndex(([a, w]) => x > a - 7 && x < a + w + 7);
     }
     step(n, t, dt, off) {
+      let s = 0;
       for (let i = 0; i < 10; i++) {
         const want = !off && n >= QH.SIGN_AT[i] ? 1 : 0;
         if (want && this.on[i] === 0 && this.since[i] < 0) this.since[i] = t;
         if (!want) this.since[i] = -99;
         const a = t - this.since[i];
         this.on[i] = want ? (a < 0.6 ? (h(floor(a * 24), i, 2) < 0.45 ? 0.15 : 0.9) : 1) : max(0, this.on[i] - dt * 5);
+        s += this.on[i];
       }
-      let s = 0;
-      for (const v of this.on) s += v;
       return s / 10;
     }
-    draw(c, amb, dawn) {
+    level(i, t) {
+      const a = t - this.poked[i],
+        on = this.on[i] * (this.fuse === undefined ? 1 : this.fuse);
+      return a >= 0 && a < 1.6 ? max(on, exp(-a * 1.6)) + 0.9 * exp(-a * 5) : on;
+    }
+    draw(g, t, dawn) {
       const { x0, w, y0, h: hh, L } = this,
-        foot = L.sign.y + 14;
-      P.light(amb);
-      for (const y of [y0 + hh * 0.2, y0 + hh * 0.8]) P.seg(c, x0 - 12, y, x0 + w + 12, y, 1.8, '#5a5560', 'butt');
+        foot = L.sign.y + 12,
+        k = 1 - 0.45 * dawn;
+      for (const y of [y0 + hh * 0.2, y0 + hh * 0.8]) g.rect(x0 - 12, y - 0.9, w + 24, 1.8, IRON, 1, 1);
       for (let i = 0; i <= 7; i++) {
         const x = x0 + (w * i) / 7;
-        P.seg(c, x, y0 + hh * 0.12, x, foot, 1.8, '#5a5560', 'butt');
-        if (i < 7) P.seg(c, x, foot, x + w / 7, y0 + hh * 0.8, 0.8, '#5a5560', 'butt');
+        g.rect(x - 0.9, y0 + hh * 0.12, 1.8, foot - y0 - hh * 0.12, IRON, 1, 1);
       }
-      for (const s of this.strokes)
-        for (const p of s) {
-          P.path(c, p, 8.4, '#39343f');
-        }
-      for (const s of this.strokes) for (const p of s) P.path(c, p, 3.4, '#b9b3b8');
-      P.light(null);
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      const k = 1 - 0.5 * dawn;
       this.strokes.forEach((s, i) => {
-        const v = this.on[i];
+        const v = this.level(i, t),
+          hop = t - this.poked[i] < 0.5 ? -7 * sin(((t - this.poked[i]) / 0.5) * PI) * exp(-(t - this.poked[i]) * 2) : 0,
+          each = (r, c, a, add) => {
+            for (const p of s) for (let j = 2; j < p.length; j += 2) g.line(p[j - 2], p[j - 1] + hop, p[j], p[j + 1] + hop, r, c, a, add);
+          };
+        each(8.6, [0.018, 0.015, 0.024], 0.85, 0);
+        each(4.2, TUBE, 0.35 + 0.4 * dawn, 0);
         if (v < 0.02) return;
-        for (const p of s) {
-          P.path(c, p, 17, `rgba(255,60,50,${0.13 * v * k})`);
-          P.path(c, p, 9, `rgba(255,70,56,${0.3 * v * k})`);
-        }
-      });
-      c.restore();
-      this.strokes.forEach((s, i) => {
-        const v = this.on[i];
-        if (v < 0.02) return;
-        for (const p of s) {
-          P.path(c, p, 4, `rgba(255,96,78,${v})`);
-          P.path(c, p, 1.7, `rgba(255,236,224,${v})`);
-        }
+        const q = v * k;
+        each(20, NEON, 0.10 * q, 1);
+        each(5.2, [1.5, 0.2, 0.12], min(1, q), 0);
+        each(2.4, [2.6, 1.5, 1.2], min(1, q), 0);
       });
     }
   }
 
   /* ---------- everything together ---------- */
 
+  const LAYERS = ['sky', 'behind', 'inside', 'wall', 'street', 'front', 'top'];
+
   class Stage {
-    constructor(canvas) {
+    constructor(canvas, base, tag) {
       this.canvas = canvas;
-      this.ctx = canvas.getContext('2d', { alpha: false });
-      this.sky = new QH.Sky();
-      this.snow = new QH.Snow(230);
+      this.g = new QH.Gl(canvas);
+      this.art = new QH.Art(this.g, base, tag);
+      QH.bits = new QH.Bits(this.g);
+      this.sky = new QH.Sky(this);
+      this.snow = new QH.Snow(260);
       this.dawn = 0;
       this.windows = {};
       this.order = [];
-      this.far = new Layer();
-      this.near = new Layer();
-      this.budget = 7;
-      this.pace = 16;
       this.hover = null;
       this.focus = null;
       this.still = 0;
       this.frame = 0;
       this.snowing = 1;
+      this.pace = 16;
+      this.quality = 1;
+      this.slow = 0;
+      this.wash = [0, 0, 0];
+      this.fuse = 1; // 0 while a fuse has blown
+      this.spots = [];
+      this.words = 'QUIET HOURS';
+      this.veil = 1;
+      this.hooks = Object.fromEntries(LAYERS.map((k) => [k, []]));
+      this.lamp = {};
+    }
+    on(layer, fn) {
+      this.hooks[layer].push(fn);
+    }
+    run(layer, t, dt) {
+      for (const f of this.hooks[layer]) QH.safe(() => f(this.g, this.art, t, dt));
+      this.g.dye();
+    }
+    // A light that is gone in a moment.
+    spot(x, y, r, c, v) {
+      this.spots.push({ x, y, r, c, v });
     }
     resize(vw, vh, dpr) {
       this.vw = vw;
       this.vh = vh;
+      this.asked = dpr;
       const cap = 5.2e6;
-      this.dpr = dpr = min(dpr, 2, Math.sqrt(cap / (vw * vh)));
-      this.canvas.width = ceil(vw * dpr);
-      this.canvas.height = ceil(vh * dpr);
+      this.dpr = dpr = min(dpr, 2, sqrt(cap / (vw * vh))) * this.quality;
+      this.g.resize(ceil(vw * dpr), ceil(vh * dpr));
       // The words need the same room whatever size the house is. `head` is for the sign, `foot` for whoever is in the street.
       const wide = vw > vh,
-        words = wide ? clamp(vh * 0.088, 42, 78) : 134,
-        head = 112,
-        foot = 72;
+        words = wide ? clamp(vh * 0.088, 42, 78) : 128,
+        head = 130,
+        foot = 98;
+      this.wordy = words;
       // Whichever way of stacking twenty-four flats makes the bigger windows.
       const size = (kind) => {
         const L = QH.plan(kind);
-        return min(vw / (L.W + 60), (vh - words) / (L.GY + head + foot));
+        return min(vw / (L.W + (kind === 'wide' ? 60 : 24)), (vh - words) / (L.GY + head + foot));
       };
       const kind = size('wide') >= size('tall') ? 'wide' : 'tall',
         L = QH.plan(kind),
@@ -412,45 +382,44 @@
       this.L = L;
       const rest = new Cam(vw, vh);
       rest.z = size(kind);
+      // On a small screen whoever is in the street stands a little closer.
+      this.big = clamp(1.06 * Math.pow(0.92 / rest.z, 0.55), 1.1, 1.42);
       rest.x = L.W / 2;
       const spare = vh - words - (L.GY + head + foot) * rest.z;
-      rest.y = L.GY + foot + (words + spare * (wide ? 0.35 : 0.42) - vh / 2) / rest.z;
+      rest.y = L.GY + foot + (words + spare * (wide ? 0.35 : 0.4) - vh / 2) / rest.z;
       this.rest = rest;
       this.cam = new Cam(vw, vh).set(rest);
       this.goal = { x: rest.x, y: rest.y, z: rest.z };
-      this.sky.resize(vw, vh, min(dpr, 1.5), rest, L);
-      this.sky.phase = QH.moonPhase(Date.now());
-      const lx0 = min(rest.wx(0), -40),
-        lx1 = max(rest.wx(vw), L.W + 40),
-        ly0 = min(rest.wy(0), -140),
-        ly1 = max(rest.wy(vh), L.GY + 120);
-      this.light = new Light(L, lx0, max(ly0, -260), lx1, ly1);
+      this.box = { x0: rest.wx(0), y0: rest.wy(0), x1: rest.wx(vw), y1: rest.wy(vh) };
+      this.sky.resize();
+      this.light = new Light(L, min(this.box.x0, -40), max(min(this.box.y0, -140), -420), max(this.box.x1, L.W + 40), max(this.box.y1, L.GY + 120));
       if (fresh) {
-        this.sign = new Sign(L);
+        this.sign = new Sign(L, this.words);
         const old = this.windows;
         this.windows = {};
         this.order = L.order.map((id) => {
           const w = new QH.Window(L.cells[id]),
             o = old[id];
-          if (o) for (const k of ['awake', 'lamp', 'sash', 'cur', 'hit', 'off']) w[k] = o[k];
+          if (o) for (const k of ['awake', 'away', 'lamp', 'sash', 'cur', 'hit', 'off']) w[k] = o[k];
           return (this.windows[id] = w);
         });
+        for (const n of this.walls(kind)) this.art.want(n, 0);
+        this.art.want('ground-' + kind, 0);
+        this.art.want('spill-' + kind, 1);
+        this.art.want('light-' + kind, 1);
       }
       this.lamps();
-      this.far.paint(L, rest, dpr);
-      this.near.ok = false;
-      this.dirty = true;
-      for (const w of this.order) w.ps = 0;
       if (near) {
         this.look(near.x, near.y, near.k * rest.z);
         this.cam.set(this.goal);
       }
-      if (this.onresize) this.onresize(L);
+      if (this.onresize) this.onresize(L, fresh);
     }
+    // Everything that shines, and where it reaches.
     lamps() {
       const { L, light } = this,
         GY = L.GY,
-        was = [this.post, this.neon, this.hall, this.bake, this.mine];
+        was = this.lamp;
       light.src.length = 0;
       for (const w of this.order) {
         const q = w.q,
@@ -460,93 +429,85 @@
           y2 = q.y + OH,
           mid = q.x + OW / 2,
           high = (GY - y2) / 160,
-          pool = [1, 0.62, 0.42, 0.3, 0.22, 0.17][min(5, floor(high))] || 0.15;
-        w.src = light.source(
-          w.id,
-          w.R.glow,
-          [x1 - 210, y1 - 130, x2 + 210, GY + 150],
-          (x, y) => {
-            const dx = max(x1 - x, 0, x - x2),
-              dy = max(y1 - y, 0, y - y2),
-              d = hypot(dx, dy * (y > y2 ? 0.7 : 1.15)),
-              wall = y < GY + 4 ? 0.8 * exp(-d / 30) : 0;
-            const ex = (x - mid) / (116 + high * 34),
-              ey = (y - GY - 26 - high * 5) / 35;
-            return wall + (y > GY - 6 ? pool * 0.42 * exp(-(ex * ex) * 1.4 - ey * ey) : 0);
-          },
-          (x, y) => (x > x1 - 3 && x < x2 + 3 && y > y1 - 3 && y < y2 + 3 ? 0.06 : 1)
-        );
+          pool = [0.62, 0.3, 0.16, 0.1, 0.07, 0.05][min(5, floor(high))] || 0.05;
+        w.src = light.source(w.id, w.glow, [x1 - 160, y1 - 110, x2 + 160, GY + 150], (x, y) => {
+          const dx = max(x1 - x, 0, x - x2),
+            dy = max(y1 - y, 0, y - y2),
+            d = hypot(dx, dy * (y > y2 ? 0.62 : 1.1)),
+            wall = y < GY + 4 ? 0.62 * exp(-d / 24) : 0,
+            ex = (x - mid) / (116 + high * 34),
+            ey = (y - GY - 26 - high * 5) / 40;
+          return wall + (y > GY - 90 ? pool * exp(-(ex * ex) * 1.4 - ey * ey) : 0);
+        });
       }
+      const S = {};
+      const fixed = (name, rgb, box, fn, pic, gain) => {
+        const s = light.source(name, rgb, box, fn);
+        s.pic = pic;
+        s.gain = gain;
+        s.level = was[name] ? was[name].level : 0;
+        s.want = was[name] ? was[name].want : 0;
+        s.tau = 0.12;
+        S[name] = s;
+      };
       const lx = L.lamp,
         ly = GY + 22 - 121;
-      this.post = light.source(
-        'lamp',
-        [255, 206, 128],
-        [lx - 260, ly - 130, lx + 260, GY + 150],
-        (x, y) =>
-          0.85 * exp(-hypot(x - lx, (y - ly) * 0.8) / 46) +
-          (y > GY - 6 ? 0.6 * exp(-Math.pow((x - lx) / 150, 2) - Math.pow((y - GY - 28) / 38, 2)) : 0)
-      );
-      this.post.haze = 0.8;
+      fixed('post', [1, 0.62, 0.26], [lx - 300, ly - 150, lx + 300, GY + 180], (x, y) => 1.5 * exp(-hypot(x - lx, (y - ly) * 0.8) / 44) + (y > GY - 90 ? 0.6 * exp(-Math.pow((x - lx) / 135, 2) - Math.pow((y - GY - 20) / 78, 2)) : 0), 'lamp', 0.36);
       const s = L.sign;
-      this.neon = light.source(
-        'sign',
-        [255, 70, 56],
-        [s.x - 330, s.y - 120, s.x + 330, s.y + 150],
-        (x, y) => 0.75 * exp(-max(0, abs(x - s.x) - 215) / 44) * exp(-abs(y - s.y + 10) / 46)
-      );
-      this.neon.haze = 0.7;
+      fixed('neon', NEON, [s.x - 330, s.y - 140, s.x + 330, s.y + 170], (x, y) => 0.8 * exp(-max(0, abs(x - s.x) - 215) / 44) * exp(-abs(y - s.y + 10) / 46), 'sign', 0.8);
       const d = L.door;
-      this.hall = light.source('door', [255, 214, 140], [d.x - 150, d.y - 40, d.x + d.w + 150, GY + 150], (x, y) => {
-        const dx = max(d.x - x, 0, x - d.x - d.w),
-          dy = max(d.y - y, 0, y - GY);
-        return (
-          (y < GY + 2 ? 0.7 * exp(-hypot(dx, dy) / 22) : 0) +
-          (y > GY - 4 ? exp(-Math.pow((x - d.x - d.w / 2) / (44 + (y - GY) * 0.6), 2) - Math.pow((y - GY) / 90, 2)) : 0)
-        );
-      });
+      fixed(
+        'hall',
+        [1, 0.68, 0.3],
+        [d.x - 170, d.y - 60, d.x + d.w + 170, GY + 170],
+        (x, y) => 1.1 * exp(-hypot(max(d.x - x, 0, x - d.x - d.w), max(d.y - y, 0, y - GY - 20)) / 40) + (y > GY - 60 ? 0.9 * exp(-Math.pow((x - d.x - d.w / 2) / (60 + max(0, y - GY) * 0.6), 2) - Math.pow((y - GY - 10) / 80, 2)) : 0),
+        'door',
+        0.55
+      );
       const b = L.shop;
-      this.bake = light.source('bakery', [255, 208, 120], [b.x - 120, b.y - 20, b.x + b.w + 120, GY + 150], (x, y) => {
-        const dx = max(b.x - x, 0, x - b.x - b.w);
-        return y < GY + 2
-          ? 0.8 * exp(-dx / 26) * clamp((y - b.y - 30) / 20, 0, 1)
-          : exp(-Math.pow(max(0, abs(x - b.x - b.w * 0.42) - b.w * 0.36) / 50, 2) - Math.pow((y - GY) / 58, 2));
-      });
+      fixed(
+        'bake',
+        [1, 0.64, 0.24],
+        [b.x - 130, b.y - 40, b.x + b.w + 130, GY + 170],
+        (x, y) => 0.9 * exp(-Math.pow(max(0, abs(x - b.x - b.w * 0.42) - b.w * 0.36) / 60, 2) - Math.pow((y - GY) / 90, 2)),
+        'shop',
+        0.6
+      );
       const m = L.home;
-      this.mine = light.source('home', [255, 220, 150], [m.x - 130, m.y - 70, m.x + m.w + 130, GY + 130], (x, y) => {
-        const dx = max(m.x - x, 0, x - m.x - m.w),
-          dy = max(m.y - y, 0, y - m.y - m.h);
-        return y < GY + 2 ? 0.85 * exp(-hypot(dx, dy) / 26) : 0.7 * exp(-Math.pow((x - m.x - m.w / 2) / 84, 2) - Math.pow((y - GY - 26) / 34, 2));
-      });
-      [this.post, this.neon, this.hall, this.bake, this.mine].forEach((q, i) => {
-        if (was[i]) {
-          q.want = was[i].want;
-          q.level = was[i].level;
-        }
-      });
+      fixed('mine', [1, 0.7, 0.34], [m.x - 130, m.y - 70, m.x + m.w + 130, GY + 150], (x, y) => 0.8 * exp(-hypot(max(m.x - x, 0, x - m.x - m.w), max(m.y - y, 0, y - GY - 26)) / 40), 'home', 0.7);
+      const tr = L.at.tree;
+      fixed('tree', [1, 0.66, 0.32], [tr.x - 200, tr.y - 260, tr.x + 200, GY + 170], (x, y) => 0.75 * exp(-hypot(x - tr.x, (y - tr.y + 66) * 0.7) / 62), 'tree', 0.32);
+      this.lamp = S;
+      // where the light passes are added up
+      const x0 = -170,
+        y0 = -110,
+        x1 = L.W + 170,
+        y1 = GY + 196,
+        k = min(1.25, this.g.maxTex / (x1 - x0));
+      if (!this.map || this.map.kind !== L.kind) {
+        this.g.forget(this.map && this.map.to);
+        this.map = { kind: L.kind, x0, y0, k, w: x1 - x0, h: y1 - y0, to: this.g.target(ceil((x1 - x0) * k), ceil((y1 - y0) * k)), sum: -1 };
+      }
+      this.map.sum = -1;
       this.dirty = true;
     }
 
     /* ---------- looking closer ---------- */
 
     look(x, y, z) {
-      const { L, rest } = this;
+      const { rest } = this;
       z = clamp(z, rest.z, this.zmax());
       const hw = this.vw / (2 * z),
         hh = this.vh / (2 * z),
-        x0 = rest.wx(0),
-        x1 = rest.wx(this.vw),
-        y0 = rest.wy(0),
-        y1 = rest.wy(this.vh);
-      void L;
+        { x0, x1, y0, y1 } = this.box;
       this.goal = { x: clamp(x, x0 + hw, max(x0 + hw, x1 - hw)), y: clamp(y, y0 + hh, max(y0 + hh, y1 - hh)), z };
     }
     zmax() {
-      return max(this.rest.z * 1.5, min(this.vw / 210, this.vh / 160));
+      return max(this.rest.z * 1.5, min(this.vw / 200, this.vh / 150));
     }
     leanIn(id) {
       const q = this.L.cells[id];
-      this.look(q.x + OW / 2, q.y + OH / 2 + 4, min(this.vw / 236, this.vh / 190));
+      this.look(q.x + OW / 2, q.y + OH / 2 + 4 + (this.wordy * 0.35) / min(this.vw / 224, this.vh / 182), min(this.vw / 224, this.vh / 182));
     }
     back() {
       this.goal = { x: this.rest.x, y: this.rest.y, z: this.rest.z };
@@ -557,8 +518,7 @@
     follow(dt, now) {
       const { cam, goal } = this,
         k = now ? 1 : 1 - exp(-dt / 0.13);
-      const lz = Math.log(cam.z) + (Math.log(goal.z) - Math.log(cam.z)) * k;
-      cam.z = Math.exp(lz);
+      cam.z = Math.exp(Math.log(cam.z) + (Math.log(goal.z) - Math.log(cam.z)) * k);
       cam.x += (goal.x - cam.x) * k;
       cam.y += (goal.y - cam.y) * k;
       const off = abs(cam.z / goal.z - 1) + (abs(cam.x - goal.x) + abs(cam.y - goal.y)) * cam.z * 0.002;
@@ -571,155 +531,156 @@
       const { cam } = this;
       return cam.sx(q.x + OW + 10) > 0 && cam.sx(q.x - 10) < this.vw && cam.sy(q.y + OH + 10) > 0 && cam.sy(q.y - 10) < this.vh;
     }
+    // How much of a window is on the screen: 1 is all of it.
+    share(q) {
+      const { cam } = this,
+        w = min(this.vw, cam.sx(q.x + OW)) - max(0, cam.sx(q.x)),
+        h = min(this.vh, cam.sy(q.y + OH)) - max(0, cam.sy(q.y));
+      return (max(0, w) * max(0, h)) / (OW * OH * cam.z * cam.z);
+    }
+    // Set the view to the house's own units, or to the pixels of the page.
+    world() {
+      const { cam, dpr } = this,
+        z = cam.z * dpr;
+      this.g.view(z, z, dpr * (this.vw / 2 - cam.x * cam.z), dpr * (this.vh / 2 - cam.y * cam.z));
+    }
+    page() {
+      this.g.view(this.dpr, this.dpr, 0, 0);
+    }
+
+    // What has to be there before anybody may look. (The wide house comes in two halves.)
+    walls(kind) {
+      return [`house-${kind}-0`, `house-${kind}-1`, `ground-${kind}`].filter((n) => this.art.at[n]);
+    }
 
     /* ---------- a frame ---------- */
 
+    // Add up the light passes, but only when some lamp has changed.
+    expose(dawn) {
+      const { g, art, L, map } = this,
+        S = [];
+      let sum = 0;
+      for (const w of this.order) if (w.level > 0.004) S.push([`spill-${L.kind}-${w.id}`, w.glow, w.level * 1.0]);
+      for (const k in this.lamp) {
+        const s = this.lamp[k];
+        if (s.out > 0.004) S.push([`light-${L.kind}-${s.pic}`, s.rgb, s.out * s.gain]);
+      }
+      const ready = S.filter((q) => art.has(q[0], 1));
+      for (const q of ready) sum = sum * 1.013 + q[2] * (1 + q[0].length * 0.01 + q[0].charCodeAt(q[0].length - 2) * 0.007);
+      sum += ready.length * 100;
+      if (abs(sum - map.sum) < 0.003) return;
+      map.sum = sum;
+      g.begin(map.to, map.k, map.k, -map.x0 * map.k, -map.y0 * map.k, [0, 0, 0]);
+      for (const [name, c, v] of ready) art.draw(name, 0, 0, { lit: 0, add: 1, tint: [c[0] * v, c[1] * v, c[2] * v] });
+      g.flush();
+      void dawn;
+    }
+
     // `reader(id)` hands over the Reader for a flat, already moved to now.
     draw(t, dt, reader) {
-      const { ctx: c, cam, L, light, dpr, dawn } = this,
-        start = performance.now();
+      const { g, art, cam, L, light, dpr, dawn, map } = this;
       this.frame++;
-      this.pace += (min(60, dt * 1000) - this.pace) * 0.05;
-      this.budget = clamp(this.budget + (this.pace < 19 ? 0.05 : -0.15), 2.5, 9);
-      // lamps
-      let changed = this.dirty || abs(dawn - (this.lastDawn === undefined ? 9 : this.lastDawn)) > (dawn > 0 && dawn < 1 ? 0.0018 : 0);
+      this.pace += (min(80, dt * 1000) - this.pace) * 0.04;
+      this.watchPace(dt);
+      art.step(t, this.frame < 3);
       for (const w of this.order) {
         w.step(t, dt);
-        if (abs(w.src.level - w.level) > 0.004 || (w.level === 0 && w.src.level)) {
-          w.src.level = w.level;
-          changed = true;
+        if (this.fuse < 1) {
+          w.lamp *= this.fuse;
+          w.level *= this.fuse;
         }
+        w.src.level = w.level;
       }
-      for (const s of [this.post, this.neon, this.hall, this.bake, this.mine]) {
-        const to = s.want === undefined ? s.level : s.want;
-        if (abs(to - s.level) > 0.003) {
-          s.level = abs(to - s.level) < 0.02 ? to : s.level + (to - s.level) * (1 - exp(-dt / (s.tau || 0.12)));
-          changed = true;
-        }
+      for (const k in this.lamp) {
+        const s = this.lamp[k],
+          to = s.want;
+        if (to !== s.level) s.level = abs(to - s.level) < 0.004 ? to : s.level + (to - s.level) * (1 - exp(-dt / s.tau));
+        s.out = s.level * this.fuse;
       }
-      if (changed) {
-        light.compose(dawn);
-        this.far.stale = this.near.stale = true;
-        this.dirty = false;
-        this.lastDawn = dawn;
-      }
-      // rooms
-      const want = clamp(cam.z * dpr, 0.5, 7),
-        settled = this.still > 0.05 || this.frame < 3;
-      let grown = 0;
-      const amb = {};
-      const todo = [];
-      for (const w of this.order) {
-        w.seen = this.visible(w.q);
-        if (!w.seen) continue;
-        if (!w.ps || (settled && abs(Math.log(w.ps / want)) > 0.16 && grown < 2)) {
-          w.size(want);
-          if (w.ps && this.frame > 3) grown++;
-        }
-        const q = w.q,
-          a = (amb[w.id] = light.at(q.x + OW / 2, q.y - 14));
-        if (w.live) {
-          const l = w.level,
-            g = w.R.glow;
-          a[0] = max(0.1, a[0] - (g[0] / 255) * l * 0.5);
-          a[1] = max(0.1, a[1] - (g[1] / 255) * l * 0.5);
-          a[2] = max(0.1, a[2] - (g[2] / 255) * l * 0.5);
-        }
-        const key = ((a[0] * 40) | 0) + ',' + ((a[1] * 40) | 0) + ',' + ((a[2] * 40) | 0) + ',' + ((dawn * 60) | 0);
-        if (w.live) {
-          if (this.awakeOrder(w, t)) todo.push(w);
-        } else if (
-          w.dirty ||
-          w.key !== key ||
-          (w.R.dark && t - w.when > 0.09) ||
-          (w.splats.length && t - w.splats[w.splats.length - 1].t < 27 && t - w.when > 0.05)
-        ) {
-          w.key = key;
-          w.paint(reader(w.id), t, a, dawn);
-        }
-      }
-      todo.sort((a, b) => a.when - b.when);
-      for (let i = 0; i < todo.length; i++) {
-        const w = todo[i];
-        if (i > 0 && performance.now() - start > this.budget && !w.dirty && t - w.when < 0.25) break;
-        w.turn++;
-        w.paint(reader(w.id), t, amb[w.id], dawn, w.turn & 1 && t - w.hit > 1);
-      }
+      this.sign.fuse = this.fuse;
+      light.compose(dawn, this.wash, this.spots);
+      g.light(light);
+      this.expose(dawn);
+      this.spots.length = 0;
 
-      // sky, house
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c.globalAlpha = 1;
-      c.globalCompositeOperation = 'source-over';
-      this.sky.draw(c, cam, dawn, t, this.sparkle || 0);
-      const world = () => c.setTransform(dpr * cam.z, 0, 0, dpr * cam.z, dpr * (this.vw / 2 - cam.x * cam.z), dpr * (this.vh / 2 - cam.y * cam.z));
-      world();
-      if (this.behind) this.behind(c, t);
-      let layer = this.far;
-      if (cam.z > this.rest.z * 1.02) {
-        if (!this.near.covers(cam) && settled) this.near.paint(L, cam, dpr);
-        if (this.near.covers(cam)) layer = this.near;
-      }
-      if (layer.stale && (this.frame % 2 || !changed || this.frame < 4)) layer.relight(light);
-      layer.draw(c);
-      this.sign.draw(c, light.at(L.sign.x, L.sign.y - 90), dawn);
-      // windows
-      for (const w of this.order) {
-        if (!w.seen) continue;
-        const q = w.q;
-        if (q.arch) {
-          c.save();
-          c.translate(q.x, q.y);
-          QH.opening(c, true);
-          c.clip();
-          c.drawImage(w.pic, 0, 0, OW, OH);
-          c.restore();
-        } else c.drawImage(w.pic, q.x, q.y, OW, OH);
-      }
-      for (const id of QH.balconies[L.kind]) {
-        const w = this.windows[id];
-        if (!w.seen) continue;
-        const q = w.q;
-        c.save();
-        c.translate(q.x, q.y);
-        P.light(light.at(q.x + OW / 2, q.y + OH + 14));
-        QH.railing(c, '#4a4452', '#ffffff');
-        P.light(null);
-        c.restore();
-      }
-      if (this.front) this.front(c, t, dt);
-      // what the light does to the air
-      if (dawn < 0.98) {
-        c.globalCompositeOperation = 'lighter';
-        light.blit(c, light.add);
-        c.globalCompositeOperation = 'source-over';
-      }
-      if (this.over) this.over(c, t, dt);
-      if (this.hover) this.ring(c, this.hover);
-      if (this.focus && this.focus !== this.hover) this.ring(c, this.focus);
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      if (this.snowing > 0.01) this.snow.draw(c, this, cam, t, (x, y) => light.at(x, y), this.snowing);
-      this.cost = performance.now() - start;
+      const px = cam.z * dpr;
+      g.begin(g.scene, 1, 1, 0, 0, [0.01, 0.016, 0.045]);
+      this.page();
+      this.sky.draw(g, art, cam, dawn, t);
+      this.world();
+      this.run('sky', t, dt);
+      this.run('behind', t, dt);
+      // snow, as far as one can see
+      const kind = L.kind,
+        there = this.walls(kind).every((n) => art.has(n, 0));
+      this.there = there;
+      const { x0, x1, y1 } = this.box;
+      g.rect(x0 - 50, L.GY - 60, x1 - x0 + 100, y1 - L.GY + 400, [0.62, 0.68, 0.84], 1, 2);
+      art.draw('ground-' + kind, 0, 0, { lit: 2 });
+      // rooms
+      this.order.forEach((w, i) => {
+        w.seen = this.visible(w.q);
+        if (!w.seen) return;
+        w.share = px > 3 ? this.share(w.q) : 1;
+        const q = w.q,
+          a = light.at(q.x + 84, q.y + 40, true);
+        QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, (this.frame + i) % (this.pace > 24 ? 3 : 2) === 0));
+      });
+      this.run('inside', t, dt);
+      art.draw(`house-${kind}-0`, 0, 0, { lit: 2 });
+      art.draw(`house-${kind}-1`, 0, 0, { lit: 2 });
+      // and the light of every lamp
+      const m = 3.4 * clamp(1 - dawn * 0.8, 0.1, 1);
+      if (there) g.quad(map.to.t, map.x0, map.y0, map.w, map.h, 0, 0, 1, 1, [m, m, m], 1, 6, 1);
+      this.run('wall', t, dt);
+      this.run('street', t, dt);
+      this.run('front', t, dt);
+      // from close by one would rather see the room than the snow
+      if (this.snowing > 0.01) this.snow.draw(g, this, cam, t, this.snowing * lerp(1, 0.42, clamp((cam.z / this.rest.z - 1) / 2, 0, 1)), dt);
+      if (this.hover && !this.close) this.ring(this.hover);
+      if (this.focus && this.focus !== this.hover) this.ring(this.focus);
+      // for somebody who has not found out yet
+      if (this.hint) this.ring(this.hint, 0.5 - 0.5 * cos(t * 3.4));
+      this.run('top', t, dt);
+      // the curtain goes up when there is something to see
+      if (there && this.veil > 0) this.veil = max(0, this.veil - dt / 1.6);
+      g.finish({ t, exposure: 1.06 * (1 - 0.94 * ease(this.veil)), bloom: lerp(0.9, 0.35, dawn), dark: lerp(0.34, 0.1, dawn), over: lerp(0.5, 0.9, dawn), colour: 1.08 });
     }
-    awakeOrder(w, t) {
-      return t - w.when > 0.024 || w.dirty;
+    // When the machine cannot keep up, draw a little coarser.
+    watchPace(dt) {
+      if (dt > 0.09 || this.frame < 240 || document.hidden) return;
+      this.slow = this.pace > 27 ? this.slow + dt : max(0, this.slow - dt * 0.5);
+      if (this.slow > 5 && this.dpr > 0.85) {
+        this.quality *= max(0.8, 0.8 / this.dpr);
+        this.slow = 0;
+        this.frame = 0;
+        this.pace = 16;
+        this.resize(this.vw, this.vh, this.asked);
+      }
     }
-    ring(c, id) {
+    ring(id, v) {
       const q = this.L.cells[id];
       if (!q) return;
-      c.save();
-      c.translate(q.x, q.y);
-      QH.opening(c, q.arch, 13);
-      c.lineJoin = 'round';
-      c.lineWidth = 3 / Math.sqrt(this.cam.z);
-      c.strokeStyle = this.dawn > 0.5 ? '#1f4a9a' : 'rgba(255,240,205,.92)';
-      c.stroke();
-      c.restore();
+      const { g } = this,
+        m = 13,
+        c = this.dawn > 0.5 ? [0.05, 0.12, 0.5] : [1.25, 1.05, 0.7],
+        w = 5 / sqrt(this.cam.z),
+        p = [q.x - m, q.y + OH + m];
+      if (q.arch)
+        for (let i = 0; i <= 12; i++) {
+          const k = i / 12,
+            a = 13 - m * 0.4,
+            b = -13 - m * 1.6;
+          p.push(q.x - m + (OW + 2 * m) * k, q.y + a * (1 - k) * (1 - k) + 2 * b * k * (1 - k) + a * k * k);
+        }
+      else p.push(q.x - m, q.y - m, q.x + OW + m, q.y - m);
+      p.push(q.x + OW + m, q.y + OH + m, q.x - m, q.y + OH + m);
+      for (let i = 2; i < p.length; i += 2) g.line(p[i - 2], p[i - 1], p[i], p[i + 1], w, c, 0.85 * (v === undefined ? 1 : v), 0);
     }
-    pick(sx, sy) {
-      const x = this.cam.wx(sx),
-        y = this.cam.wy(sy),
-        L = this.L,
-        inside = (b, g) => x > b.x - g && x < b.x + b.w + g && y > b.y - g && y < b.y + b.h + g;
+    // What part of the house is at this place? (in the house's own units)
+    pick(x, y) {
+      const L = this.L,
+        inside = (b, m) => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m;
       for (const id of L.order) {
         const q = L.cells[id];
         if (x > q.x - 14 && x < q.x + OW + 14 && y > q.y - 12 && y < q.y + OH + 14) return { kind: 'window', id, x: x - q.x, y: y - q.y };
@@ -728,8 +689,20 @@
       if (inside(L.door, 8)) return { kind: 'door' };
       if (inside(L.home, 8)) return { kind: 'home' };
       if (inside(L.shop, 2)) return { kind: 'bakery' };
-      if (this.sky.overMoon(sx, sy) && !this.close) return { kind: 'moon' };
-      return { kind: 'air', x, y };
+      return { kind: 'air' };
+    }
+    // The graphics card lost everything: start again with empty hands.
+    revive() {
+      const g = this.g;
+      g.grid = null;
+      g.build();
+      this.art.lost();
+      QH.bits = new QH.Bits(g);
+      this.map = null;
+      for (const w of this.order) w.forget();
+      this.sky.forget();
+      this.resize(this.vw, this.vh, this.asked);
+      for (const n of [...this.walls(this.L.kind), `spill-${this.L.kind}`, `light-${this.L.kind}`]) this.art.want(n, 0);
     }
   }
   QH.Stage = Stage;

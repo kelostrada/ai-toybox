@@ -1,3 +1,12 @@
-# Without its trailing slash Apache would send people to plain http first.
 RedirectMatch 301 ^/ai/quiet-hours$ https://api.kelostrada.pl/ai/quiet-hours/
 Options -Indexes
+AddType image/webp .webp
+AddType font/woff2 .woff2
+<IfModule mod_headers.c>
+  <FilesMatch "\.(webp|woff2|js|png|jpg)$">
+    Header set Cache-Control "public, max-age=2592000"
+  </FilesMatch>
+  <FilesMatch "\.(html|json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

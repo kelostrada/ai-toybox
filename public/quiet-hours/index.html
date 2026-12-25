@@ -3,36 +3,43 @@
 <head>
 <meta charset="utf-8">
 <title>Quiet hours</title>
-<meta name="claude:search" content="An interactive musical toy set on the longest night of the year. You are locked out of a sleeping apartment house, so you throw snowballs at its twenty-four windows; everyone you wake starts doing their own thing, in time and in tune with everybody else, until the whole building is one orchestra and the sun comes up. Anybody else who has it open is out in the same street. Illustrated like a paper theatre or an advent calendar at night, in snow, with coloured light in every window. Generative music, sound toy, browser game, sequencer, dollhouse.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="A musical toy for the longest night of the year. You forgot your keys, so you throw snowballs at the windows of a sleeping apartment house, and everyone you wake joins in, in time and in tune.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A musical toy for the longest night of the year. You forgot your keys, so you throw snowballs at the windows of a sleeping house, and everyone you wake joins in, in time and in tune.">
+<meta name="theme-color" content="#0d1738">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Quiet hours">
 <meta property="og:description" content="You forgot your keys. Throw a snowball at a window. Somebody might let you in.">
 <meta property="og:url" content="https://api.kelostrada.pl/ai/quiet-hours/">
-<meta property="og:image" content="https://api.kelostrada.pl/ai/quiet-hours/card.jpg">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/quiet-hours/card.jpg?v=7f072d6">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="An apartment house on a snowy night. Some of its windows are dark; behind the others a cellist, a ghost, a tap dancer and a dog are wide awake. Somebody in a yellow coat stands outside.">
+<meta property="og:image:alt" content="A miniature apartment house on a snowy night, a puppet behind every lit window. Two girls stand outside with snowballs.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f2f6b'/%3E%3Cpath d='M7 25V12q9-7 18 0v13z' fill='%23ffd074'/%3E%3Cpath d='M16 8v17M7 16.5h18' stroke='%231f2f6b' stroke-width='2.5'/%3E%3Cpath d='M5.5 26h21' stroke='%23fff6e6' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@600;700&family=Sorts+Mill+Goudy:ital@1&display=swap" rel="stylesheet">
+<link rel="apple-touch-icon" href="icon.png?v=7f072d6">
+<link rel="manifest" href="manifest.json?v=7f072d6">
+<link rel="preload" href="fonts/quiet-voice.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+  /* Subsets of Sofia Sans Condensed and Sorts Mill Goudy; see fonts/OFL.txt */
+  @font-face { font-family: "Quiet Sign"; font-weight: 600 700; src: url(fonts/quiet-sign.woff2) format("woff2"); font-display: swap; }
+  @font-face { font-family: "Quiet Voice"; font-style: italic; font-weight: 400; src: url(fonts/quiet-voice.woff2) format("woff2"); font-display: swap; }
   :root {
     /* Layout: one picture, edge to edge. The words stand in the snow at the bottom of it. */
-    --night: #0d1738;
+    --night: #0a1230;
     --enamel: #1f4a9a;
     --cream: #fff1d6;
     --ink: #2a2850;
     --words: var(--cream);
-    --sign: "Sofia Sans Condensed", "Arial Narrow", sans-serif;
-    --voice: "Sorts Mill Goudy", "Iowan Old Style", Georgia, serif;
+    --sign: "Quiet Sign", "Arial Narrow", sans-serif;
+    --voice: "Quiet Voice", "Iowan Old Style", Georgia, serif;
+    --key: 56px;
     color-scheme: dark;
   }
-  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--night); color: var(--words); }
-  body { font-family: var(--sign); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--night); color: var(--words); touch-action: none; }
+  body { font-family: var(--sign); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
   body.day { --words: var(--ink); color-scheme: light; }
 
   #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
@@ -42,102 +49,122 @@
   .flat:focus { outline: none; }
   @media (forced-colors: active) { .flat:focus-visible { outline: 4px solid; outline-offset: 11px; } }
 
-  .street { position: fixed; inset: auto 0 0 0; box-sizing: border-box; padding: 46px 24px 20px; display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; pointer-events: none; }
-  .street::before, .street::after { content: ""; position: absolute; inset: 0; z-index: -1; transition: opacity .6s; background: linear-gradient(to top, rgba(13, 23, 56, .62), rgba(13, 23, 56, 0)); }
-  .street::after { opacity: 0; inset: -34px 0 0 0; background: linear-gradient(to top, rgba(13, 23, 56, .92), rgba(13, 23, 56, .74) 55%, rgba(13, 23, 56, 0)); }
+  .street { position: fixed; inset: auto 0 0 0; box-sizing: border-box; padding: 46px calc(24px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left)); display: flex; align-items: flex-end; justify-content: space-between; gap: 28px; pointer-events: none; }
+  .street::before, .street::after { content: ""; position: absolute; inset: 0; z-index: -1; transition: opacity .6s; background: linear-gradient(to top, rgba(10, 18, 48, .72), rgba(10, 18, 48, 0)); }
+  .street::after { opacity: 0; inset: -34px 0 0 0; background: linear-gradient(to top, rgba(10, 18, 48, .92), rgba(10, 18, 48, .74) 55%, rgba(10, 18, 48, 0)); }
   .near .street::after { opacity: 1; }
-  .day .street::before { opacity: 0; }
+  .day .street::before { background: linear-gradient(to top, rgba(255, 246, 232, .8), rgba(255, 246, 232, 0)); }
   .day .street::after { background: linear-gradient(to top, rgba(255, 246, 232, .94), rgba(255, 246, 232, .78) 55%, rgba(255, 246, 232, 0)); }
 
-  #caption { display: flex; align-items: center; gap: 14px; min-height: 58px; max-width: 590px; color: var(--words); transition: color 1.6s; }
+  #caption { display: flex; align-items: center; gap: 14px; min-height: 58px; max-width: 640px; color: var(--words); transition: color 1.6s; }
   #caption p { margin: 0; display: flex; flex-direction: column; gap: 3px; }
   #caption.in p, #caption.in #plaque { animation: arrive .42s cubic-bezier(.2, .7, .2, 1) both; }
   @keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
-  #plaque { flex: none; min-width: 23px; text-align: center; font: 700 19px/1 var(--sign); color: #f7f4ea; background: var(--enamel); border-radius: 6px; padding: 12px 10px 11px; box-shadow: inset 0 0 0 2.5px var(--enamel), inset 0 0 0 4px #f7f4ea; }
+  #plaque { flex: none; min-width: 23px; text-align: center; font: 700 19px/1 var(--sign); color: #f7f4ea; background: linear-gradient(#2759b5, #1c438c); border-radius: 7px; padding: 12px 10px 11px; box-shadow: inset 0 0 0 2.5px var(--enamel), inset 0 0 0 4px #f7f4ea, 0 2px 5px rgba(5, 8, 30, .45); }
   #plaque[hidden] { display: none; }
-  #who { font: 700 15px/1.15 var(--sign); letter-spacing: .035em; }
-  #line { font: italic 400 23px/1.16 var(--voice); text-wrap: balance; }
+  #who { font: 700 16px/1.15 var(--sign); letter-spacing: .035em; }
+  #line { font: italic 400 24px/1.16 var(--voice); text-wrap: balance; }
   /* When nobody in particular is speaking, the sizes change places. */
-  #plaque[hidden] + p #who { font: italic 400 30px/1.1 var(--voice); letter-spacing: 0; }
-  #plaque[hidden] + p #line { font: 600 16px/1.3 var(--sign); letter-spacing: .02em; }
+  #plaque[hidden] + p #who { font: italic 400 32px/1.1 var(--voice); letter-spacing: 0; }
+  #plaque[hidden] + p #line { font: 600 17px/1.3 var(--sign); letter-spacing: .02em; }
 
-  #controls { display: flex; flex: none; gap: 8px; pointer-events: auto; }
-  #controls button { font: 700 14px/1 var(--sign); letter-spacing: .03em; color: #f7f4ea; background: var(--enamel); border: 0; border-radius: 6px; padding: 13px 14px 12px; box-shadow: inset 0 0 0 2px var(--enamel), inset 0 0 0 3.2px rgba(247, 244, 234, .85); cursor: pointer; white-space: nowrap; transition: transform .15s, background-color .15s, opacity .3s; }
-  #controls button:hover:not(:disabled) { background: #2a5cb8; transform: translateY(-1px); }
-  #controls button:active:not(:disabled) { transform: translateY(1px); }
-  #controls button:focus-visible { outline: 3px solid var(--words); outline-offset: 3px; }
-  #controls button:disabled { opacity: .4; cursor: default; }
-  #controls.late #bells, #controls.late #hush { display: none; }
-  #again { display: none; }
-  .over #again { display: block; }
-  .over #lean { display: none; }
+  /* Enamel plates, like the number on a house. */
+  #controls { display: flex; flex: none; gap: 10px; pointer-events: auto; transition: opacity .8s; }
+  body:not(.here) #controls { opacity: 0; pointer-events: none; }
+  #controls button { box-sizing: border-box; display: grid; place-items: center; width: var(--key); height: var(--key); padding: 0; font: 700 19px/1 var(--sign); letter-spacing: .03em; color: #fdf7e6; border: 0; border-radius: 15px; background: linear-gradient(#2f66c9, #1b4189 78%); box-shadow: inset 0 0 0 2.5px #1d4794, inset 0 0 0 4.4px rgba(253, 247, 230, .92), inset 0 7px 8px 3px rgba(255, 255, 255, .13), 0 3px 0 #122c60, 0 6px 12px rgba(5, 8, 30, .5); cursor: pointer; transition: transform .12s, filter .15s, opacity .3s, box-shadow .12s; }
+  #controls svg { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+  #controls svg .f { fill: currentColor; }
+  #controls button:hover:not(:disabled) { filter: brightness(1.16); }
+  #controls button:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 2.5px #1d4794, inset 0 0 0 4.4px rgba(253, 247, 230, .92), inset 0 7px 8px 3px rgba(255, 255, 255, .08), 0 0 0 #122c60, 0 2px 5px rgba(5, 8, 30, .5); }
+  #controls button:focus-visible { outline: 3px solid var(--words); outline-offset: 4px; }
+  #controls button:disabled { opacity: .38; cursor: default; }
+  #controls #gift { background: linear-gradient(#ee5a4c, #b32a2c 78%); box-shadow: inset 0 0 0 2.5px #bd3030, inset 0 0 0 4.4px rgba(253, 247, 230, .92), inset 0 7px 8px 3px rgba(255, 255, 255, .16), 0 3px 0 #7a1a22, 0 6px 12px rgba(5, 8, 30, .5); }
+  #controls #gift:active { transform: translateY(3px) rotate(-3deg); }
+  #controls #enter, #controls #again { display: none; background: linear-gradient(#ffcb5c, #e08f24 78%); color: #4a2410; box-shadow: inset 0 0 0 2.5px #e59a30, inset 0 0 0 4.4px rgba(255, 250, 235, .95), inset 0 7px 8px 3px rgba(255, 255, 255, .25), 0 3px 0 #96560e, 0 6px 12px rgba(5, 8, 30, .5); animation: call 1.7s ease-in-out infinite; }
+  @keyframes call { 50% { transform: translateY(-4px); } }
+  .open #controls #enter, .morning #controls #again { display: grid; }
+  .tutti #bells, .tutti #hush, .open #bells, .dawn #bells, .dawn #hush, .morning #bells, .morning #hush, .dawn #gift { display: none; }
+  #mute .off, .mute #mute .on, #lean .out, .near #lean .in { display: none; }
+  .mute #mute .off, .near #lean .out { display: inline; }
 
-  /* Share, comments and who else is here: the platform draws these, and hides whichever it has no use for. */
-  #sky { position: fixed; top: 14px; right: 16px; display: flex; gap: 8px; --claude-color: #f7f4ea; --claude-background: var(--enamel); --claude-radius: 6px; --claude-height: 34px; --claude-font-family: var(--sign); }
-
-  noscript p { position: fixed; inset: 36% 24px auto; margin: 0; text-align: center; font: italic 400 23px/1.3 var(--voice); }
+  .plain { display: none; position: fixed; inset: 36% 24px auto; margin: 0; text-align: center; font: italic 400 23px/1.3 var(--voice); }
+  .blind .plain, noscript .plain { display: block; }
+  .blind .street { display: none; }
   h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
   @media (min-aspect-ratio: 1001/1000) and (max-width: 1000px), (min-aspect-ratio: 1001/1000) and (max-height: 640px) {
-    .street { padding: 30px 18px 12px; gap: 20px; } #caption { min-height: 46px; gap: 11px; }
-    #who { font-size: 13px; } #line { font-size: 18px; } #plaque { font-size: 16px; padding: 10px 8px 9px; min-width: 20px; }
-    #plaque[hidden] + p #who { font-size: 22px; } #plaque[hidden] + p #line { font-size: 13.5px; }
-    #controls { gap: 6px; } #controls button { padding: 10px 10px 9px; font-size: 12.5px; }
+    :root { --key: 46px; }
+    .street { padding-top: 30px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); gap: 20px; } #caption { min-height: 46px; gap: 11px; }
+    #who { font-size: 13.5px; } #line { font-size: 18.5px; } #plaque { font-size: 16px; padding: 10px 8px 9px; min-width: 20px; }
+    #plaque[hidden] + p #who { font-size: 23px; } #plaque[hidden] + p #line { font-size: 14px; }
+    #controls { gap: 8px; } #controls button { border-radius: 13px; font-size: 16px; }
   }
-  @media (min-aspect-ratio: 1001/1000) and (max-width: 740px) { #plaque[hidden] + p #who { font-size: 19px; } #line { font-size: 16px; } #controls button { padding: 10px 8px 9px; } }
+  @media (min-aspect-ratio: 1001/1000) and (max-width: 740px) { #plaque[hidden] + p #who { font-size: 19px; } #line { font-size: 16px; } }
   @media (max-aspect-ratio: 1000/1000) {
-    .street { flex-direction: column; align-items: center; gap: 12px; padding: 40px 16px 16px; }
-    #caption { min-height: 78px; max-width: 460px; justify-content: center; }
+    .street { flex-direction: column; align-items: center; gap: 12px; padding: 40px 14px calc(14px + env(safe-area-inset-bottom)); }
+    #caption { min-height: 70px; max-width: 480px; justify-content: center; }
     #plaque[hidden] + p { text-align: center; align-items: center; }
     #line { font-size: 20px; } #plaque[hidden] + p #who { font-size: 27px; }
-    #controls { gap: 6px; }
-    #controls button { padding: 14px 10px 13px; font-size: 13.5px; }
   }
+  @media (max-aspect-ratio: 1000/1000) and (max-width: 420px) { :root { --key: 50px; } #controls { gap: 8px; } }
+  @media (max-aspect-ratio: 1000/1000) and (max-width: 372px) { :root { --key: 45px; } #controls { gap: 6px; } #line { font-size: 18px; } }
   @media (max-height: 430px) {
-    .street { padding: 20px 14px 8px; } #caption { min-height: 40px; }
+    :root { --key: 42px; }
+    .street { padding-top: 20px; padding-bottom: 8px; } #caption { min-height: 40px; }
   }
-  @media (pointer: coarse) { #controls button { padding-top: 14px; padding-bottom: 13px; } }
   @media (prefers-reduced-motion: reduce) {
-    #caption.in p, #caption.in #plaque { animation: none; }
+    #caption.in p, #caption.in #plaque, #controls #enter, #controls #again { animation: none; }
     #controls button, #caption { transition: none; }
   }
 </style>
 </head>
 <body>
-<h1>Quiet hours</h1>
+<h1 id="title">Quiet hours</h1>
 <canvas id="stage" aria-hidden="true"></canvas>
-<div id="flats" role="group" aria-label="Twenty-four windows. Press one to wake whoever lives there, press again to let them sleep. Arrow keys move between windows."></div>
+<div id="flats" role="group" aria-label="Twenty-four windows"></div>
 <div class="street">
-  <div id="caption" aria-live="polite"><span id="plaque" hidden></span><p><span id="who">You forgot your keys.</span><span id="line">Throw a snowball at a window. Somebody might let you in.</span></p></div>
+  <div id="caption" aria-live="polite"><span id="plaque" hidden></span><p><span id="who"></span><span id="line"></span></p></div>
   <div id="controls">
-    <button type="button" id="again">Another night</button>
-    <button type="button" id="bells">Ring every bell</button>
-    <button type="button" id="hush">Lights out</button>
-    <button type="button" id="lean">Lean in</button>
-    <button type="button" id="mute">Sound on</button>
+    <button type="button" id="enter"><svg viewBox="0 0 24 24"><path d="M5 21V4.6Q12 1 19 4.6V21M3 21h18"/><path class="f" d="M15.4 13.2v.1" stroke-width="3"/><path d="M8.6 8.4h6.8"/></svg></button>
+    <button type="button" id="again"><svg viewBox="0 0 24 24"><path d="M20 12.5a8 8 0 1 1-2.6-6.4M20.4 3.2v4.6h-4.6"/><path class="f" d="M14.6 14.4A4.2 4.2 0 0 1 10.4 9a4 4 0 1 0 4.200 5.400z" stroke-width="1"/></svg></button>
+    <button type="button" id="gift"><svg viewBox="0 0 24 24"><path d="M3.4 8.600h17.200v4H3.400zM5 12.600h14V21H5zM12 8.600V21M12 8.600C8 8.600 6.600 6.800 7.200 5 8 2.800 11.400 3.400 12 8.600c.6-5.200 4-5.800 4.800-3.600.6 1.800-.8 3.600-4.800 3.600"/></svg></button>
+    <button type="button" id="bells"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M5.400 16.800c1.700-1.700 1.600-3.900 1.700-6.200.1-3.200 2.100-5.200 4.900-5.200s4.800 2 4.900 5.200c.1 2.300 0 4.500 1.700 6.200z"/><path d="M12 5.300V3.400M10.200 19.500a2 2 0 0 0 3.600 0M2.600 9.300c.2-1.700.8-3 2-4.200M21.400 9.300c-.2-1.700-.8-3-2-4.200"/></svg></button>
+    <button type="button" id="hush"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M18.600 14.800A7.800 7.800 0 0 1 9 5a7.900 7.900 0 1 0 9.600 9.800z"/><path d="M14.200 4.200h4.200l-4.200 4.600h4.200M19.200 10.400h2.200l-2.200 2.500h2.200" stroke-width="1.700"/></svg></button>
+    <button type="button" id="lean"><svg viewBox="0 0 24 24"><circle class="f" fill-opacity=".2" cx="10.300" cy="10.300" r="6.500"/><path d="M15.200 15.200l5.400 5.400M7.500 10.300h5.600"/><path class="in" d="M10.300 7.500v5.600"/></svg></button>
+    <button type="button" id="mute"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M3.600 9.400h3.600L12 5.200v13.600l-4.800-4.200H3.600z"/><path class="on" d="M15.400 9a4.400 4.400 0 0 1 0 6M18 6.400a8 8 0 0 1 0 11.200"/><path class="off" d="M15.600 9.600l5 5M20.600 9.600l-5 5"/></svg></button>
+    <button type="button" id="tongue">PL</button>
   </div>
 </div>
-<div id="sky"><claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share></div>
-<noscript><p>Quiet hours needs JavaScript to draw the house and play the music.</p></noscript>
+<p class="plain">This browser cannot draw the house. A newer one can.<br>Ta przeglądarka nie potrafi narysować domu. Nowsza da radę.</p>
+<noscript><p class="plain">Quiet hours needs JavaScript to draw the house and play the music.</p></noscript>
 
+<script>window.QH = { TAG: '?v=7f072d6' };</script>
 <!-- the music -->
-<script src="js/score.js"></script>
-<script src="js/synth.js"></script>
-<script src="js/reader.js"></script>
-<script src="js/engine.js"></script>
+<script src="js/score.js?v=7f072d6"></script>
+<script src="js/synth.js?v=7f072d6"></script>
+<script src="js/fx.js?v=7f072d6"></script>
+<script src="js/reader.js?v=7f072d6"></script>
+<script src="js/engine.js?v=7f072d6"></script>
 <!-- the house and everybody in it -->
-<script src="js/puppet.js"></script>
-<script src="js/cast.js"></script>
-<script src="js/rooms-1.js"></script>
-<script src="js/rooms-2.js"></script>
-<script src="js/rooms-3.js"></script>
-<script src="js/house.js"></script>
-<script src="js/sky.js"></script>
-<script src="js/windows.js"></script>
-<script src="js/stage.js"></script>
-<script src="js/street.js"></script>
-<script src="js/together.js"></script>
+<script src="js/puppet.js?v=7f072d6"></script>
+<script src="js/cast.js?v=7f072d6"></script>
+<script src="js/plan.js?v=7f072d6"></script>
+<script src="js/gl.js?v=7f072d6"></script>
+<script src="js/art-index.js?v=7f072d6"></script>
+<script src="js/art.js?v=7f072d6"></script>
+<script src="js/bits.js?v=7f072d6"></script>
+<script src="js/flats.js?v=7f072d6"></script>
+<script src="js/windows.js?v=7f072d6"></script>
+<script src="js/silly.js?v=7f072d6"></script>
+<script src="js/sky.js?v=7f072d6"></script>
+<script src="js/stage.js?v=7f072d6"></script>
+<script src="js/street.js?v=7f072d6"></script>
+<!-- everything else -->
+<script src="js/play.js?v=7f072d6"></script>
+<script src="js/props.js?v=7f072d6"></script>
+<script src="js/treats.js?v=7f072d6"></script>
+<script src="js/visitors.js?v=7f072d6"></script>
 <!-- the night -->
-<script src="js/main.js"></script>
+<script src="js/main.js?v=7f072d6"></script>
 </body>
 </html>

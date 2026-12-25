@@ -1,0 +1,631 @@
+/* Quiet Hours: the projector.
+
+   The house and everybody in it are small models, photographed in plain
+   daylight. The night is made here: every picture is turned back into linear
+   light, multiplied by whatever lamps reach that spot, and added up in a
+   buffer that knows brighter than white. A lens at the end lets the bright
+   things glow a little and squeezes it all onto the screen.
+
+   Positions are in the house's own units (see plan.js), y down. */
+(function (root) {
+  'use strict';
+  const QH = root.QH || (root.QH = {});
+  const { sin, cos, max, min, ceil, floor, hypot, pow } = Math;
+
+  const lin1 = (v) => (v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4));
+  const seen = new Map();
+  // '#rrggbb' to linear light
+  const lin = (hex) => {
+    let c = seen.get(hex);
+    if (!c) seen.set(hex, (c = [1, 3, 5].map((i) => lin1(parseInt(hex.slice(i, i + 2), 16) / 255))));
+    return c;
+  };
+  QH.lin = lin;
+  QH.lin1 = lin1;
+
+  const HEAD = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+`;
+  const VS = `#version 300 es
+layout(location=0) in vec2 aPos;
+layout(location=1) in vec2 aUv;
+layout(location=2) in vec4 aCol;
+layout(location=3) in vec2 aMode;
+uniform vec4 uView;
+out vec2 vUv;
+out vec4 vCol;
+out vec2 vMode;
+out vec2 vPos;
+void main() {
+  gl_Position = vec4(aPos * uView.xy + uView.zw, 0., 1.);
+  vUv = aUv;
+  vCol = aCol;
+  vMode = aMode;
+  vPos = aPos;
+}`;
+  // What aMode.x means: 0 its own light, 1 lit by every lamp, 2 lit by the sky only (house and ground, which
+  // get their lamplight from the light passes), 3 a soft glow, 4 a sharper one, 5 a thin soft line, 6 a picture
+  // that is linear light already.
+  const FS =
+    HEAD +
+    `in vec2 vUv;
+in vec4 vCol;
+in vec2 vMode;
+in vec2 vPos;
+uniform sampler2D uTex;
+uniform sampler2D uAll;
+uniform sampler2D uSky;
+uniform vec4 uGrid;
+uniform vec4 uCoat;
+uniform vec3 uHat;
+out vec4 o;
+vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
+void main() {
+  float m = vMode.x;
+  if (m > 5.5) {
+    o = vec4(texture(uTex, vUv).rgb * vCol.rgb * vCol.a, 0.);
+    return;
+  }
+  if (m > 2.5) {
+    float a;
+    if (m < 4.5) {
+      float d = min(1., length(vUv * 2. - 1.));
+      float q = 1. - d * d;
+      a = m < 3.5 ? q * q : q * q / (1. + 40. * d * d);
+    } else {
+      float d = abs(vUv.y * 2. - 1.);
+      a = smoothstep(1., .35, d);
+    }
+    a *= vCol.a;
+    o = vec4(vCol.rgb * a, a * (1. - vMode.y));
+    return;
+  }
+  vec4 t = texture(uTex, vUv);
+  vec3 c = toLinear(min(vec3(1.), t.rgb / max(t.a, .002)));
+  if (uCoat.a > 0.) {
+    // half green, half blue and no red at all: those are their eyes
+    float m = max(c.g, c.b), e = smoothstep(.35, .6, (min(c.g, c.b) - c.r) / max(m, .0001));
+    float g = max(0., c.g - max(c.r, c.b));
+    c = c - vec3(0., g, 0.) + g * uCoat.rgb;
+    float b = max(0., c.b - max(c.r, c.g));
+    c = c - vec3(0., 0., b) + b * uHat;
+    c = mix(c, m * vec3(.16, .5, 1.1), e);
+  }
+  vec2 u = (vPos - uGrid.xy) * uGrid.zw;
+  vec3 L = m < .5 ? vec3(1.) : m < 1.5 ? texture(uAll, u).rgb : texture(uSky, u).rgb;
+  float a = t.a * vCol.a;
+  o = vec4(c * vCol.rgb * L * a, a * (1. - vMode.y));
+}`;
+  const QUAD = `#version 300 es
+out vec2 vUv;
+void main() {
+  vec2 p = vec2(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1.);
+  vUv = p * .5 + .5;
+  gl_Position = vec4(p, 0., 1.);
+}`;
+  const DOWN =
+    HEAD +
+    `in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec4 uP;
+out vec4 o;
+void main() {
+  vec2 d = uP.xy;
+  vec3 c = texture(uTex, vUv + d * vec2(-1., -1.)).rgb + texture(uTex, vUv + d * vec2(1., -1.)).rgb
+         + texture(uTex, vUv + d * vec2(-1., 1.)).rgb + texture(uTex, vUv + d).rgb;
+  c = min(c * .25, vec3(6.));
+  float l = max(c.r, max(c.g, c.b));
+  o = vec4(c * max(0., l - uP.z) / max(l, .0001), 1.);
+}`;
+  const BLUR =
+    HEAD +
+    `in vec2 vUv;
+uniform sampler2D uTex;
+uniform vec4 uP;
+out vec4 o;
+void main() {
+  vec2 d = uP.xy;
+  o = vec4(texture(uTex, vUv).rgb * .1964 + (texture(uTex, vUv + d * 1.411764).rgb + texture(uTex, vUv - d * 1.411764).rgb) * .2969
+    + (texture(uTex, vUv + d * 3.294117).rgb + texture(uTex, vUv - d * 3.294117).rgb) * .0945
+    + (texture(uTex, vUv + d * 5.176470).rgb + texture(uTex, vUv - d * 5.176470).rgb) * .0104, 1.);
+}`;
+  const LENS =
+    HEAD +
+    `in vec2 vUv;
+uniform sampler2D uTex;
+uniform sampler2D uB1;
+uniform sampler2D uB2;
+uniform vec4 uP;
+uniform vec4 uQ;
+out vec4 o;
+float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uP.w) * 43758.5453); }
+vec3 enc(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+void main() {
+  vec2 u = vec2(vUv.x, 1. - vUv.y);
+  vec3 c = texture(uTex, u).rgb * uP.x + (texture(uB1, u).rgb * .55 + texture(uB2, u).rgb * .75) * uP.y;
+  vec2 v = (vUv - .5) * vec2(1., .86);
+  c *= 1. - uP.z * smoothstep(.25, .95, dot(v, v) * 2.3);
+  // up to three quarters it is what it is, above that it bends towards white
+  vec3 h = max(c - .72, 0.);
+  c = min(c, vec3(.72)) + .28 * (1. - exp(-h / .28));
+  float l = dot(c, vec3(.26, .64, .1));
+  c = mix(vec3(l), c, uQ.x);
+  o = vec4(enc(c) + (rnd(gl_FragCoord.xy) - .5) / 255., 1.);
+}`;
+
+  const STRIDE = 10,
+    MANY = 3000;
+
+  class Gl {
+    constructor(canvas) {
+      const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+      if (!gl) throw new Error('no webgl2');
+      this.gl = gl;
+      this.canvas = canvas;
+      const f32 = gl.getExtension('EXT_color_buffer_float'),
+        f16 = gl.getExtension('EXT_color_buffer_half_float');
+      this.hdr = !!(f32 || f16);
+      this.v = new Float32Array(MANY * 4 * STRIDE);
+      this.n = 0;
+      this.now = null;
+      this.stack = [];
+      this.m = [1, 0, 0, 1, 0, 0];
+      this.build();
+      this.wh = [2, 2];
+    }
+    build() {
+      const gl = this.gl;
+      const sh = (type, src) => {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s));
+        return s;
+      };
+      const prog = (vs, fs, names) => {
+        const p = gl.createProgram();
+        gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+        gl.attachShader(p, sh(gl.FRAGMENT_SHADER, fs));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+        const u = {};
+        for (const n of names) u[n] = gl.getUniformLocation(p, n);
+        return { p, u };
+      };
+      this.main = prog(VS, FS, ['uView', 'uTex', 'uAll', 'uSky', 'uGrid', 'uCoat', 'uHat']);
+      this.down = prog(QUAD, DOWN, ['uTex', 'uP']);
+      this.blur = prog(QUAD, BLUR, ['uTex', 'uP']);
+      this.lens = prog(QUAD, LENS, ['uTex', 'uB1', 'uB2', 'uP', 'uQ']);
+      this.vao = gl.createVertexArray();
+      gl.bindVertexArray(this.vao);
+      this.vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, this.v.byteLength, gl.DYNAMIC_DRAW);
+      [2, 2, 4, 2].reduce((at, n, i) => {
+        gl.enableVertexAttribArray(i);
+        gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, at * 4);
+        return at + n;
+      }, 0);
+      const ix = new Uint16Array(MANY * 6);
+      for (let i = 0; i < MANY; i++) ix.set([0, 1, 2, 0, 2, 3].map((q) => q + i * 4), i * 6);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      this.none = gl.createVertexArray();
+      this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+      this.white = this.texture({ w: 1, h: 1, data: new Uint8Array([255, 255, 255, 255]) });
+      this.grid = null;
+    }
+
+    /* ---------- pictures ---------- */
+
+    // From an image, a canvas, a bitmap (premultiplied already) or {w, h, data}.
+    texture(src, o) {
+      const gl = this.gl,
+        t = gl.createTexture(),
+        q = o || {};
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, !q.ready);
+      gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+      const w = src.w || src.naturalWidth || src.width,
+        h = src.h || src.naturalHeight || src.height;
+      if (src.data) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, src.data);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src);
+      const mips = q.mips !== false && w > 4;
+      if (mips) gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      this.held = null;
+      return { t, w, h };
+    }
+    // Put a canvas into a texture that is used again and again.
+    refill(tex, canvas) {
+      const gl = this.gl;
+      this.flush();
+      gl.activeTexture(gl.TEXTURE0);
+      if (!tex.t) {
+        tex.t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex.t);
+        for (const [k, v] of [
+          [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+          [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+          [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+          [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+        ])
+          gl.texParameteri(gl.TEXTURE_2D, k, v);
+      } else gl.bindTexture(gl.TEXTURE_2D, tex.t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      if (tex.w === canvas.width && tex.h === canvas.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+      else {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, canvas);
+        tex.w = canvas.width;
+        tex.h = canvas.height;
+      }
+      this.held = null;
+      return tex;
+    }
+    drop(tex) {
+      if (tex && tex.t) this.gl.deleteTexture(tex.t);
+      this.held = null;
+    }
+    // Somewhere to draw that is not the screen.
+    target(w, h, filter) {
+      const gl = this.gl,
+        t = gl.createTexture(),
+        f = gl.createFramebuffer();
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (this.hdr) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+      else gl.texStorage2D(gl.TEXTURE_2D, 1, gl.SRGB8_ALPHA8, w, h);
+      const q = filter === 'near' ? gl.NEAREST : gl.LINEAR;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, q);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, q);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && this.hdr) {
+        this.hdr = false;
+        gl.deleteTexture(t);
+        gl.deleteFramebuffer(f);
+        return this.target(w, h, filter);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.held = null;
+      return { f, t, w, h };
+    }
+    forget(q) {
+      if (!q) return;
+      this.gl.deleteTexture(q.t);
+      this.gl.deleteFramebuffer(q.f);
+    }
+
+    resize(w, h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+      this.wh = [w, h];
+      for (const k of ['scene', 'b1', 'b1x', 'b2', 'b2x']) this.forget(this[k]);
+      this.scene = this.target(w, h, 'near');
+      const a = max(2, ceil(w / 4)),
+        b = max(2, ceil(h / 4));
+      this.b1 = this.target(a, b);
+      this.b1x = this.target(a, b);
+      const c = max(2, ceil(w / 14)),
+        d = max(2, ceil(h / 14));
+      this.b2 = this.target(c, d);
+      this.b2x = this.target(c, d);
+    }
+
+    /* ---------- light ---------- */
+
+    // Two coarse maps of how much light there is: from everything, and from the sky alone.
+    light(g) {
+      const gl = this.gl;
+      this.flush();
+      if (!this.grid || this.grid.w !== g.w || this.grid.h !== g.h) {
+        if (this.grid) {
+          gl.deleteTexture(this.grid.a);
+          gl.deleteTexture(this.grid.b);
+        }
+        const mk = () => {
+          const t = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, g.w, g.h);
+          for (const [k, v] of [
+            [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+            [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+            [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+            [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]
+          ])
+            gl.texParameteri(gl.TEXTURE_2D, k, v);
+          return t;
+        };
+        gl.activeTexture(gl.TEXTURE0);
+        this.grid = { w: g.w, h: g.h, a: mk(), b: mk() };
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.bindTexture(gl.TEXTURE_2D, this.grid.a);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.w, g.h, gl.RGBA, gl.FLOAT, g.all);
+      gl.bindTexture(gl.TEXTURE_2D, this.grid.b);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, g.w, g.h, gl.RGBA, gl.FLOAT, g.sky);
+      this.gridAt = [g.x0 - g.cell / 2, g.y0 - g.cell / 2, 1 / (g.w * g.cell), 1 / (g.h * g.cell)];
+      this.held = null;
+    }
+
+    /* ---------- drawing ---------- */
+
+    // Start drawing into a target. The view is given as scale and offset in its pixels.
+    begin(to, zx, zy, ox, oy, clear) {
+      const gl = this.gl,
+        w = to.w,
+        h = to.h;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.f);
+      gl.viewport(0, 0, w, h);
+      gl.disable(gl.SCISSOR_TEST);
+      if (clear) {
+        gl.clearColor(clear[0], clear[1], clear[2], 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(this.main.p);
+      gl.bindVertexArray(this.vao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      const u = this.main.u;
+      gl.uniform1i(u.uTex, 0);
+      gl.uniform1i(u.uAll, 1);
+      gl.uniform1i(u.uSky, 2);
+      if (this.grid) {
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, this.grid.a);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.grid.b);
+        gl.uniform4fv(u.uGrid, this.gridAt);
+      }
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform4f(u.uCoat, 0, 0, 0, 0);
+      gl.uniform3f(u.uHat, 0, 0, 0);
+      this.dyed = false;
+      this.size = [w, h];
+      this.draws = 0;
+      this.quads = 0;
+      this.now = null;
+      this.held = null;
+      this.n = 0;
+      this.m = [1, 0, 0, 1, 0, 0];
+      this.stack.length = 0;
+      this.view(zx, zy, ox, oy);
+    }
+    view(zx, zy, ox, oy) {
+      this.flush();
+      const [w, h] = this.size;
+      this.eye = [zx, zy, ox, oy];
+      // targets are upside down for WebGL and for us alike, so only the picture on the glass is turned over, by the lens
+      this.gl.uniform4f(this.main.u.uView, (2 * zx) / w, (2 * zy) / h, (2 * ox) / w - 1, (2 * oy) / h - 1);
+    }
+    // From now on nothing shows outside this part of the view. clip() with nothing takes it away again.
+    clip(x, y, w, h) {
+      const { gl } = this;
+      this.flush();
+      if (x === undefined) {
+        gl.disable(gl.SCISSOR_TEST);
+        return;
+      }
+      const [zx, zy, ox, oy] = this.eye,
+        x0 = floor(x * zx + ox),
+        y0 = floor(y * zy + oy);
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(x0, y0, max(0, ceil((x + w) * zx + ox) - x0), max(0, ceil((y + h) * zy + oy) - y0));
+    }
+    flush() {
+      if (!this.n) return;
+      const gl = this.gl;
+      if (this.held !== this.now) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.now);
+        this.held = this.now;
+      }
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.v, 0, this.n * 4 * STRIDE);
+      gl.drawElements(gl.TRIANGLES, this.n * 6, gl.UNSIGNED_SHORT, 0);
+      this.draws++;
+      this.quads += this.n;
+      this.n = 0;
+    }
+    use(t) {
+      if (this.now !== t) {
+        this.flush();
+        this.now = t;
+      }
+    }
+    // Pure green becomes this coat, pure blue this hat (see art/briefs/f.md). dye() with nothing goes back to normal.
+    dye(coat, hat) {
+      this.flush();
+      const u = this.main.u;
+      if (coat) {
+        const a = lin(coat),
+          b = lin(hat);
+        this.gl.uniform4f(u.uCoat, a[0] / 0.62, a[1] / 0.62, a[2] / 0.62, 1);
+        this.gl.uniform3f(u.uHat, b[0] / 0.72, b[1] / 0.72, b[2] / 0.72);
+      } else this.gl.uniform4f(u.uCoat, 0, 0, 0, 0);
+    }
+    push() {
+      this.stack.push(this.m);
+      this.m = this.m.slice();
+    }
+    pop() {
+      this.m = this.stack.pop();
+    }
+    move(x, y) {
+      const m = this.m;
+      m[4] += m[0] * x + m[2] * y;
+      m[5] += m[1] * x + m[3] * y;
+    }
+    turn(a) {
+      if (!a) return;
+      const m = this.m,
+        c = cos(a),
+        s = sin(a),
+        [p, q, r, t] = m;
+      m[0] = p * c + r * s;
+      m[1] = q * c + t * s;
+      m[2] = r * c - p * s;
+      m[3] = t * c - q * s;
+    }
+    scale(x, y) {
+      const m = this.m;
+      m[0] *= x;
+      m[1] *= x;
+      m[2] *= y;
+      m[3] *= y;
+    }
+    // Four corners in order, with their places in the picture.
+    face(t, x0, y0, u0, v0, x1, y1, u1, v1, x2, y2, u2, v2, x3, y3, u3, v3, r, g, b, a, lit, add) {
+      if (this.now !== t) {
+        this.flush();
+        this.now = t;
+      }
+      if (this.n >= MANY) this.flush();
+      const v = this.v,
+        m = this.m,
+        [p, q, s, w, e, f] = m;
+      let k = this.n * 4 * STRIDE;
+      const put = (x, y, U, V) => {
+        v[k] = p * x + s * y + e;
+        v[k + 1] = q * x + w * y + f;
+        v[k + 2] = U;
+        v[k + 3] = V;
+        v[k + 4] = r;
+        v[k + 5] = g;
+        v[k + 6] = b;
+        v[k + 7] = a;
+        v[k + 8] = lit;
+        v[k + 9] = add;
+        k += STRIDE;
+      };
+      put(x0, y0, u0, v0);
+      put(x1, y1, u1, v1);
+      put(x2, y2, u2, v2);
+      put(x3, y3, u3, v3);
+      this.n++;
+    }
+    quad(tex, x, y, w, h, u0, v0, u1, v1, c, a, lit, add) {
+      this.face(tex, x, y, u0, v0, x + w, y, u1, v0, x + w, y + h, u1, v1, x, y + h, u0, v1, c[0], c[1], c[2], a, lit, add);
+    }
+    rect(x, y, w, h, c, a, lit, add) {
+      this.quad(this.white.t, x, y, w, h, 0.5, 0.5, 0.5, 0.5, c, a === undefined ? 1 : a, lit || 0, add || 0);
+    }
+    // Two colours, top to bottom or left to right.
+    fade(x, y, w, h, c0, a0, c1, a1, side, lit, add) {
+      if (this.now !== this.white.t) this.use(this.white.t);
+      if (this.n >= MANY) this.flush();
+      const v = this.v,
+        [p, q, s, z, e, f] = this.m;
+      let k = this.n * 4 * STRIDE;
+      const put = (X, Y, c, a) => {
+        v[k] = p * X + s * Y + e;
+        v[k + 1] = q * X + z * Y + f;
+        v[k + 2] = v[k + 3] = 0.5;
+        v[k + 4] = c[0];
+        v[k + 5] = c[1];
+        v[k + 6] = c[2];
+        v[k + 7] = a;
+        v[k + 8] = lit || 0;
+        v[k + 9] = add || 0;
+        k += STRIDE;
+      };
+      put(x, y, c0, a0);
+      put(x + w, y, side ? c1 : c0, side ? a1 : a0);
+      put(x + w, y + h, c1, a1);
+      put(x, y + h, side ? c0 : c1, side ? a0 : a1);
+      this.n++;
+    }
+    glow(x, y, r, c, a, sharp) {
+      this.quad(this.now || this.white.t, x - r, y - r, r * 2, r * 2, 0, 0, 1, 1, c, a, sharp ? 4 : 3, 1);
+    }
+    // A soft blot: shadows, mostly.
+    blot(x, y, rx, ry, c, a) {
+      this.quad(this.now || this.white.t, x - rx, y - ry, rx * 2, ry * 2, 0, 0, 1, 1, c, a, 3, 0);
+    }
+    line(x0, y0, x1, y1, w, c, a, add, w1) {
+      const d = hypot(x1 - x0, y1 - y0) || 1,
+        nx = (-(y1 - y0) / d) * w * 0.5,
+        ny = ((x1 - x0) / d) * w * 0.5,
+        k = w1 === undefined ? 1 : w1 / w;
+      this.face(
+        this.now || this.white.t,
+        x0 + nx,
+        y0 + ny,
+        0,
+        0,
+        x1 + nx * k,
+        y1 + ny * k,
+        1,
+        0,
+        x1 - nx * k,
+        y1 - ny * k,
+        1,
+        1,
+        x0 - nx,
+        y0 - ny,
+        0,
+        1,
+        c[0],
+        c[1],
+        c[2],
+        a,
+        5,
+        add || 0
+      );
+    }
+
+    /* ---------- the lens ---------- */
+
+    pass(p, to, tex, x, y, z, w) {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.f : null);
+      gl.viewport(0, 0, to ? to.w : this.wh[0], to ? to.h : this.wh[1]);
+      gl.useProgram(p.p);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tex.t);
+      gl.uniform1i(p.u.uTex, 0);
+      gl.uniform4f(p.u.uP, x, y, z, w);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    finish(o) {
+      const gl = this.gl,
+        { scene, b1, b1x, b2, b2x } = this;
+      this.flush();
+      gl.disable(gl.BLEND);
+      gl.bindVertexArray(this.none);
+      this.pass(this.down, b1, scene, 1 / scene.w, 1 / scene.h, o.over === undefined ? 0.55 : o.over, 0);
+      this.pass(this.blur, b1x, b1, 1 / b1.w, 0, 0, 0);
+      this.pass(this.blur, b1, b1x, 0, 1 / b1.h, 0, 0);
+      this.pass(this.down, b2, b1, 1 / b1.w, 1 / b1.h, 0, 0);
+      this.pass(this.blur, b2x, b2, 1.6 / b2.w, 0, 0, 0);
+      this.pass(this.blur, b2, b2x, 0, 1.6 / b2.h, 0, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.viewport(0, 0, this.wh[0], this.wh[1]);
+      const { p, u } = this.lens;
+      gl.useProgram(p);
+      [scene, b1, b2].forEach((q, i) => {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, q.t);
+      });
+      gl.uniform1i(u.uTex, 0);
+      gl.uniform1i(u.uB1, 1);
+      gl.uniform1i(u.uB2, 2);
+      gl.uniform4f(u.uP, o.exposure || 1, o.bloom === undefined ? 1 : o.bloom, o.dark || 0, (o.t || 0) % 61);
+      gl.uniform4f(u.uQ, o.colour === undefined ? 1.06 : o.colour, 0, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      this.held = null;
+    }
+  }
+  QH.Gl = Gl;
+  void floor;
+  void min;
+})(typeof window !== 'undefined' ? window : globalThis);

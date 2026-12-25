@@ -68,6 +68,8 @@
       this.held = [];
       this.born = clock();
       try {
+        // a phone that is on silent still plays: this is the thing being played with
+        if (root.navigator && navigator.audioSession) navigator.audioSession.type = 'playback';
         const A = root.AudioContext || root.webkitAudioContext;
         if (A) {
           this.ctx = new A({ latencyHint: 'interactive' });
@@ -77,7 +79,7 @@
         this.ctx = null;
       }
       try {
-        this.cook = new Worker('js/kitchen.js');
+        this.cook = new Worker('js/kitchen.js' + (QH.TAG || ''));
         this.cook.onmessage = (m) => this.served(m.data);
         this.cook.onerror = () => {
           this.cook = null;
@@ -270,6 +272,13 @@
       this.busy = max(0, this.busy - 1);
       const q = this.asked.get(m.key);
       this.shelve(m.key, m.data, m.rate, q ? q.by : 0);
+      // somebody may be waiting for exactly this one
+      if (this.late.length)
+        this.late = this.late.filter((l) => {
+          if (!l.world || l.key !== m.key) return true;
+          if (clock() - l.at < 0.6) this.play(l.world, l.o);
+          return false;
+        });
       this.serve();
     }
     shelve(key, data, rate, used) {
@@ -314,6 +323,21 @@
         for (let b = 0; b < 2; b++) for (const e of this.perf.events(id, this.perf.bar(soon) + b)) this.order(e, soon + 0.5);
       this.ask('loop:wind', { loop: 'wind' }, soon + 4);
       this.serve();
+    }
+    // Things that will be wanted before long. [[name, m], ...]
+    stock(list, secs) {
+      const t = clock() + (secs || 6);
+      list.forEach(([k, m], i) => QH.synth.SOUNDS[k] && this.order({ k, m }, t + i * 0.05));
+      this.serve();
+    }
+    // The same sound a little higher or lower, if that one is ready.
+    cousin(k, m) {
+      if (m === undefined || m < 30) return null;
+      for (const d of [1, -1, 2, -2, 3, -3]) {
+        const q = this.shelf.get(k + ':' + (m + d) + ':0');
+        if (q) return [q, pow(2, -d / 12)];
+      }
+      return null;
     }
 
     /* ---------- playing ---------- */
@@ -397,19 +421,27 @@
         if (this.held.length < 24) this.held.push([k, { ...o, at }]);
         return;
       }
-      const have = this.order(e, at);
+      if (!QH.synth.SOUNDS[k]) return;
+      let have = this.order(e, at),
+        bend = o.rate || 1;
       if (!have) {
-        this.late.push({ world: k, o: { ...o, at }, at });
         this.serve();
-        return;
+        const near = this.cousin(k, o.m);
+        if (near) {
+          have = near[0];
+          bend *= near[1];
+        } else {
+          this.late.push({ world: k, key: QH.synth.soundKey(e), o: { ...o, at }, at });
+          return;
+        }
       }
       const src = c.createBufferSource(),
         g = c.createGain(),
         p = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
       src.buffer = have.b;
-      g.gain.value = QH.synth.LEVEL[k] * (o.v === undefined ? 1 : o.v);
+      g.gain.value = (QH.synth.LEVEL[k] || 0.3) * (o.v === undefined ? 1 : o.v);
       if (p.pan) p.pan.value = clamp(o.pan || 0, -1, 1);
-      if (o.rate) src.playbackRate.value = o.rate;
+      if (bend !== 1) src.playbackRate.value = bend;
       src.connect(g);
       g.connect(p);
       p.connect(this.world.inp);
@@ -472,7 +504,7 @@
       if (this.late.length)
         this.late = this.late.filter((q) => {
           if (q.world) {
-            if (this.shelf.has(QH.synth.soundKey({ k: q.world, m: q.o.m }))) {
+            if (this.shelf.has(q.key)) {
               if (t - q.at < 0.6) this.play(q.world, q.o);
               return false;
             }
@@ -494,12 +526,12 @@
       const now = c.currentTime;
       const crowd = 0.6 + 0.7 * exp(-(max(1, n) - 1) / 2.2);
       this.sum.gain.setTargetAtTime(crowd, now, 0.4);
-      for (const { id, pan, near, open } of list) {
+      for (const { id, pan, near, open, off } of list) {
         const s = this.strips[id];
         if (!this.perf.awake.has(id) || s.shut) continue;
         // `near` 1 is the usual view, more is close by, less is through a wall
         const g = near >= 1 ? 1 + 0.55 * (near - 1) : 0.22 + 0.78 * near;
-        s.inp.gain.setTargetAtTime(g * (0.45 + 0.55 * open), now, 0.09);
+        s.inp.gain.setTargetAtTime(off ? 0 : g * (0.45 + 0.55 * open), now, 0.09);
         s.lp.frequency.setTargetAtTime(min(17000, 420 * pow(17000 / 420, open) * (near < 1 ? 0.06 + 0.94 * near * near : 1)), now, 0.07);
         if (s.p.pan) s.p.pan.setTargetAtTime(clamp(pan, -0.9, 0.9), now, 0.1);
         s.send.gain.setTargetAtTime(s.ring * (near > 1 ? 1 / (1 + (near - 1) * 1.4) : 1), now, 0.2);

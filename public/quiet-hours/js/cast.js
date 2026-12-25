@@ -1,181 +1,365 @@
-/* Quiet Hours: who lives here.
+/* Quiet Hours: who lives here, and what there is to say about them. In two languages.
 
-   `up` is what the caption says once you have woken them, `down` is all you
-   can tell from the street. `drape` is what hangs in the window:
-   [kind, colour, second colour, pattern]. */
+   For every flat: [name, what one sees once they are awake, all one can tell from
+   the street, and two lines for the moment something happens in there].
+   `drape` is what hangs in the window: [kind, colour, second colour, pattern]. */
 (function (root) {
   'use strict';
   const QH = root.QH || (root.QH = {});
 
   QH.CAST = {
-    clock: {
-      name: 'O. Halvorsen',
-      up: 'Has been awake since they repaired the clock.',
-      down: 'Asleep. There is a sock in the clock.',
-      drape: ['drape', '#c8503a', '#e6b35a', 'plain']
-    },
-    astronomer: {
-      name: 'Ida Quist',
-      up: 'Has found one more star than last night. Is counting again.',
-      down: 'Dark. A red lamp, just gone out.',
-      drape: ['blind', '#3a3f7a', '#c9a05a', 'stars']
-    },
-    novelist: {
-      name: 'P. Lovelock',
-      up: 'Page 412. The detective is still in the bath.',
-      down: 'Asleep. The detective is still in the bath.',
-      drape: ['slats', '#d9c39a', '#8f6a42', 'plain']
-    },
-    leak: {
-      name: 'Mrs. Adeyemi',
-      up: 'The roof leaks in E flat. She has asked them not to fix it.',
-      down: 'Dark. Something is dripping.',
-      drape: ['drape', '#f2c14a', '#c8603a', 'dots']
-    },
-    ghost: {
-      name: 'Vacant',
-      up: 'Vacant since 1974. Plays the one instrument you don’t have to touch.',
-      down: 'To let. Nobody lives here.',
-      drape: ['rags', '#b9c4b4', '#8a9a8e', 'plain']
-    },
-    trumpet: {
-      name: 'Concha Reyes',
-      up: 'Practises into the wardrobe, out of consideration.',
-      down: 'Asleep. The coats have heard everything.',
-      drape: ['drape', '#2f7f86', '#f2c14a', 'stripe']
-    },
-    piano: {
-      name: 'Teodor Blum',
-      up: 'Knows one nocturne. Knows it extremely well.',
-      down: 'Asleep with the lid down.',
-      drape: ['drape', '#6a2a3a', '#c9a05a', 'plain']
-    },
-    cello: {
-      name: 'Wren Castellanos',
-      up: 'Tunes to the fridge.',
-      down: 'Asleep. The fridge is holding the note.',
-      drape: ['drape', '#f3dfc6', '#d98a6a', 'check']
-    },
-    tap: {
-      name: 'Lou Marchetti',
-      up: 'Believes the flat below is empty.',
-      down: 'Asleep with both shoes on.',
-      drape: ['blind', '#f6ead0', '#c8402f', 'stripe']
-    },
-    broom: {
-      name: 'Mr. Osgood',
-      up: 'Is complaining about the tap dancing. Unfortunately, in time.',
-      down: 'Asleep, broom within reach.',
-      drape: ['drape', '#8a7a4a', '#5f6a3a', 'plain']
-    },
-    knitter: {
-      name: 'Nonna Pia',
-      up: 'Started a scarf in November. Nobody has told her when to stop.',
-      down: 'Asleep in the middle of a row.',
-      drape: ['lace', '#fff3e6', '#f0b8ae', 'lace']
-    },
-    pingpong: {
-      name: 'The Sørensen twins',
-      up: 'First to eleven, two clear points. They started in October.',
-      down: 'Asleep at deuce.',
-      drape: ['blind', '#e8efe6', '#2f7f86', 'plain']
-    },
-    shower: {
-      name: 'Big Anselm',
-      up: 'Hot water since two o’clock. Nobody else has had any.',
-      down: 'Dark. The pipes are still warm.',
-      drape: ['drape', '#bfe6df', '#5fb0a8', 'fish']
-    },
-    fish: {
-      name: 'The Pikes',
-      up: 'Flooded in March. They decided to stay.',
-      down: 'Dark. A fin went past.',
-      drape: ['drape', '#2a8fa6', '#1f6f8a', 'waves']
-    },
-    glasses: {
-      name: 'Oriane Duval',
-      up: 'Dinner for eight. Nobody came, so there were glasses.',
-      down: 'Asleep at the head of the table.',
-      drape: ['drape', '#7a2f66', '#e6b35a', 'plain']
-    },
-    cradle: {
-      name: 'Sam, Noor and June',
-      up: 'June is asleep. Nobody dares stop.',
-      down: 'All three asleep. Think about what you’re doing.',
-      drape: ['drape', '#cfc0ee', '#f7efe0', 'stars']
-    },
-    snorer: {
-      name: 'Uncle Bela',
-      up: 'You turned his light on. He did not notice.',
-      down: 'Asleep. Very.',
-      drape: ['drape', '#7f9a52', '#e2d49a', 'stripe']
-    },
-    dog: {
-      name: 'Biscuit',
-      up: 'Home alone. Has opinions about the trumpet.',
-      down: 'Dark. Somebody is watching you from the sofa.',
-      drape: ['slats', '#b9c6de', '#5f7296', 'chewed']
-    },
-    morse: {
-      name: 'Commander Yates (ret.)',
-      up: 'Says good night to a man in Reykjavík. They have never met.',
-      down: 'Asleep at the set. One valve still warm.',
-      drape: ['blind', '#33466b', '#f3e9da', 'flag']
-    },
-    gramophone: {
-      name: 'The Okonkwos',
-      up: 'Married in 1961. The record skips, and they have learned where.',
-      down: 'Asleep. The needle is still up.',
-      drape: ['drape', '#e0a24a', '#b5402f', 'floral']
-    },
-    plants: {
-      name: 'Miss Achterberg',
-      up: 'Talks to them. Lately it’s more of a conversation.',
-      down: 'Dark. Something is growing.',
-      drape: ['leaves', '#3f7a4a', '#7fb86a', 'plain']
-    },
-    tent: {
-      name: 'Milo, aged six',
-      up: 'Should be asleep. Has a torch, a blanket and a toy piano.',
-      down: 'Pretending to be asleep.',
-      drape: ['drape', '#3f7fc0', '#f2c14a', 'rockets']
-    },
-    bass: {
-      name: 'Stretch Johansson',
-      up: 'The bass got the flat. He sleeps around it.',
-      down: 'Asleep around the bass.',
-      drape: ['sheet', '#dfe6ee', '#8fa6c4', 'plain']
-    },
-    accordion: {
-      name: 'Yusuf Demir',
-      up: 'Only plays when the kettle’s on. The kettle is always on.',
-      down: 'Asleep. The kettle isn’t.',
-      drape: ['cafe', '#f7efe0', '#c8402f', 'check']
-    }
+    clock: { drape: ['drape', '#c8503a', '#e6b35a', 'plain'] },
+    astronomer: { drape: ['blind', '#3a3f7a', '#c9a05a', 'stars'] },
+    novelist: { drape: ['slats', '#d9c39a', '#8f6a42', 'plain'] },
+    leak: { drape: ['drape', '#f2c14a', '#c8603a', 'dots'] },
+    ghost: { drape: ['rags', '#b9c4b4', '#8a9a8e', 'plain'] },
+    trumpet: { drape: ['drape', '#2f7f86', '#f2c14a', 'stripe'] },
+    piano: { drape: ['drape', '#6a2a3a', '#c9a05a', 'plain'] },
+    cello: { drape: ['drape', '#f3dfc6', '#d98a6a', 'check'] },
+    tap: { drape: ['blind', '#f6ead0', '#c8402f', 'stripe'] },
+    broom: { drape: ['drape', '#8a7a4a', '#5f6a3a', 'plain'] },
+    knitter: { drape: ['lace', '#fff3e6', '#f0b8ae', 'lace'] },
+    pingpong: { drape: ['blind', '#e8efe6', '#2f7f86', 'plain'] },
+    shower: { drape: ['drape', '#bfe6df', '#5fb0a8', 'fish'] },
+    fish: { drape: ['drape', '#2a8fa6', '#1f6f8a', 'waves'] },
+    glasses: { drape: ['drape', '#7a2f66', '#e6b35a', 'plain'] },
+    cradle: { drape: ['drape', '#cfc0ee', '#f7efe0', 'stars'] },
+    snorer: { drape: ['drape', '#7f9a52', '#e2d49a', 'stripe'] },
+    dog: { drape: ['slats', '#b9c6de', '#5f7296', 'chewed'] },
+    morse: { drape: ['blind', '#33466b', '#f3e9da', 'flag'] },
+    gramophone: { drape: ['drape', '#e0a24a', '#b5402f', 'floral'] },
+    plants: { drape: ['leaves', '#3f7a4a', '#7fb86a', 'plain'] },
+    tent: { drape: ['drape', '#3f7fc0', '#f2c14a', 'rockets'] },
+    bass: { drape: ['sheet', '#dfe6ee', '#8fa6c4', 'plain'] },
+    accordion: { drape: ['cafe', '#f7efe0', '#c8402f', 'check'] }
   };
 
-  QH.SAY = {
-    start: ['You forgot your keys.', 'Throw a snowball at a window. Somebody might let you in.'],
-    touch: ['You forgot your keys.', 'Tap a window to throw a snowball. Somebody might let you in.'],
-    hush: ['Fair enough.', 'You can always wake them again.'],
-    half: ['Twelve people up, and nobody has come to the door.', 'Keep going.'],
-    all: ['That’s everyone.', 'Listen.'],
-    late: ['They’re all awake now.', 'Save your arm. Something is happening in the east.'],
-    buzz: ['Bzzzt.', 'Mr. Osgood, in slippers. “Do you know what time it is?”'],
-    in: ['In you go.', 'Mind the stairs. Everyone is trying to sleep.'],
-    morning: ['Good morning.', 'The nights get shorter from here.'],
-    let: ['Let them sleep.', 'It’s Sunday somewhere.'],
-    door: ['Locked.', 'Your keys are on the hook. You can see them from here.'],
-    home: ['Ground floor, right.', 'Yours. The keys are on the hook.'],
-    cat: ['Nobody’s cat.', 'Eats in five different flats.'],
-    snowman: ['Not a resident.', 'Been out here since Tuesday. Hasn’t complained once.'],
-    bed: ['Ground floor, right.', 'That’s you, asleep. Finally.'],
-    bakery: ['Opens at six.', 'You can already smell it.'],
-    open: ['Open.', 'The first loaf is still too hot to hold.'],
-    moon: ['Also up.', ''],
-    other: ['Somebody else forgot their keys.', 'You are not the only one out here.'],
-    alone: ['They got in somehow.', 'You have the street to yourself again.'],
-    hit: ['Hey.', 'That was not a window.'],
-    got: ['Got them.', 'They are also locked out. Be nice.']
+  const en = {
+    title: 'Quiet hours',
+    sign: 'QUIET HOURS',
+    flat: (n, who) => `Flat ${n}, ${who}`,
+    flats: {
+      clock: ['O. Halvorsen', 'Has been awake since they repaired the clock.', 'Asleep. There is a sock in the clock.'],
+      astronomer: ['Ida Quist', 'Has found one more star than last night. Is counting again.', 'Dark. A red lamp, just gone out.'],
+      novelist: ['P. Lovelock', 'Page 412. The detective is still in the bath.', 'Asleep. The detective is still in the bath.'],
+      leak: ['Mrs. Adeyemi', 'The roof leaks in E flat. She has asked them not to fix it.', 'Dark. Something is dripping.'],
+      ghost: ['Vacant', 'Vacant since 1974. Plays the one instrument you don’t have to touch.', 'To let. Nobody lives here.'],
+      trumpet: ['Concha Reyes', 'Practises into the wardrobe, out of consideration.', 'Asleep. The coats have heard everything.'],
+      piano: ['Teodor Blum', 'Knows one nocturne. Knows it extremely well.', 'Asleep with the lid down.'],
+      cello: ['Wren Castellanos', 'Tunes to the fridge.', 'Asleep. The fridge is holding the note.'],
+      tap: ['Lou Marchetti', 'Believes the flat below is empty.', 'Asleep with both shoes on.'],
+      broom: ['Mr. Osgood', 'Is complaining about the tap dancing. Unfortunately, in time.', 'Asleep, broom within reach.'],
+      knitter: ['Nonna Pia', 'Started a scarf in November. Nobody has told her when to stop.', 'Asleep in the middle of a row.'],
+      pingpong: ['The Sørensen twins', 'First to eleven, two clear points. They started in October.', 'Asleep at deuce.'],
+      shower: ['Big Anselm', 'Hot water since two o’clock. Nobody else has had any.', 'Dark. The pipes are still warm.'],
+      fish: ['The Pikes', 'Flooded in March. They decided to stay.', 'Dark. A fin went past.'],
+      glasses: ['Oriane Duval', 'Dinner for eight. Nobody came, so there were glasses.', 'Asleep at the head of the table.'],
+      cradle: ['Sam, Noor and June', 'June is asleep. Nobody dares stop.', 'All three asleep. Think about what you’re doing.'],
+      snorer: ['Uncle Bela', 'You turned his light on. He did not notice.', 'Asleep. Very.'],
+      dog: ['Biscuit', 'Home alone. Has opinions about the trumpet.', 'Dark. Somebody is watching you from the sofa.'],
+      morse: ['Commander Yates (ret.)', 'Says good night to a man in Reykjavík. They have never met.', 'Asleep at the set. One valve still warm.'],
+      gramophone: ['The Okonkwos', 'Married in 1961. The record skips, and they have learned where.', 'Asleep. The needle is still up.'],
+      plants: ['Miss Achterberg', 'Talks to them. Lately it’s more of a conversation.', 'Dark. Something is growing.'],
+      tent: ['Milo, aged six', 'Should be asleep. Has a torch, a blanket and a toy piano.', 'Pretending to be asleep.'],
+      bass: ['Stretch Johansson', 'The bass got the flat. He sleeps around it.', 'Asleep around the bass.'],
+      accordion: ['Yusuf Demir', 'Only plays when the kettle’s on. The kettle is always on.', 'Asleep. The kettle isn’t.']
+    },
+    gag: {}, // whoever built the room wrote these: flats.js
+    out: { broom: ['Mr. Osgood', 'Downstairs, letting you in. The broom is covering for him.'] },
+    say: {
+      start: ['You forgot your keys.', 'Throw a snowball at a window. And click everything else, too.'],
+      touch: ['You forgot your keys.', 'Tap a window to throw a snowball. And tap everything else, too.'],
+      hush: ['Fair enough.', 'You can always wake them again.'],
+      ring: ['All of them, then.', 'Twenty-four bells, one finger.'],
+      half: ['Twelve people up, and nobody has come to the door.', 'Keep going.'],
+      all: ['That’s everyone.', 'Listen.'],
+      late: ['They’re all awake now.', 'Something is happening in the east.'],
+      buzz: ['Bzzzt.', 'Mr. Osgood, in slippers. “Do you know what time it is?”'],
+      open2: ['The door is open.', 'Go in when you are cold. Or stay out a little longer.'],
+      in: ['In you go.', 'Mind the stairs. Everyone is trying to sleep.'],
+      quiet: ['Quiet.', 'At last.'],
+      hold: ['Too loud?', 'Keep your finger on a window to say good night.'],
+      morning: ['Good morning.', 'The nights get shorter from here.'],
+      out: ['Already?', 'Nobody can sleep with all that snow outside.'],
+      day: ['All that snow.', 'And the whole day to go.'],
+      let: ['Let them sleep.', 'It’s Sunday somewhere.'],
+      door: ['Locked.', 'Your keys are on the hook. You can see them from here.'],
+      osgood: ['“Quiet hours.”', 'Ten to seven. He has a sign and everything.'],
+      home: ['Ground floor, right.', 'Yours. The keys are on the hook.'],
+      bed: ['Ground floor, right.', 'That’s you, asleep. Finally.'],
+      cat: ['Nobody’s cat.', 'Eats in five different flats.'],
+      snowman: ['Not a resident.', 'Been out here since Tuesday. Hasn’t complained once.'],
+      head: ['He has lost his head.', 'It happens. Tap to put it back.'],
+      bakery: ['Opens at six.', 'You can already smell it.'],
+      open: ['Open.', 'The first loaf is still too hot to hold.'],
+      bun: ['First bun of the day.', 'Don’t tell the others.'],
+      ginger: ['Stop that biscuit.', 'He was supposed to be breakfast.'],
+      moon: ['Also up.', ''],
+      sneeze: ['Atishoo.', 'Bless you, moon.'],
+      cap: ['Its nightcap fell off.', 'Now the snowman has two hats.'],
+      star: ['Join them up.', 'Five or more, and something might happen.'],
+      first: ['The first star!', 'Supper can begin.'],
+      north: ['The brightest one.', 'It has been up all night as well.'],
+      comet: ['Make a wish.', 'Quick. Another one won’t be along for a while.'],
+      angel: ['A snow angel.', 'It will be gone by lunchtime.'],
+      ball: ['Hey!', 'That was not a window.'],
+      coat: ['Something warmer.', 'How do you like this one?'],
+      bench: ['Room for two.', 'And for pigeons.'],
+      tree: ['It could do with something shiny.', 'Tap it. Tap it again.'],
+      treed: ['There.', 'Now it can be Christmas.'],
+      mail: ['Eleven letters to Reykjavík.', 'They were getting impatient.'],
+      bike: ['Too big for now.', 'Next summer, maybe.'],
+      sled: ['Hold tight.', ''],
+      sleds: ['Both of you!', 'It goes faster with two.'],
+      mouse: ['Third floor, no lift.', 'They pay their rent in cheese.'],
+      cellar: ['He lives in the cellar.', 'He is only frightened of the dark.'],
+      santa: ['Oh dear.', 'He did say he would eat fewer biscuits.'],
+      sleigh: ['Look up!', 'And mind your head.'],
+      present: ['For you.', 'It doesn’t say from whom.'],
+      bear: ['Evening.', 'He is late for the last ship north.'],
+      unicorn: ['Out for a walk.', 'Don’t stare. She hates that.'],
+      dach: ['A dachshund.', 'All of it.'],
+      penguin: ['Wrong pole.', 'He is asking for directions.'],
+      carol: ['Carol singers.', 'The goat is two people.'],
+      dragon: ['A small one.', 'Mostly smoke.'],
+      balloon: ['A sheep is going on holiday.', 'She has been counting on it.'],
+      fireworks: ['Somebody couldn’t wait.', 'New Year is still to come.'],
+      aurora: ['Northern lights.', 'A little further south than usual.'],
+      rabbit: ['Occupied.', 'Please knock.'],
+      hedgehog: ['Supposed to be asleep until March.', 'Wanted to see the snow.'],
+      squirrel: ['That was somebody’s nose.', 'Not any more.'],
+      gust: ['Hold on to your hats.', ''],
+      globe: ['Like a snow globe.', 'Everyone inside is holding on to something.'],
+      dark: ['A fuse.', 'Give Mr. Osgood a moment.'],
+      robin: ['Knows one song.', 'Sings it on request.'],
+      talk: ['On Christmas Eve, animals can talk.', 'Not that they have much to say.'],
+      pipe: ['Something was stuck in the drainpipe.', 'Now it isn’t.'],
+      roof: ['Look out below!', ''],
+      aerial: ['Channel two is back.', ''],
+      mill: ['Somebody over there has just been spun awake.', ''],
+      church: ['Woke the owl.', 'She was up anyway.'],
+      nap: ['Good night.', ''],
+      owl: ['Who?', '']
+    },
+    talk: {
+      cat: ['“I do have a name. You never asked.”', '“The fish on the third floor. Just saying.”', '“Your scarf is on backwards.”'],
+      dog: ['“I love you. Who are you?”', '“The sofa started it.”', '“Is that a ball? That’s a ball.”'],
+      mouse: ['“We’re not in. There’s nobody here.”', '“Mind the step. It’s a big one.”'],
+      owl: ['“Who? No, really. Who?”', '“I have been saying this for years.”'],
+      hedgehog: ['“Five more months.”', '“Don’t hug me. Everybody regrets it.”'],
+      rabbit: ['“I’m late. I’m also early.”', '“Is it carrot season?”'],
+      penguin: ['“Which way is south, please?”', '“I was told there would be ice.”'],
+      pigeon: ['“That is my bench.”', '“Crumbs. Now.”']
+    },
+    ui: {
+      bells: 'Ring every bell',
+      hush: 'Lights out',
+      lean: 'Lean in',
+      step: 'Step back',
+      surprise: 'Surprise',
+      again: 'Another night',
+      enter: 'Go in',
+      on: 'Sound on',
+      off: 'Sound off',
+      other: 'Po polsku',
+      group: 'Twenty-four windows. Press one to wake whoever lives there, press again to say good night. Arrow keys move between windows.',
+      wait: 'It is getting dark …'
+    },
+    phase: [
+      [0.03, 'New, and hard to hit.'],
+      [0.22, 'A waxing crescent tonight.'],
+      [0.28, 'First quarter tonight.'],
+      [0.47, 'Waxing, nearly full.'],
+      [0.53, 'Full tonight.'],
+      [0.72, 'Waning, still bright.'],
+      [0.78, 'Last quarter tonight.'],
+      [0.97, 'A thin one, on its way out.'],
+      [1.01, 'New, and hard to hit.']
+    ]
   };
+
+  const pl = {
+    title: 'Cisza nocna',
+    sign: 'CISZA NOCNA',
+    flat: (n, who) => `Mieszkanie ${n}, ${who}`,
+    flats: {
+      clock: ['O. Halvorsen', 'Nie śpi, odkąd naprawili zegar.', 'Śpi. W zegarze tkwi skarpetka.'],
+      astronomer: ['Ida Quist', 'Znalazła o jedną gwiazdę więcej niż wczoraj. Liczy od nowa.', 'Ciemno. Czerwona lampka dopiero co zgasła.'],
+      novelist: ['P. Lovelock', 'Strona 412. Detektyw wciąż siedzi w wannie.', 'Śpi. Detektyw wciąż siedzi w wannie.'],
+      leak: ['Pani Adeyemi', 'Dach przecieka jej w Es-dur. Prosiła, żeby nie naprawiać.', 'Ciemno. Coś kapie.'],
+      ghost: ['Pustostan', 'Pusty od 1974 roku. Gra na instrumencie, którego nie trzeba dotykać.', 'Do wynajęcia. Nikt tu nie mieszka.'],
+      trumpet: ['Concha Reyes', 'Ćwiczy do szafy. Z grzeczności.', 'Śpi. Płaszcze słyszały już wszystko.'],
+      piano: ['Teodor Blum', 'Zna jeden nokturn. Za to na wylot.', 'Śpi. Fortepian też.'],
+      cello: ['Wren Castellanos', 'Stroi się do lodówki.', 'Śpi. Lodówka trzyma dźwięk.'],
+      tap: ['Lou Marchetti', 'Jest pewien, że pod nim nikt nie mieszka.', 'Śpi w butach.'],
+      broom: ['Pan Osgood', 'Skarży się na stepowanie. Niestety do rytmu.', 'Śpi. Miotła pod ręką.'],
+      knitter: ['Nonna Pia', 'Zaczęła szalik w listopadzie. Nikt jej nie powiedział, kiedy skończyć.', 'Zasnęła w połowie rządka.'],
+      pingpong: ['Bliźniaki Sørensen', 'Do jedenastu, z przewagą dwóch punktów. Grają od października.', 'Śpią przy remisie.'],
+      shower: ['Wielki Anzelm', 'Od drugiej w nocy leci ciepła woda. Tylko u niego.', 'Ciemno. Rury jeszcze ciepłe.'],
+      fish: ['Państwo Szczupak', 'W marcu ich zalało. Postanowili zostać.', 'Ciemno. Mignęła jakaś płetwa.'],
+      glasses: ['Oriane Duval', 'Kolacja na osiem osób. Nikt nie przyszedł, ale zostały kieliszki.', 'Śpi u szczytu stołu.'],
+      cradle: ['Sam, Noor i June', 'June śpi. Nikt nie odważy się przestać.', 'Cała trójka śpi. Dobrze się zastanówcie.'],
+      snorer: ['Wujek Bela', 'Zapaliłyście mu światło. Nie zauważył.', 'Śpi. I to jak.'],
+      dog: ['Biszkopt', 'Sam w domu. Ma swoje zdanie o trąbce.', 'Ciemno. Ktoś patrzy na was z kanapy.'],
+      morse: ['Komandor Yates, emerytowany', 'Mówi dobranoc panu z Reykjavíku. Nigdy się nie spotkali.', 'Zasnął przy radiostacji. Jedna lampa jeszcze ciepła.'],
+      gramophone: ['Państwo Okonkwo', 'Po ślubie od 1961 roku. Płyta przeskakuje, a oni już wiedzą gdzie.', 'Śpią. Igła wciąż w górze.'],
+      plants: ['Pani Achterberg', 'Mówi do roślin. Ostatnio to już raczej rozmowa.', 'Ciemno. Coś rośnie.'],
+      tent: ['Milo, lat sześć', 'Powinien spać. Ma latarkę, koc i pianinko.', 'Udaje, że śpi.'],
+      bass: ['Długi Johansson', 'Mieszkanie dostał kontrabas. On śpi dookoła.', 'Śpi dookoła kontrabasu.'],
+      accordion: ['Yusuf Demir', 'Gra tylko, kiedy gotuje się woda. Woda gotuje się zawsze.', 'Śpi. Czajnik nie.']
+    },
+    out: { broom: ['Pan Osgood', 'Zszedł otworzyć wam drzwi. Miotła go zastępuje.'] },
+    gag: {
+      clock: ['Kuku.', 'Ona też nie może tam spać.'],
+      astronomer: ['Plum.', 'Jeszcze jedna, z mlekiem.'],
+      novelist: ['Można trochę prywatności?', 'Siedzi tam od drugiego rozdziału.'],
+      leak: ['Kwak.', 'Ci z góry proszą o zwrot.'],
+      ghost: ['Buu.', 'Przepraszam. Dawno nie straszyłem.'],
+      trumpet: ['On nie jest fanem.', 'Wprowadził się tam tylko dla spokoju.'],
+      piano: ['Prawdziwy maestro.', 'Pan Blum tylko przewraca kartki.'],
+      cello: ['A więc to on tak buczy.', 'Najbardziej lubi B-dur.'],
+      tap: ['But tańczy dalej.', 'Zawsze mówił, że ten but ma talent.'],
+      broom: ['O, jest pan.', 'Sam prosił, żeby Lou zszedł na dół.'],
+      'broom-out': ['To tylko miotła.', 'Pan Osgood jest na dole, przy drzwiach.'],
+      knitter: ['Miau.', 'Szalik ma lokatora.'],
+      pingpong: ['Punkt!', 'Sędzia wszystko dokładnie widział.'],
+      shower: ['Voilà.', 'Taką samą miał w 1983 roku. Wtedy z włosów.'],
+      fish: ['Cmok.', 'Pani Szczupak lubi się przytulać. Dobrze, że jest szyba.'],
+      glasses: ['Hik.', 'To było As. Dobry rocznik.'],
+      cradle: ['Nie ruszać się.', 'Ona myśli, że to zabawa. To nie jest zabawa.'],
+      snorer: ['Jeden.', 'Liczy barany od dziewiątej. Wciąż jest przy pierwszym.'],
+      dog: ['To nie on.', 'Miał pilnować kanapy. Kanapa się broniła.'],
+      morse: ['A więc to on.', 'Obaj wyobrażali sobie kogoś wyższego.'],
+      gramophone: ['O, rysa.', 'Mogliby kupić nową płytę. Nigdy tego nie zrobią.'],
+      plants: ['Bek.', 'Jeszcze nigdy nie była taka dumna.'],
+      tent: ['Wrrr. Cichutko.', 'O ósmej dinozaury powinny już spać.'],
+      bass: ['Boing.', 'Sublokatorka. Lubi niskie tony.'],
+      accordion: ['Gotowe.', 'Gotowe jest od 1998 roku.']
+    },
+    say: {
+      start: ['Zapomniałyście kluczy.', 'Rzućcie śnieżką w okno. I klikajcie we wszystko inne.'],
+      touch: ['Zapomniałyście kluczy.', 'Dotknijcie okna, żeby rzucić śnieżką. I wszystkiego innego też.'],
+      hush: ['No dobrze.', 'Zawsze można ich obudzić jeszcze raz.'],
+      ring: ['A więc wszyscy.', 'Dwadzieścia cztery dzwonki, jeden palec.'],
+      half: ['Dwanaście osób na nogach i nikt nie otworzył drzwi.', 'Próbujcie dalej.'],
+      all: ['To już wszyscy.', 'Posłuchajcie.'],
+      late: ['Teraz już nikt nie śpi.', 'Coś się dzieje na wschodzie.'],
+      buzz: ['Bzzzt.', 'Pan Osgood w kapciach. „Czy wy wiecie, która jest godzina?”'],
+      open2: ['Drzwi są otwarte.', 'Wejdźcie, jak zmarzniecie. Albo pobawcie się jeszcze.'],
+      in: ['Do środka.', 'Cicho na schodach. Wszyscy próbują zasnąć.'],
+      quiet: ['Cisza.', 'Nareszcie.'],
+      hold: ['Za głośno?', 'Przytrzymajcie palec na oknie, żeby powiedzieć dobranoc.'],
+      morning: ['Dzień dobry.', 'Od dziś noce będą coraz krótsze.'],
+      out: ['Już?', 'Kto by spał, kiedy tyle śniegu.'],
+      day: ['Tyle śniegu.', 'I cały dzień przed wami.'],
+      let: ['Niech śpią.', 'Gdzieś na pewno jest niedziela.'],
+      door: ['Zamknięte.', 'Klucze wiszą na haczyku. Widać je stąd.'],
+      osgood: ['„Cisza nocna!”', 'Od dwudziestej drugiej do siódmej. Ma na to tabliczkę.'],
+      home: ['Parter, po prawej.', 'Wasz pokój. Klucze wiszą na haczyku.'],
+      bed: ['Parter, po prawej.', 'To wy. Nareszcie w łóżkach.'],
+      cat: ['Kot niczyj.', 'Je w pięciu różnych mieszkaniach.'],
+      snowman: ['Nie jest lokatorem.', 'Stoi tu od wtorku. Ani razu się nie poskarżył.'],
+      head: ['Stracił głowę.', 'Zdarza się. Dotknijcie, to wróci na miejsce.'],
+      bakery: ['Otwierają o szóstej.', 'Ale już pachnie.'],
+      open: ['Otwarte.', 'Pierwszy bochenek jeszcze parzy w ręce.'],
+      bun: ['Pierwsza bułka dnia.', 'Nie mówcie reszcie.'],
+      ginger: ['Łapać ciastko!', 'Miało być na śniadanie.'],
+      moon: ['Też nie śpi.', ''],
+      sneeze: ['A psik!', 'Na zdrowie, księżycu.'],
+      cap: ['Spadła mu szlafmyca.', 'Teraz bałwan ma dwie czapki.'],
+      star: ['Połączcie je.', 'Pięć albo więcej, i może coś się stanie.'],
+      first: ['Pierwsza gwiazdka!', 'Można siadać do stołu.'],
+      north: ['Najjaśniejsza.', 'Też nie śpi całą noc.'],
+      comet: ['Pomyślcie życzenie.', 'Szybko, następna nieprędko.'],
+      angel: ['Aniołek na śniegu.', 'Do obiadu zniknie.'],
+      ball: ['Ej!', 'To nie było okno.'],
+      coat: ['Coś cieplejszego.', 'I jak wam się podoba?'],
+      bench: ['Miejsce dla dwóch.', 'I dla gołębi.'],
+      tree: ['Przydałoby się coś błyszczącego.', 'Dotknijcie choinki. I jeszcze raz.'],
+      treed: ['No.', 'Teraz mogą być święta.'],
+      mail: ['Jedenaście listów do Reykjavíku.', 'Już się niecierpliwiły.'],
+      bike: ['Na razie za duży.', 'Może w lecie.'],
+      sled: ['Trzymajcie się.', ''],
+      sleds: ['Obie naraz!', 'We dwie jedzie się szybciej.'],
+      mouse: ['Trzecie piętro bez windy.', 'Czynsz płacą serem.'],
+      cellar: ['Mieszka w piwnicy.', 'Boi się tylko ciemności.'],
+      santa: ['Ojej.', 'A mówił, że będzie jadł mniej pierników.'],
+      sleigh: ['Patrzcie w górę!', 'I uważajcie na głowy.'],
+      present: ['Dla was.', 'Nie napisali od kogo.'],
+      bear: ['Dobry wieczór.', 'Spieszy się na ostatni statek na północ.'],
+      unicorn: ['Jednorożec na spacerze.', 'Nie gapcie się. Nie lubi tego.'],
+      dach: ['Jamnik.', 'Cały.'],
+      penguin: ['Nie ten biegun.', 'Pyta o drogę.'],
+      carol: ['Kolędnicy!', 'Turoń to dwie osoby.'],
+      dragon: ['Mały.', 'Głównie dymi.'],
+      balloon: ['Owca leci na wakacje.', 'Dosyć ma tego liczenia.'],
+      fireworks: ['Ktoś nie mógł się doczekać.', 'Sylwester jeszcze przed nami.'],
+      aurora: ['Zorza polarna.', 'Trochę dalej na południe niż zwykle.'],
+      rabbit: ['Zajęte.', 'Proszę pukać.'],
+      hedgehog: ['Powinien spać do marca.', 'Chciał zobaczyć śnieg.'],
+      squirrel: ['To był czyjś nos.', 'Już nie jest.'],
+      gust: ['Trzymajcie czapki!', ''],
+      globe: ['Jak w szklanej kuli.', 'Wszyscy w środku czegoś się trzymają.'],
+      dark: ['Bezpiecznik.', 'Chwileczkę, pan Osgood już idzie.'],
+      robin: ['Zna jedną piosenkę.', 'Śpiewa na życzenie.'],
+      talk: ['W Wigilię zwierzęta mówią ludzkim głosem.', 'Nie żeby miały dużo do powiedzenia.'],
+      pipe: ['Coś utknęło w rynnie.', 'Już nie.'],
+      roof: ['Uwaga na dole!', ''],
+      aerial: ['Dwójka znowu działa.', ''],
+      mill: ['Kogoś tam właśnie wykręciło z łóżka.', ''],
+      church: ['Obudziłyście sowę.', 'I tak nie spała.'],
+      nap: ['Dobranoc.', ''],
+      owl: ['Kto?', '']
+    },
+    talk: {
+      cat: ['„Mam imię. Nikt nie pytał.”', '„Ryby z trzeciego piętra. Tak tylko mówię.”', '„Masz szalik tył na przód.”'],
+      dog: ['„Kocham cię. Kim jesteś?”', '„To kanapa zaczęła.”', '„Czy to piłka? To piłka.”'],
+      mouse: ['„Nikogo nie ma w domu.”', '„Uwaga na schodek. Jest ogromny.”'],
+      owl: ['„Kto? Nie, serio. Kto?”', '„Mówię to od lat.”'],
+      hedgehog: ['„Jeszcze pięć miesięcy.”', '„Nie przytulaj. Każdy potem żałuje.”'],
+      rabbit: ['„Spóźniłem się. I przyszedłem za wcześnie.”', '„Czy jest już sezon na marchewki?”'],
+      penguin: ['„Przepraszam, którędy na południe?”', '„Mówili, że będzie lód.”'],
+      pigeon: ['„To jest moja ławka.”', '„Okruszki. Już.”']
+    },
+    ui: {
+      bells: 'Dzwonek do wszystkich',
+      hush: 'Zgaś światła',
+      lean: 'Zajrzyj bliżej',
+      step: 'Odsuń się',
+      surprise: 'Niespodzianka',
+      again: 'Jeszcze jedna noc',
+      enter: 'Wejdźcie do środka',
+      on: 'Dźwięk włączony',
+      off: 'Dźwięk wyłączony',
+      other: 'In English',
+      group: 'Dwadzieścia cztery okna. Naciśnij, żeby kogoś obudzić, i jeszcze raz, żeby poszedł spać. Strzałki przenoszą między oknami.',
+      wait: 'Robi się ciemno …'
+    },
+    phase: [
+      [0.03, 'W nowiu. Trudno trafić.'],
+      [0.22, 'Dziś cienki sierp. Przybywa go.'],
+      [0.28, 'Dziś pierwsza kwadra.'],
+      [0.47, 'Przybywa go. Już prawie pełny.'],
+      [0.53, 'Dziś w pełni.'],
+      [0.72, 'Ubywa go, ale jeszcze świeci.'],
+      [0.78, 'Dziś ostatnia kwadra.'],
+      [0.97, 'Cienki. Zaraz go nie będzie.'],
+      [1.01, 'W nowiu. Trudno trafić.']
+    ]
+  };
+
+  QH.TEXT = { en, pl };
+  // Speak one of them from now on.
+  QH.speak = (lang) => {
+    QH.lang = QH.TEXT[lang] ? lang : 'en';
+    QH.T = QH.TEXT[QH.lang];
+    return QH.T;
+  };
+  // The two lines for a surprise in a flat.
+  QH.gagLine = (id, out) => {
+    const R = (QH.rooms && QH.rooms[id]) || {},
+      g = out && R.out ? R.out : R.gag;
+    return QH.T.gag[out && R.out ? id + '-out' : id] || (g && g.say) || ['', ''];
+  };
+  QH.speak('en');
 })(typeof window !== 'undefined' ? window : globalThis);

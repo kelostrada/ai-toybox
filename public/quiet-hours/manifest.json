@@ -1,0 +1,14 @@
+{
+  "name": "Cisza nocna · Quiet hours",
+  "short_name": "Cisza nocna",
+  "description": "A musical toy for the longest night of the year.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#0a1230",
+  "theme_color": "#0d1738",
+  "icons": [
+    { "src": "icon.png?v=7f072d6", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -1,34 +1,67 @@
 /* Quiet Hours: what happens when.
 
-   Keeps track of who is up, aims your arm, runs the end of the night, and
-   writes the captions. */
+   Keeps track of who is up, passes every finger on to whatever is under it, runs
+   the end of the night, and writes the captions. */
 (function () {
   'use strict';
   const QH = window.QH,
-    { BAR, CAST, SAY, clock } = QH,
+    { BAR, clock } = QH,
     $ = (id) => document.getElementById(id);
-  const { floor, ceil, min, max, abs, hypot } = Math,
+  const { floor, ceil, min, max, abs, hypot, exp } = Math,
     clamp = QH.P.clamp,
     lerp = QH.P.lerp,
     ease = QH.P.ease;
   const EIGHTH = BAR / 12,
+    OW = QH.dim.OW,
     calm = matchMedia('(prefers-reduced-motion: reduce)'),
     coarse = matchMedia('(pointer: coarse)');
+  // Small things worth remembering until next time.
+  const keep = {
+    get: (k) => {
+      try {
+        return localStorage.getItem('quiet-hours:' + k) || '';
+      } catch (e) {
+        return '';
+      }
+    },
+    set: (k, v) => {
+      try {
+        localStorage.setItem('quiet-hours:' + k, v);
+      } catch (e) {
+        /* no matter */
+      }
+    }
+  };
+  const asked = new URLSearchParams(location.search).get('lang') || keep.get('lang');
+  QH.speak(asked || (/^pl/i.test((navigator.languages || [navigator.language])[0] || '') ? 'pl' : 'en'));
 
-  const perf = new QH.Performance(),
-    engine = new QH.Engine(perf),
-    stage = new QH.Stage($('stage')),
-    street = new QH.Street(stage),
+  const canvas = $('stage'),
+    perf = new QH.Performance(),
+    engine = new QH.Engine(perf);
+  let stage;
+  try {
+    stage = new QH.Stage(canvas, 'art/', QH.TAG || '');
+  } catch (e) {
+    document.body.classList.add('blind');
+    return;
+  }
+  stage.words = QH.T.sign;
+  const street = new QH.Street(stage),
     readers = {};
   for (const id of QH.PART_IDS) readers[id] = new QH.Reader(perf, id);
-  let now = clock(),
+
+  /* night: everything is allowed. tutti: everybody is up, and the sky knows.
+     open: the door is, for as long as you like. dawn: in you go. morning. */
+  let phase = 'night',
+    now = clock(),
     last = now,
-    phase = 'night',
     flats = {},
     touched = 'clock',
     told = {},
     agenda = [],
-    seed = 1;
+    seed = 1,
+    threw = 0,
+    lately = now;
   const at = (t, fn) => {
     agenda.push({ t, fn });
     agenda.sort((a, b) => a.t - b.t);
@@ -58,11 +91,16 @@
     void cap.offsetWidth;
     cap.classList.add('in');
   }
-  const about = (id, awake) => ({ flat: stage.L.cells[id].flat, title: CAST[id].name, line: awake ? CAST[id].up : CAST[id].down });
+  const about = (id, awake) => {
+    const { flat } = stage.L.cells[id],
+      out = stage.windows[id].away && QH.T.out[id];
+    if (out) return { flat, title: out[0], line: out[1] };
+    return { flat, title: QH.T.flats[id][0], line: QH.T.flats[id][awake ? 1 : 2] };
+  };
   // What the caption says while you point at a window. It must not give anything
   // away before the snowball has landed.
   const glance = (id) => () => about(id, perf.awake.has(id) && stage.windows[id].hit <= clock());
-  const words = (k) => ({ flat: '', title: SAY[k][0], line: SAY[k][1] });
+  const words = (k) => ({ flat: '', title: QH.T.say[k][0], line: QH.T.say[k][1] });
   // Something happened. Show it for a while, then go back to what was there.
   function say(o, secs) {
     if (typeof o === 'string') o = words(o);
@@ -71,248 +109,337 @@
   }
   function idle() {
     if (clock() < hold) return;
-    const o = typeof peek === 'function' ? peek() : peek || rest;
+    const o = typeof peek === 'function' ? peek() : peek || (typeof rest === 'function' ? rest() : rest);
     if (o) put(o);
   }
-  const settle = (o) => {
-    rest = typeof o === 'string' ? words(o) : o;
+  // The words that stand there when nothing else is going on: a key of QH.T.say.
+  const settle = (k) => {
+    rest = () => words(k);
   };
+  const hello = () => (coarse.matches ? 'touch' : 'start');
+
+  /* ---------- the toy box ---------- */
+
+  let flash = [0, 0, 0],
+    fuse = null;
+  const play = new QH.Play({ stage, street, engine, say, clock, phase: () => phase }),
+    add = QH.props(play),
+    game = {
+      // fireworks, for a moment, on everything
+      flash(c, v) {
+        flash = flash.map((q, i) => min(0.4, q + c[i] * v));
+      },
+      fuse(t, secs) {
+        fuse = { from: t, to: t + secs };
+      }
+    };
+  QH.treats(play, add);
+  QH.skyplay(play, add);
+  const visitors = QH.visitors(play, add, game);
+  // whoever has left through the window
+  stage.on('front', (g, art, t) => {
+    for (const w of stage.order) if (w.fun) w.outside(g, art, t);
+  });
 
   /* ---------- waking and hushing ---------- */
 
-  const button = (id) => flats[id],
-    together = QH.together;
-  // `heard` means somebody else did it, and told us.
-  const tell = (id, on, T) => {
-    if (phase === 'night') together.toggled(id, on, T);
-  };
-  function light(id, T, heard) {
+  const side = (x) => clamp((stage.cam.sx(x) / stage.vw) * 2 - 1, -1, 1),
+    pan = (id) => side(stage.L.cells[id].x + 84) * 0.75;
+  function light(id, T) {
     const w = stage.windows[id];
     if (perf.awake.has(id)) return;
     perf.wake(id, T);
     w.awake = true;
     w.hit = T;
     w.slam = 0;
-    w.dirty = true;
+    w.press = 0;
     engine.wake(id, T);
     engine.play('lampon', { at: T + 0.05, pan: pan(id) });
     engine.play('curtain', { at: T + 0.18, pan: pan(id) });
     if (!w.sealed) engine.play('rattle', { at: T + 0.32, pan: pan(id), v: 0.55 });
-    button(id).setAttribute('aria-pressed', 'true');
-    if (!heard) tell(id, 1, T);
+    flats[id].setAttribute('aria-pressed', 'true');
+    stage.art.want('r-' + id + '-fun', 4);
     count(T);
   }
-  function dim(id, T, quiet, heard) {
-    const w = stage.windows[id];
+  function dim(id, T, quiet) {
     if (!perf.awake.has(id)) return;
     perf.sleep(id, T);
+    engine.sleep(id, T);
+    lightsOut(id, T, quiet);
+  }
+  function lightsOut(id, T, quiet) {
+    const w = stage.windows[id];
     w.awake = false;
     w.off = T;
-    w.dirty = true;
-    engine.sleep(id, T);
+    w.press = 0;
     if (!quiet) engine.play('rattle', { at: T, pan: pan(id), v: 0.4 });
     engine.play('lampoff', { at: T + 0.55, pan: pan(id) });
-    button(id).setAttribute('aria-pressed', 'false');
-    if (!heard) tell(id, 0, T);
+    flats[id].setAttribute('aria-pressed', 'false');
   }
-  const pan = (id) => {
-    const q = stage.L.cells[id];
-    return clamp((stage.cam.sx(q.x + 84) / stage.vw) * 2 - 1, -1, 1) * 0.75;
-  };
-
   function count(T) {
     const n = up();
     if (n === 12 && !told.half) {
       told.half = 1;
       at(T + 6, () => phase === 'night' && abs(up() - 12) < 5 && say('half', 7));
     }
-    if (n === 24 && phase === 'night') finale(together.last(T));
+    if (n === 24 && phase === 'night') finale(T);
+  }
+  // Somebody is awake, and has been poked again.
+  const ALIAS = { snore: 'snooze' };
+  function tickle(id, x, y) {
+    const w = stage.windows[id],
+      q = stage.L.cells[id],
+      t = clock(),
+      name = w.away || w.busy(t) ? '' : QH.sillyFor(w, silly);
+    touched = id;
+    if (name) return prank(id, name, t);
+    const d = w.tickle(t);
+    if (w.away) here(t);
+    if (!d) {
+      // still busy with the last one
+      w.lag += 5;
+      if (w.fun) {
+        w.fun.bump = t;
+        play.noise('boing', q.x + 84, { m: 3, v: 0.45 });
+      } else play.note('marimba', q.x + 84, 60, floor(((x === undefined ? 84 : x) / OW) * 7), { v: 0.7 });
+      return;
+    }
+    for (const [a, k, m] of w.joke.sound || []) engine.play(ALIAS[k] || k, { at: t + a, pan: pan(id), m });
+    const l = QH.gagLine(id, w.away);
+    say({ flat: q.flat, title: l[0], line: l[1] }, max(5, d + 2));
+    play.notes(q.x + (x === undefined ? 84 : x), q.y + min(60, y === undefined ? 40 : y), 2);
+    enough(t + d);
+  }
+  // Now and then a word about how to get rid of them again.
+  function enough(t) {
+    told.gags = (told.gags || 0) + 1;
+    if (told.gags === 2 || told.gags === 9) at(t + 2.2, () => phase === 'night' && say('hold', 6));
   }
 
-  const side = (x) => clamp((stage.cam.sx(x) / stage.vw) * 2 - 1, -1, 1);
-  const thump = (T, x, v) => engine.play('splat', { at: T, pan: side(x) * 0.75, v });
-  // What a snowball does where it lands, whoever threw it.
-  function burst(kind, ref, x, y, t, k) {
-    const L = stage.L;
-    if (kind === 'flat') {
-      const q = L.cells[ref],
-        w = stage.windows[ref];
-      if (w.sash > 0.5 && !w.sealed) street.crumbs(x, y, t, 8, 60);
-      else w.splat(x - q.x, y - q.y, t, k);
-      street.crumbs(x, y, t, 10);
-      return;
+  /* ---------- something silly (silly.js) ---------- */
+
+  const silly = {
+    stage, play,
+    get awake() {
+      return [...perf.awake];
+    },
+    // Somebody to change places with.
+    partner(id) {
+      const T = clock(),
+        l = [...perf.awake].filter((o) => o !== id && !stage.windows[o].away && !stage.windows[o].busy(T) && stage.art.has(o + ':cut-rest', 3));
+      return l.length ? QH.pick(l) : null;
     }
-    if (kind === 'peer') {
-      const o = ref === 'you' ? street.you : street.others.get(ref);
-      if (o) o.bump = t;
-      street.crumbs(x, y, t, 18, 60);
-      return;
+  };
+  function prank(id, name, t) {
+    const w = stage.windows[id],
+      q = stage.L.cells[id],
+      def = QH.SKITS[name],
+      l = QH.funLine(name);
+    if (def.face) {
+      // this one needs a snowball
+      const [fx, fy] = stage.art.pt(id + ':cut-rest', 'face') || [84, 50];
+      w.due = t + 1.2;
+      w.due = toss(q.x + fx, q.y + fy, 0.8, (T) => {
+        w.due = 0;
+        if (w.awake && !w.away && !w.busy(T)) act(id, name, T);
+      });
+      stock(def, null);
+    } else {
+      const o = name === 'swap' ? silly.partner(id) : null;
+      act(id, name, t, o && { other: o });
+      // over there they are just as surprised
+      if (o) act(o, name, t, { other: id, still: true });
     }
-    if (street.overSnowman(x, y)) {
-      street.bump = t;
-      street.crumbs(x, y, t, 14);
-      return;
-    }
-    if (y > L.GY + 6) street.crumbs(x, y, t, 12);
-    else if (y > -20 && x > 0 && x < L.W) street.mark(x, y, t);
+    say({ flat: q.flat, title: l[0], line: l[1] }, max(5, def.d + 2));
+    enough(t + def.d);
   }
-  // Throw something at (x, y). It lands on an eighth note.
-  function toss(kind, ref, x, y, v, then) {
-    engine.start();
+  const stock = (def, f) => engine.stock((typeof def.noise === 'function' ? (f ? def.noise(f) : []) : def.noise).map(([, k, m]) => [k, m]), 1);
+  function act(id, name, t, o) {
+    const w = stage.windows[id],
+      def = QH.SKITS[name],
+      f = new QH.Fun(w, name, t, silly, o),
+      on = (a, fn) => at(t + a, () => w.fun === f && fn());
+    w.gag = null;
+    w.fun = f;
+    for (const [a, fn] of def.cues || []) on(a, () => fn(f));
+    if (f.still) return;
+    // (a little ahead, so that they are on time)
+    for (const [a, k, m, v] of typeof def.noise === 'function' ? def.noise(f) : def.noise) on(a - 0.1, () => engine.play(k, { at: t + a, pan: pan(id), m, v }));
+    stock(def, f);
+  }
+  // You are looking for him up there, and he is standing in the door.
+  function here(t) {
+    if (phase !== 'open') return;
+    const x = stage.L.door.x + 34;
+    street.grump = 0;
+    at(t + 2.4, () => phase === 'open' && (street.grump = 1));
+    play.noise('talk', x, { m: 7, rate: 0.62, in: 0.9 });
+    play.notes(x, stage.L.GY - 70, 5);
+    for (const k of street.kids) if (!k.busy && !k.seat) k.play(['point'], t + 0.4, 1.8, { way: x > k.x ? 1 : -1 });
+  }
+  function goodnight(id) {
     const t = clock(),
-      T = ceil((t + street.flight(x, y)) / EIGHTH) * EIGHTH,
-      k = seed++,
-      L = stage.L,
-      q = L.cells[ref];
-    street.throwAt(x, y, t, T, (u) => {
-      burst(kind, ref, x, y, u, k);
-      if (then) then(u);
-    });
-    engine.play('whoosh', { at: t + 0.07, v: 0.8, pan: side(street.you.x) * 0.5 });
+      q = stage.L.cells[id];
+    dim(id, t);
+    say({ ...about(id, false) }, 5);
+    play.noise('snooze', q.x + 84, { m: 0, in: 0.9, v: 0.7 });
+    play.float('zed', q.x + 110, q.y + 30, [0.9, 0.95, 1.3], 3, 15);
+  }
+
+  /* ---------- throwing ---------- */
+
+  const thump = (T, x, v) => engine.play('splat', { at: T, pan: side(x) * 0.75, v });
+  // Throw something at (x, y). It lands on an eighth note.
+  function toss(x, y, v, then) {
+    const t = clock(),
+      L = stage.L;
+    if (!street.kids.some((k) => !k.hide && !k.gone && !k.home && !k.seat && !k.treat)) for (const k of street.kids) if (k.seat && !add.sled.has(k)) add.up(k, t);
+    const k = street.thrower(x, t),
+      can = !k.hide && !k.gone && !k.home && !k.seat && !k.treat;
+    threw++;
+    let T;
+    if (can) {
+      T = ceil((t + street.flight(k, x, y)) / EIGHTH) * EIGHTH;
+      street.throwAt(k, x, y, t, T, then);
+      engine.play('whoosh', { at: t + 0.07, v: 0.8, pan: side(k.x) * 0.5 });
+    } else {
+      // nobody has her hands free: then it must have been you
+      T = ceil((t + 0.42) / EIGHTH) * EIGHTH;
+      street.lob([clamp(x, L.W * 0.2, L.W * 0.8), max(stage.box.y1, L.GY + 100) + 20], [x, y], t, T, then);
+      engine.play('whoosh', { at: t, v: 0.8 });
+    }
     if (v) thump(T, x, v);
-    if (kind === 'flat') together.threw(kind, ref, x - q.x, y - q.y, T);
-    else together.threw(kind, ref, x / L.W, y / L.GY, T);
     return T;
   }
-  // Somebody else threw something.
-  function incoming(id, o, b, atYou) {
-    const L = stage.L,
-      t = clock();
-    let x = b.x * L.W,
-      y = b.y * L.GY,
-      ref = b.ref;
-    if (b.kind === 'flat') {
-      const q = L.cells[ref];
-      if (!q) return;
-      x = q.x + clamp(b.x, 14, 154);
-      y = q.y + clamp(b.y, 16, 106);
-    }
-    if (b.kind === 'peer') {
-      const who = atYou ? street.you : street.others.get(ref);
-      if (!who || who.gone >= 1) return;
-      ref = atYou ? 'you' : ref;
-      x = who.x;
-      y = who.y - 50;
-    }
-    const T = b.T > t + 0.2 && b.T < t + 2 ? b.T : t + 0.34;
-    o.goal = o.goal || o.x;
-    street.throwAt(
-      x,
-      y,
-      t,
-      T,
-      (u) => {
-        burst(b.kind, ref, x, y, u, b.n);
-        if (atYou) say('hit', 5);
-      },
-      o
-    );
-    engine.play('whoosh', { at: t + 0.07, v: 0.4, pan: side(o.x) * 0.5 });
-    if (y > -20) thump(T, x, atYou ? 1 : 0.6);
-  }
-
   // A snowball at somebody's window. dx, dy are measured from its top left corner.
   function knock(id, dx, dy) {
-    const q = stage.L.cells[id],
-      w = stage.windows[id];
+    const L = stage.L,
+      q = L.cells[id],
+      w = stage.windows[id],
+      k = seed++;
     touched = id;
-    if (phase === 'morning') {
-      say('let', 5);
-      return;
-    }
-    dx = clamp(dx === undefined ? 40 + 88 * QH.hash(seed, 1, 1) : dx, 14, 154);
-    dy = clamp(dy === undefined ? 34 + 56 * QH.hash(seed, 2, 1) : dy, 16, 106);
-    const wasUp = perf.awake.has(id),
-      free = phase === 'night' && !w.aimed;
-    const T = toss('flat', id, q.x + dx, q.y + dy, 1, (t) => {
-      w.aimed = false;
-      if (free && phase === 'night') {
-        if (wasUp) dim(id, t, true);
-        say(about(id, !wasUp), wasUp ? 5 : 9);
-      }
+    dx = clamp(dx === undefined ? 40 + 88 * QH.hash(k, 1, 1) : dx, 14, 154);
+    dy = clamp(dy === undefined ? 34 + 56 * QH.hash(k, 2, 1) : dy, 16, 106);
+    const x = q.x + dx,
+      y = q.y + dy,
+      wasUp = perf.awake.has(id),
+      free = !w.aimed && !wasUp && (phase === 'night' || phase === 'open');
+    const T = toss(x, y, 1, (t) => {
+      if (w.sash > 0.5 && !w.sealed) street.crumbs(x, y, t, 8, 60);
+      else w.splat(dx, dy, t, k);
+      street.crumbs(x, y, t, 10);
+      w.lag += 3;
+      if (free) {
+        w.aimed = false;
+        say(about(id, perf.awake.has(id)), 8);
+      } else if (phase === 'morning') snore(id, dx);
     });
     if (free) {
       w.aimed = true;
-      if (wasUp) {
-        w.slam = T - 0.13;
-        engine.play('rattle', { at: T - 0.13, pan: pan(id), v: 0.5 });
-      } else light(id, T);
-    } else if (phase !== 'night' && !told.late) {
-      told.late = 1;
-      say('late', 6);
+      light(id, T);
     }
   }
-
-  /* ---------- the other things you can hit ---------- */
-
-  function poke(p, sx, sy) {
-    const L = stage.L,
-      x = stage.cam.wx(sx),
-      y = stage.cam.wy(sy),
-      who = street.overPerson(x, y);
-    if (street.overCat(x, y)) {
-      engine.start();
-      street.cat.say = 0.7;
-      engine.play('meow', { m: floor(clock()) % 3, pan: clamp((sx / stage.vw) * 2 - 1, -1, 1) * 0.7 });
-      say('cat', 5);
-      street.cat.until = clock() + 1;
-      return;
-    }
-    if (who && phase !== 'morning') {
-      const o = street.others.get(who);
-      toss('peer', who, o.x, o.y - 50, 1, () => say('got', 5));
-      return;
-    }
-    if (p.kind === 'window') return knock(p.id, p.x, p.y);
-    if (p.kind === 'home') {
-      engine.start();
-      say(inBed() ? 'bed' : 'home', 6);
-      return;
-    }
-    if (phase === 'morning') {
-      say(p.kind === 'bakery' ? 'open' : 'let', 5);
-      return;
-    }
-    if (p.kind === 'bells') return ring();
-    const air = (v, then) => toss('air', '', x, y, v, then);
-    if (p.kind === 'door' || p.kind === 'bakery') air(1, () => say(p.kind, 6));
-    else if (p.kind === 'moon') air(0, () => say({ flat: '', title: SAY.moon[0], line: moonLine() }, 6));
-    else if (street.overSnowman(x, y)) air(0.7, () => say('snowman', 6));
-    else air(y > L.GY + 6 ? 0.4 : y > -20 && x > 0 && x < L.W ? 0.8 : 0);
+  function snore(id, dx) {
+    const q = stage.L.cells[id];
+    play.noise('snooze', q.x + 84, { m: floor(q.x) % 2, v: 0.8 });
+    play.float('zed', q.x + (dx || 84), q.y + 40, [0.25, 0.35, 0.8], 3, 17);
+    play.tell('let', 5, 30);
   }
-  function moonLine() {
-    const p = stage.sky.phase,
-      names = [
-        [0.03, 'New, and hard to hit.'],
-        [0.22, 'A waxing crescent tonight.'],
-        [0.28, 'First quarter tonight.'],
-        [0.47, 'Waxing, nearly full.'],
-        [0.53, 'Full tonight.'],
-        [0.72, 'Waning, still bright.'],
-        [0.78, 'Last quarter tonight.'],
-        [0.97, 'A thin one, on its way out.'],
-        [1.01, 'New, and hard to hit.']
-      ];
-    return names.find((n) => p < n[0])[1];
+
+  /* ---------- what is under the finger, and what it does ---------- */
+
+  const spotAt = (sx, sy) => {
+    const [X, Y] = stage.sky.at(sx, sy);
+    return { x: stage.cam.wx(sx), y: stage.cam.wy(sy), X, Y, o: null };
+  };
+  const look = (sx, sy, wide) => {
+    const p = spotAt(sx, sy);
+    p.o = play.find(p.x, p.y, p.X, p.Y, wide ? 17 / stage.cam.z : 0);
+    return p;
+  };
+  // Touch it. Returns what a finger that stays down can go on doing.
+  function poke(p) {
+    const { o, x, y, X, Y } = p,
+      t = clock();
+    switch (o.kind) {
+      case 'window':
+        if (perf.awake.has(o.id) && !stage.windows[o.id].aimed) {
+          if (stage.windows[o.id].hit > t) return '';
+          tickle(o.id, o.x, o.y);
+          return 'window';
+        }
+        knock(o.id, o.x, o.y);
+        return '';
+      case 'bells':
+        ring();
+        return '';
+      case 'door':
+        if (phase === 'open') goHome();
+        else add.door.tap(t);
+        return '';
+      case 'home':
+        if (phase === 'morning' && inBed()) comeOut();
+        else add.home(t);
+        return '';
+      case 'bakery':
+        add.bakery.tap(t);
+        return '';
+      case 'ground':
+        add.ground.tap(t, x, y);
+        return 'ground';
+      case 'plaster':
+        toss(x, y, 0.8, (u) => street.mark(x, y, u));
+        return '';
+      case 'moon':
+        toss(x, y, 0, (u) => add.moon.hit(u));
+        return '';
+      case 'first':
+        toss(x, y, 0, (u) => add.first.hit(u));
+        return '';
+      case 'cloud': {
+        const c = add.cloud.on;
+        toss(x, y, 0, (u) => add.cloud.hit(c, u));
+        return '';
+      }
+      case 'sky':
+        add.star.touch(X, Y, t, 60);
+        return 'sky';
+      case 'town':
+        o.tap(t);
+        return 'town';
+      default:
+        if (o === street.cat) add.cat(t);
+        else if (street.kids.includes(o)) add.kid(o, t);
+        else if (o.tap) o.tap(t, x, y);
+        return '';
+    }
+  }
+  // The finger went on from a to b.
+  function smear(mode, a, b) {
+    const t = clock();
+    if (mode === 'ground') {
+      if (b.y > stage.L.GY - 6) add.ground.drag(a.x, a.y, b.x, b.y);
+    } else if (mode === 'sky') add.star.touch(b.X, b.Y, t, 24);
+    else if (mode === 'town') add.town.strum(a.x, a.y, b.x, b.y);
+    if (mode !== 'ground') play.sweep(a.x, a.y, b.x, b.y);
   }
 
   /* ---------- everybody, nobody ---------- */
 
+  let ringing = 0;
   function ring() {
-    engine.start();
-    if (phase !== 'night') return;
-    if (ring.busy > clock()) return;
+    if (phase !== 'night' || ringing > clock()) return;
     const list = stage.L.order.filter((id) => !perf.awake.has(id));
     if (!list.length) return;
     // from the ground up, a little out of order, up a scale that suits every chord
-    list.sort((a, b) => {
-      const A = stage.L.cells[a],
-        B = stage.L.cells[b];
-      return B.row * 6 + B.col + QH.hash(B.col, B.row, 3) * 5 - (A.row * 6 + A.col + QH.hash(A.col, A.row, 3) * 5);
-    });
+    const rank = (id) => {
+      const q = stage.L.cells[id];
+      return q.row * 6 + q.col + QH.hash(q.col, q.row, 3) * 5;
+    };
+    list.sort((a, b) => rank(b) - rank(a));
     const T0 = ceil((clock() + 0.7) / (EIGHTH * 3)) * EIGHTH * 3,
       scale = [63, 65, 67, 70, 72];
-    ring.busy = T0 + list.length * EIGHTH;
+    ringing = T0 + list.length * EIGHTH;
     list.forEach((id, i) => {
       const T = T0 + i * EIGHTH,
         m = scale[i % 5] + 12 * floor(i / 5);
@@ -322,257 +449,328 @@
         engine.play('star', { m: min(m, 108), at: T, v: 0.9, pan: pan(id) });
       });
     });
-    street.you.dir = 0.8;
-    const o = { flat: '', title: 'All of them, then.', line: 'Twenty-four bells, one finger.' };
-    say(o, 5);
-    settle(o);
-    // in case somebody goes back to bed before everybody is up
-    at(ring.busy + 3, () => phase === 'night' && settle(hello()));
+    for (const k of street.kids) if (!k.busy) k.play(['point'], clock(), 1.6);
+    say('ring', 5);
   }
   function hush() {
-    engine.start();
-    if (phase !== 'night') return;
+    if (phase !== 'night' && phase !== 'open') return;
     const list = [...perf.awake],
       T0 = clock() + 0.05;
+    if (phase === 'open') shut();
     if (!list.length) return;
     // whoever was still ringing bells stops
     agenda = [];
-    ring.busy = 0;
-    list.forEach((id, i) => at(T0 + i * 0.11, () => dim(id, clock(), i % 4 > 0)));
+    ringing = 0;
+    list.forEach((id, i) => at(T0 + i * 0.09, () => dim(id, clock(), i % 4 > 0)));
     say('hush', 5);
     settle(hello());
   }
 
   /* ---------- the end of the night ---------- */
 
-  let show = null;
+  let show = null,
+    lock = null;
+  // Everybody is up. They play it once all together, and then somebody has had enough.
   function finale(T) {
-    phase = 'dawn';
-    $('controls').classList.add('late');
+    phase = 'tutti';
     const first = ceil(T / BAR) + 1,
-      end = ceil((first + 6) / 8) * 8,
-      E = end * BAR,
-      tutti = () => perf.setFinale(true, clock());
-    show = { from: first * BAR, end: E };
+      end = first + 6,
+      E = end * BAR;
+    show = { from: T, end: E, in: 0 };
+    settle('all');
     at(T + 3, () => {
       say('all', 9);
-      settle(words('all'));
-      tutti();
+      perf.setFinale(true, clock());
     });
     if (stage.close) at(T + 5, () => stage.back());
+    at(first * BAR, () => {
+      for (const k of street.kids) if (!k.seat && !k.away) add.dance(k, 16);
+      const { vw, vh } = stage.sky;
+      for (let i = 0; i < 14; i++) at(first * BAR + i * (BAR / 4) + 0.2, () => add.rocket(vw * QH.between(0.06, 0.94), vh * QH.between(0.08, 0.36), clock()));
+    });
+    at((first + 4) * BAR, () => {
+      for (const k of street.kids) if (!k.seat && !k.away) add.dance(k, 8);
+    });
     // The buzzer is in B flat. It has been waiting all night for somebody to resolve it.
     engine.play('buzzer', { at: E - 2, pan: 0, v: 1 });
-    at(E - 2, () => {
-      hold = 0;
-    });
+    at(E - 2, () => (hold = 0));
     at(E - 0.02, () => {
+      phase = 'open';
       engine.play('latch', { at: E });
       perf.setFinale(false, clock());
-      dim('broom', E, true);
+      // he leaves the light on, and the broom in charge
+      stage.windows.broom.away = true;
+      stage.windows.broom.gag = stage.windows.broom.fun = null;
       street.doorWant = 1;
-      stage.hall.want = 1;
-      say('buzz', 9);
-    });
-    at(E + 0.5, () => {
+      stage.lamp.hall.want = 1;
+      street.grump = 1;
+      add.door.showing = 0;
       street.osgood = 0.001;
+      say('buzz', 8);
+      settle('open2');
+      lately = clock();
     });
-    at(E + 1.6, () => {
-      street.goIn(street.you, clock());
-      together.wentIn();
-    });
+  }
+  // They went back to bed after all.
+  function shut() {
+    phase = 'night';
+    show = null;
+    street.doorWant = 0;
+    street.osgood = 0;
+    stage.lamp.hall.want = 0;
+    engine.play('shutdoor', { v: 0.7 });
+    setTimeout(() => (stage.windows.broom.away = false), 900);
+  }
+  // In you go. The house falls asleep again, one window after the other.
+  function goHome() {
+    if (phase !== 'open') return;
+    phase = 'dawn';
+    const t = clock(),
+      E = ceil(t / BAR + 0.4) * BAR,
+      L = stage.L;
+    show.in = E;
+    street.unseat(t);
+    street.grump = 0;
+    street.goIn(t);
+    play.noise('giggle', L.door.x, { m: 0, in: 0.3 });
+    settle('in');
+    say('in', 6);
+    if (stage.close) stage.back();
+    if (navigator.wakeLock)
+      navigator.wakeLock
+        .request('screen')
+        .then((l) => (lock = l))
+        .catch(() => {});
     const last8 = ['clock', 'cello', 'piano', 'cradle', 'astronomer', 'glasses', 'accordion', 'ghost'],
-      early = stage.L.order
-        .filter((id) => !last8.includes(id) && id !== 'broom')
-        .sort((a, b) => QH.hash(QH.PART_IDS.indexOf(a), 3, 8) - QH.hash(QH.PART_IDS.indexOf(b), 3, 8)),
+      early = L.order.filter((id) => !last8.includes(id) && id !== 'broom').sort((a, b) => QH.hash(QH.PART_IDS.indexOf(a), 3, 8) - QH.hash(QH.PART_IDS.indexOf(b), 3, 8)),
       order = early.concat(last8.reverse());
-    const step = (8 * BAR) / order.length;
-    order.forEach((id, i) => {
-      const t = E + 2 * BAR + ceil((i * step) / EIGHTH) * EIGHTH;
-      at(t, () => dim(id, clock(), i % 3 > 0));
-    });
-    at(E + 9, () => {
+    at(t + 6.4, () => {
       street.doorWant = 0;
       engine.play('shutdoor', { v: 0.8 });
-      settle('in');
-      hold = 0;
     });
-    at(E + 9.4, () => {
-      stage.hall.want = 0;
+    at(t + 6.8, () => {
+      stage.lamp.hall.want = 0;
       street.osgood = 0;
     });
-    at(E + 2 * BAR, () => {
-      stage.post.want = 0;
+    order.forEach((id, i) => at(E + ceil((i * 7 * BAR) / order.length / EIGHTH) * EIGHTH, () => dim(id, clock(), i % 3 > 0)));
+    // Mr. Osgood climbs back up, and listens. The whole house has to go to bed before he believes it.
+    const o = stage.windows.broom;
+    at(t + 10.4, () => {
+      o.away = false;
+      o.gag = o.fun = null;
+      if (!perf.awake.has('broom')) return;
+      const u = clock();
+      perf.sleep('broom', u);
+      engine.sleep('broom', u);
+      o.hit = u;
+      engine.play('lampon', { pan: pan('broom') });
     });
-    at(E + 3 * BAR, () => {
-      street.bakeryWant = 1;
-      stage.bake.want = 1;
-    });
-    at(E + 10 * BAR + 1.5, () => {
-      stage.mine.want = 1;
+    at(E + 7 * BAR + 0.8, () => o.awake && say({ flat: L.cells.broom.flat, title: QH.T.say.quiet[0], line: QH.T.say.quiet[1] }, 5));
+    at(E + 7 * BAR + 3.6, () => o.awake && lightsOut('broom', clock()));
+    at(E + 2 * BAR, () => (stage.lamp.post.want = 0));
+    at(E + 3 * BAR, () => add.bakery.open(clock(), 0));
+    at(E + 8 * BAR + 1, () => {
+      stage.lamp.mine.want = 1;
       engine.play('lampon', { pan: 0.4 });
-      street.home.want = 1;
       street.home.who = 0;
-      settle({ flat: '', title: '', line: '' });
+      rest = null;
     });
-    at(E + 10 * BAR + 4, () => {
-      street.home.coat = 1;
-    });
-    at(E + 12 * BAR, () => {
-      stage.mine.want = 0;
-      street.home.want = 0;
+    at(E + 10 * BAR, () => {
+      stage.lamp.mine.want = 0;
       engine.play('lampoff', { pan: 0.4 });
     });
-    at(E + 12 * BAR + 2, () => {
+    at(E + 10 * BAR + 2, () => {
       phase = 'morning';
       settle('morning');
-      say('morning', 1);
-      document.body.classList.add('over');
+      say('morning', 6);
+      if (lock) lock.release().catch(() => {});
+      lock = null;
+    });
+  }
+  // Nobody can sleep with all that snow outside.
+  function comeOut() {
+    const t = clock();
+    play.noise('jingle', stage.L.home.x + 27, { m: 0 });
+    play.noise('giggle', stage.L.home.x + 40, { m: 0, in: 0.1 });
+    play.noise('giggle', stage.L.home.x + 60, { m: 1, in: 0.5 });
+    say('out', 6);
+    settle('day');
+    street.home.who = -1;
+    street.doorWant = 1;
+    engine.play('latch', { at: t + 0.7 });
+    street.comeOut(t + 0.8);
+    at(t + 5, () => {
+      if (phase !== 'morning') return;
+      street.doorWant = 0;
+      engine.play('shutdoor', { v: 0.6 });
     });
   }
   function again() {
     agenda = [];
     show = null;
     phase = 'night';
-    told = { half: 1 };
-    document.body.classList.remove('over');
-    $('controls').classList.remove('late');
+    ringing = 0;
+    told = { half: 1, gags: told.gags };
     stage.back();
     perf.setFinale(false, clock());
     street.reset();
-    stage.post.want = 1;
-    stage.bake.want = 0;
-    stage.mine.want = 0;
-    stage.hall.want = 0;
-    turning = stage.dawn;
+    add.bakery.close();
+    stage.lamp.post.want = 1;
+    stage.lamp.mine.want = 0;
+    stage.lamp.hall.want = 0;
+    stage.windows.broom.away = false;
+    if (stage.windows.broom.awake && !perf.awake.has('broom')) lightsOut('broom', clock(), true);
     hold = 0;
+    lately = clock();
     settle(hello());
-    together.anew();
-    at(clock() + 1, together.apply);
   }
-  const hello = () => (coarse.matches ? 'touch' : 'start');
-  let turning = 0;
   function sunrise(t, dt) {
-    if (!show) {
-      if (turning > 0) {
-        turning = max(0, turning - dt / 2.4);
-        stage.dawn = ease(turning);
-      }
-      return;
+    let want = 0;
+    if (show) {
+      const a = clamp((t - show.from) / (show.end - show.from), 0, 1),
+        b = show.in ? clamp((t - show.in) / (9 * BAR), 0, 1) : 0;
+      want = 0.17 * ease(a) + 0.83 * (0.55 * ease(min(1, b * 1.6)) + 0.45 * ease(b));
     }
-    const a = clamp((t - show.from) / (show.end - show.from), 0, 1),
-      b = clamp((t - show.end) / (11 * BAR), 0, 1),
-      want = 0.56 * ease(a) * 0.9 + 0.056 * a + 0.44 * ease(b);
-    stage.dawn += clamp(want - stage.dawn, -dt / 3, dt / 3);
-  }
-  // Through the front door, and gone.
-  function enter(o, t, dt) {
-    if (!o.home || t <= o.home || abs(o.goal - o.x) > 3 || o.gone >= 1) return;
-    const L = stage.L;
-    o.y += (L.GY - 2 - o.y) * (1 - Math.exp(-dt / 0.55));
-    o.size = lerp(0.94, 1, clamp((o.y - L.GY) / 58, 0, 1));
-    o.walk += dt * 8;
-    o.moving = 1;
-    if (o.y < L.GY + 5) o.gone = min(1, o.gone + dt / 0.5);
+    stage.dawn += clamp(want - stage.dawn, -dt / 2.6, dt / 3);
   }
 
   /* ---------- looking, pointing, pressing ---------- */
 
-  const el = $('stage'),
-    touch = new Map();
-  let drag = null,
-    pinch = null,
-    moved = 0;
+  const hands = new Map();
+  let pinch = null;
   const spot = (e) => {
-    const r = el.getBoundingClientRect();
+    const r = canvas.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top];
   };
+  const PLAIN = { plaster: 1, sky: 1, ground: 1 };
   function over(sx, sy) {
-    const p = stage.pick(sx, sy),
-      x = stage.cam.wx(sx),
-      y = stage.cam.wy(sy),
-      c = street.overCat(x, y),
-      who = !c && street.overPerson(x, y);
-    el.style.cursor = c || who || p.kind !== 'air' || street.overSnowman(x, y) ? 'pointer' : 'crosshair';
-    if (p.kind === 'window' && !c && !who) {
-      stage.hover = p.id;
-      peek = glance(p.id);
-    } else {
-      stage.hover = null;
-      peek = c
-        ? words('cat')
-        : who
-          ? { flat: '', title: `Somebody in a ${QH.COATS[max(0, QH.COATS.indexOf(street.others.get(who).coat))][6]} coat.`, line: 'Also locked out.' }
-          : p.kind === 'home'
-            ? words(inBed() ? 'bed' : 'home')
-            : null;
-    }
+    const p = look(sx, sy),
+      o = p.o;
+    add.moon.look = [p.X, p.Y];
+    canvas.style.cursor = PLAIN[o.kind] ? 'crosshair' : 'pointer';
+    stage.hover = o.kind === 'window' ? o.id : null;
+    peek = o.kind === 'window' ? glance(o.id) : o.kind === 'home' ? words(inBed() ? 'bed' : 'home') : null;
   }
-  el.addEventListener('pointerdown', (e) => {
+  const leave = () => {
+    stage.hover = null;
+    peek = null;
+  };
+  const LONG = 0.62;
+  canvas.addEventListener('pointerdown', (e) => {
     if (e.button) return;
-    const [x, y] = spot(e);
-    touch.set(e.pointerId, [x, y]);
+    engine.start();
+    lately = clock();
+    const [sx, sy] = spot(e),
+      p = look(sx, sy, e.pointerType === 'touch'),
+      a = { sx, sy, x0: sx, y0: sy, p, t: lately, far: 0, mode: '', kind: e.pointerType };
+    add.moon.look = [p.X, p.Y];
+    hands.set(e.pointerId, a);
     try {
-      el.setPointerCapture(e.pointerId);
+      canvas.setPointerCapture(e.pointerId);
     } catch (err) {
       /* fine */
     }
-    moved = 0;
-    if (touch.size === 1) drag = { x, y, gx: stage.goal.x, gy: stage.goal.y };
-    else if (touch.size === 2) {
-      const [a, b] = [...touch.values()];
-      pinch = { d: hypot(a[0] - b[0], a[1] - b[1]), z: stage.goal.z, wx: stage.cam.wx((a[0] + b[0]) / 2), wy: stage.cam.wy((a[1] + b[1]) / 2) };
-      moved = 99;
-    }
+    if (hands.size === 2) {
+      const [q, r] = [...hands.values()];
+      pinch = { d: max(40, hypot(q.sx - r.sx, q.sy - r.sy)), z: stage.goal.z, wx: stage.cam.wx((q.sx + r.sx) / 2), wy: stage.cam.wy((q.sy + r.sy) / 2), on: false };
+    } else if (hands.size > 2) pinch = null;
+    // From close by a finger may also want to look around, so there it counts when it is lifted.
+    if (stage.close) {
+      a.pan = { x: stage.goal.x, y: stage.goal.y };
+      a.mode = p.o.kind === 'window' && perf.awake.has(p.o.id) ? 'window' : '';
+    } else a.mode = poke(p);
+    a.id = p.o.id;
   });
-  el.addEventListener('pointermove', (e) => {
-    const [x, y] = spot(e);
-    if (!touch.has(e.pointerId)) {
-      if (e.pointerType !== 'touch') over(x, y);
+  canvas.addEventListener('pointermove', (e) => {
+    const [sx, sy] = spot(e),
+      a = hands.get(e.pointerId);
+    if (!a) {
+      if (e.pointerType !== 'touch') over(sx, sy);
       return;
     }
-    touch.set(e.pointerId, [x, y]);
-    if (pinch && touch.size === 2) {
-      const [a, b] = [...touch.values()],
-        z = clamp((pinch.z * hypot(a[0] - b[0], a[1] - b[1])) / max(20, pinch.d), stage.rest.z, stage.zmax()),
-        mx = (a[0] + b[0]) / 2,
-        my = (a[1] + b[1]) / 2;
-      stage.look(pinch.wx - (mx - stage.vw / 2) / z, pinch.wy - (my - stage.vh / 2) / z, z);
-    } else if (drag) {
-      moved = max(moved, hypot(x - drag.x, y - drag.y));
-      if (moved > 8 && stage.close) {
-        stage.hover = null;
-        el.style.cursor = 'grabbing';
-        stage.look(drag.gx - (x - drag.x) / stage.goal.z, drag.gy - (y - drag.y) / stage.goal.z, stage.goal.z);
+    lately = clock();
+    if (pinch && hands.size === 2) {
+      a.sx = sx;
+      a.sy = sy;
+      const [q, r] = [...hands.values()],
+        k = hypot(q.sx - r.sx, q.sy - r.sy) / pinch.d;
+      if (!pinch.on && (k > 1.22 || k < 0.8)) {
+        pinch.on = true;
+        pinch.k = k;
+        for (const o of hands.values()) o.mode = 'done';
+      }
+      if (pinch.on) {
+        const z = clamp((pinch.z * k) / pinch.k, stage.rest.z, stage.zmax());
+        stage.look(pinch.wx - ((q.sx + r.sx) / 2 - stage.vw / 2) / z, pinch.wy - ((q.sy + r.sy) / 2 - stage.vh / 2) / z, z);
+        leave();
+        return;
       }
     }
+    a.far = max(a.far, hypot(sx - a.x0, sy - a.y0));
+    if (a.pan) {
+      a.sx = sx;
+      a.sy = sy;
+      if (a.far > 9 && hands.size === 1 && a.mode !== 'done') {
+        leave();
+        canvas.style.cursor = 'grabbing';
+        stage.look(a.pan.x - (sx - a.x0) / stage.goal.z, a.pan.y - (sy - a.y0) / stage.goal.z, stage.goal.z);
+      }
+      return;
+    }
+    if (a.mode === 'done') return;
+    // fast fingers skip: go in small steps
+    const n = max(1, ceil(hypot(sx - a.sx, sy - a.sy) / 22)),
+      ax = a.sx,
+      ay = a.sy;
+    let from = spotAt(ax, ay);
+    for (let i = 1; i <= n; i++) {
+      const to = spotAt(lerp(ax, sx, i / n), lerp(ay, sy, i / n));
+      smear(a.mode, from, to);
+      from = to;
+    }
+    a.sx = sx;
+    a.sy = sy;
+    add.moon.look = [from.X, from.Y];
   });
   const lift = (e) => {
-    const had = touch.delete(e.pointerId),
-      [x, y] = spot(e);
-    if (touch.size < 2) pinch = null;
-    if (!had || e.type === 'pointercancel') {
-      drag = null;
-      return;
+    const a = hands.get(e.pointerId);
+    hands.delete(e.pointerId);
+    if (hands.size < 2) pinch = null;
+    if (!a) return;
+    // (a phone only allows sound once the finger has been lifted)
+    engine.start();
+    if (a.id && stage.windows[a.id]) stage.windows[a.id].press = 0;
+    if (e.type === 'pointercancel') return;
+    if (a.pan && a.far < 10 && a.mode !== 'done') {
+      const [sx, sy] = spot(e);
+      poke(look(sx, sy, e.pointerType === 'touch'));
     }
-    if (touch.size === 0) {
-      if (moved < 9) {
-        poke(stage.pick(x, y), x, y);
-        if (e.pointerType === 'touch') {
-          stage.hover = null;
-          peek = null;
-        }
-      }
-      drag = null;
-      if (e.pointerType !== 'touch') over(x, y);
-    }
+    if (e.pointerType === 'touch') leave();
+    else over(...spot(e));
   };
-  el.addEventListener('pointerup', lift);
-  el.addEventListener('pointercancel', lift);
-  el.addEventListener('pointerleave', () => {
-    stage.hover = null;
-    peek = null;
-  });
-  el.addEventListener(
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('pointerleave', leave);
+  // A finger that stays on a lit window puts whoever lives there back to bed.
+  function press(t) {
+    for (const a of hands.values()) {
+      if (a.mode !== 'window' || !a.id) continue;
+      const w = stage.windows[a.id],
+        u = (t - a.t) / LONG;
+      if (a.far > 14 || !perf.awake.has(a.id) || (phase !== 'night' && phase !== 'open')) {
+        w.press = 0;
+        a.mode = 'done';
+        continue;
+      }
+      w.press = clamp((u - 0.35) / 0.65, 0, 1);
+      if (u >= 1) {
+        a.mode = 'done';
+        w.gag = w.fun = null;
+        goodnight(a.id);
+      }
+    }
+  }
+  canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
@@ -582,62 +780,144 @@
         stage.look(g.x + e.deltaX / g.z, g.y, g.z);
         return;
       }
-      const z = clamp(g.z * Math.exp(-clamp(e.deltaY, -160, 160) * (e.ctrlKey ? 0.012 : 0.0024)), stage.rest.z, stage.zmax()),
+      const z = clamp(g.z * exp(-clamp(e.deltaY, -160, 160) * (e.ctrlKey ? 0.012 : 0.0024)), stage.rest.z, stage.zmax()),
         wx = (x - stage.vw / 2) / g.z + g.x,
         wy = (y - stage.vh / 2) / g.z + g.y;
       stage.look(wx - (x - stage.vw / 2) / z, wy - (y - stage.vh / 2) / z, z);
     },
     { passive: false }
   );
+  for (const k of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart']) document.addEventListener(k, (e) => e.preventDefault());
+  document.addEventListener('touchmove', (e) => e.cancelable && e.preventDefault(), { passive: false });
+
+  /* ---------- a snow globe ---------- */
+
+  // Shake the tablet, or the window this is in: a few turns, quickly and hard enough.
+  // (Tablets that want to ask for permission first are not asked, and tell us nothing.)
+  const jog = { way: 0, turns: [], down: [0, 0], at: null };
+  function jolt(a, t) {
+    const way = a > 1 ? 1 : a < -1 ? -1 : 0;
+    if (!way || way === jog.way) return;
+    jog.way = way;
+    jog.turns = jog.turns.filter((u) => t - u < 1.2).concat(t);
+    if (jog.turns.length < 4) return;
+    jog.turns = [];
+    lately = t;
+    add.globe.shake(t, way);
+  }
+  addEventListener('devicemotion', (e) => {
+    const q = e.accelerationIncludingGravity;
+    if (!q || q.x === null || q.x === undefined) return;
+    // what does not change is only the weight of the tablet
+    const v = [q.x, q.y].map((w, i) => w - (jog.down[i] += (w - jog.down[i]) * 0.08));
+    jolt((abs(v[0]) > abs(v[1]) ? v[0] : v[1]) / 9, clock());
+  });
+  function carried(t, dt) {
+    const p = [window.screenX || 0, window.screenY || 0],
+      q = jog.at || p;
+    jog.at = p;
+    if (!dt || (p[0] === q[0] && p[1] === q[1])) return;
+    const v = p.map((w, i) => (w - q[i]) / dt);
+    jolt((abs(v[0]) > abs(v[1]) ? v[0] : v[1]) / 700, t);
+    // what is loose stays behind for a moment
+    stage.snow.shift -= clamp(p[0] - q[0], -80, 80) * 0.6;
+    stage.snow.fall -= clamp(p[1] - q[1], -80, 80) * 0.02;
+  }
+
+  /* ---------- the buttons ---------- */
 
   function lean() {
     if (stage.close) stage.back();
     else {
       stage.leanIn(stage.hover || stage.focus || touched);
-      settle(rest);
+      hold = 0;
     }
   }
-  $('bells').addEventListener('click', ring);
-  $('hush').addEventListener('click', hush);
-  $('lean').addEventListener('click', lean);
-  $('again').addEventListener('click', again);
+  let calling = 0;
+  function surprise() {
+    const t = clock();
+    if (t < calling) {
+      // one at a time, please
+      const x = lerp(stage.L.W * 0.2, stage.L.W * 0.8, Math.random());
+      play.sparks(x, stage.L.GY - 60, 18, null, 130);
+      play.noise('pop', x, { m: floor(Math.random() * 6) });
+      return;
+    }
+    calling = t + 1.6;
+    visitors.surprise(true);
+  }
   function mute(b) {
     engine.mute(b);
-    $('mute').textContent = b ? 'Sound off' : 'Sound on';
-    try {
-      localStorage.setItem('quiet-hours:mute', b ? '1' : '');
-    } catch (e) {
-      /* no matter */
-    }
+    document.body.classList.toggle('mute', b);
+    keep.set('mute', b ? '1' : '');
+    label();
   }
-  $('mute').addEventListener('click', () => {
-    engine.start();
-    mute(!engine.muted);
-  });
+  const press2 = (id, fn) =>
+    $(id).addEventListener('click', () => {
+      engine.start();
+      lately = clock();
+      fn();
+    });
+  press2('bells', ring);
+  press2('hush', hush);
+  press2('lean', lean);
+  press2('again', again);
+  press2('enter', goHome);
+  press2('gift', surprise);
+  press2('mute', () => mute(!engine.muted));
+  press2('tongue', () => speak(QH.lang === 'pl' ? 'en' : 'pl'));
+
+  // Whatever is written on or about the buttons.
+  function label() {
+    const { ui } = QH.T,
+      name = (id, s) => {
+        const b = $(id);
+        if (b.title === s) return;
+        b.title = s;
+        b.setAttribute('aria-label', s);
+      };
+    name('bells', ui.bells);
+    name('hush', ui.hush);
+    name('lean', stage.close ? ui.step : ui.lean);
+    name('again', ui.again);
+    name('enter', ui.enter);
+    name('gift', ui.surprise);
+    name('mute', engine.muted ? ui.off : ui.on);
+    name('tongue', ui.other);
+  }
+  function speak(lang) {
+    QH.speak(lang);
+    keep.set('lang', QH.lang);
+    document.documentElement.lang = QH.lang;
+    document.title = QH.T.title;
+    $('title').textContent = QH.T.title;
+    $('tongue').textContent = QH.lang === 'pl' ? 'EN' : 'PL';
+    $('flats').setAttribute('aria-label', QH.T.ui.group);
+    stage.words = QH.T.sign;
+    if (stage.sign) stage.sign.write(QH.T.sign);
+    label();
+    names();
+    hold = 0;
+  }
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const f = document.activeElement,
-      id = f && f.dataset && f.dataset.id;
-    if (e.key === 'Escape') {
-      stage.back();
-      return;
+      id = f && f.dataset && f.dataset.id,
+      k = e.key.toLowerCase();
+    if (k === 'escape') return stage.back();
+    if (k === 'm') return mute(!engine.muted);
+    if (k === 'z') return lean();
+    if (k === 's') {
+      engine.start();
+      return surprise();
     }
-    if (e.key === 'm' || e.key === 'M') {
-      mute(!engine.muted);
-      return;
-    }
-    if (e.key === 'z' || e.key === 'Z') {
-      lean();
-      return;
-    }
-    const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
+    const d = { arrowleft: [0, -1], arrowright: [0, 1], arrowup: [-1, 0], arrowdown: [1, 0] }[k];
     if (!d) return;
     const L = stage.L,
       q = L.cells[id || touched],
       r = clamp(q.row + (id ? d[0] : 0), 0, L.rows - 1),
-      k = clamp(q.col + (id ? d[1] : 0), 0, L.cols - 1),
-      next = L.order.find((o) => L.cells[o].row === r && L.cells[o].col === k);
-    flats[next].focus();
+      c = clamp(q.col + (id ? d[1] : 0), 0, L.cols - 1);
+    flats[L.order.find((o) => L.cells[o].row === r && L.cells[o].col === c)].focus();
     e.preventDefault();
   });
 
@@ -653,7 +933,12 @@
         b.dataset.id = id;
         b.className = 'flat';
         b.setAttribute('aria-pressed', perf.awake.has(id) ? 'true' : 'false');
-        b.addEventListener('click', () => knock(id));
+        b.addEventListener('click', () => {
+          engine.start();
+          lately = clock();
+          if (perf.awake.has(id) && !stage.windows[id].aimed && (phase === 'night' || phase === 'open')) goodnight(id);
+          else knock(id);
+        });
         b.addEventListener('focus', () => {
           if (!b.matches(':focus-visible')) return;
           stage.focus = touched = id;
@@ -661,45 +946,82 @@
           hold = 0;
           if (stage.close) stage.leanIn(id);
         });
-        b.addEventListener('blur', () => {
-          stage.focus = null;
-          peek = null;
-        });
+        b.addEventListener('blur', leave);
+        b.addEventListener('blur', () => (stage.focus = null));
       }
       const q = L.cells[id];
-      b.setAttribute('aria-label', `Flat ${q.flat}, ${CAST[id].name}`);
       b.style.left = q.x + 'px';
       b.style.top = q.y + 'px';
       b.tabIndex = i && document.activeElement !== b ? -1 : 0;
       g.appendChild(b);
     });
+    names();
+  }
+  function names() {
+    for (const id in flats) flats[id].setAttribute('aria-label', QH.T.flat(stage.L.cells[id].flat, QH.T.flats[id][0]));
+  }
+
+  /* ---------- somebody who has not found out yet ---------- */
+
+  let nudge = 0;
+  function hint(t) {
+    const lost = phase === 'night' && threw < 2 && t - lately > 7 && !hands.size && !stage.close && stage.there;
+    if (!lost) {
+      stage.hint = null;
+      return;
+    }
+    if (t < nudge) return;
+    nudge = t + 6;
+    const l = stage.L.order.filter((id) => !perf.awake.has(id) && stage.L.cells[id].row > 0);
+    if (!l.length) return;
+    stage.hint = QH.pick(l);
+    const q = stage.L.cells[stage.hint];
+    for (const k of street.kids) if (!k.busy) k.play(['point'], t, 2.4, { way: q.x + 84 > k.x ? 1 : -1 });
   }
 
   /* ---------- the clock that runs it all ---------- */
 
   let nextPlace = 0,
-    tf = '';
+    tf = '',
+    mood = '';
   function frame() {
     requestAnimationFrame(frame);
     now = clock();
     const dt = clamp(now - last, 0, 0.1);
     last = now;
-    while (agenda.length && agenda[0].t <= now) agenda.shift().fn();
+    while (agenda.length && agenda[0].t <= now) QH.safe(agenda.shift().fn);
     sunrise(now, dt);
     stage.follow(dt, calm.matches);
     const n = up(),
       s = readers.astronomer;
-    street.step(now, dt, n);
-    if (street.osgood > 0 && street.osgood < 1) street.osgood = min(1, street.osgood + dt / 0.7);
-    street.bakery += ((street.bakeryWant || 0) - street.bakery) * (1 - Math.exp(-dt / 0.7));
-    street.home.lit += ((street.home.want || 0) - street.home.lit) * (1 - Math.exp(-dt / 0.08));
-    if (street.home.who >= 0) street.home.who = min(1, street.home.who + dt / 2.2);
-    enter(street.you, now, dt);
-    for (const o of street.others.values()) enter(o, now, dt);
-    together.step(now, dt);
-    stage.neon.want = stage.sign.step(n, now, dt, phase === 'morning' || (show && now > show.end + 9 * BAR));
+    press(now);
+    carried(now, dt);
+    QH.safe(() => street.step(now, dt, n));
+    QH.safe(() => street.arrive(now));
+    if (phase === 'open' && street.osgood > 0) street.osgood = min(1, street.osgood + dt / 0.7);
+    QH.safe(() => play.step(now, dt));
+    QH.safe(() => visitors.step(now, dt));
+    hint(now);
+    // nobody has touched anything for a good while, and it is cold
+    if (phase === 'open' && now - lately > 80) goHome();
+
+    const sky = stage.sky;
+    for (let i = 0; i < 3; i++) {
+      flash[i] *= exp(-dt / 0.24);
+      stage.wash[i] = flash[i] + sky.aurora * (1 - stage.dawn) * [0.012, 0.06, 0.036][i];
+    }
+    let lit = 1;
+    if (fuse) {
+      const a = now - fuse.from,
+        b = fuse.to - now;
+      lit = b <= 0 ? 1 : a < 0.35 ? (QH.hash(floor(a * 24), 1, 3) < 0.5 ? 0.2 : 1) : b < 0.5 ? (QH.hash(floor(b * 22), 2, 3) < 0.55 ? 0 : 0.8) : 0;
+      if (b <= 0) fuse = null;
+    }
+    stage.fuse = lit;
+    stage.lamp.neon.want = stage.sign.step(n, now, dt, phase === 'morning' || (show && show.in && now > show.in + 6 * BAR));
     stage.sparkle = perf.awake.has('astronomer') ? s.at(now, stage.windows.astronomer.hit).pulse('star', 0.5) : 0;
     stage.draw(now, dt, (id) => readers[id].at(now, stage.windows[id].hit));
+
     const { cam } = stage,
       m = `translate(${(stage.vw / 2 - cam.x * cam.z).toFixed(2)}px,${(stage.vh / 2 - cam.y * cam.z).toFixed(2)}px) scale(${cam.z.toFixed(4)})`;
     if (m !== tf) {
@@ -709,24 +1031,33 @@
     if (now > nextPlace) {
       nextPlace = now + 0.09;
       const r = cam.z / stage.rest.z,
-        f = clamp((r - 1) / (stage.zmax() / stage.rest.z - 1), 0, 1);
+        f = clamp((r - 1) / (stage.zmax() / stage.rest.z - 1), 0, 1),
+        dead = fuse && now > fuse.from + 0.3 ? 0.0 : 1;
       engine.place(
         stage.order.map((w) => {
           const X = cam.sx(w.q.x + 84),
             Y = cam.sy(w.q.y + 61),
             d = max(abs(X / stage.vw - 0.5), abs(Y / stage.vh - 0.5)) * 2,
             near = r < 1.03 ? 1 : d < 0.75 ? 1 + f : lerp(1, clamp(1.25 - d * 0.42, 0.12, 0.8), f);
-          return { id: w.id, pan: ((X / stage.vw) * 2 - 1) * 0.8, near, open: w.sealed ? 0.72 * (1 - w.cur) : w.sash * 0.92 + 0.08 * (1 - w.cur) };
+          return { id: w.id, pan: ((X / stage.vw) * 2 - 1) * 0.8, near, off: !dead, open: w.sealed ? 0.72 * (1 - w.cur) : w.sash * 0.92 + 0.08 * (1 - w.cur) };
         }),
         n,
         stage.dawn
       );
-      idle();
-      document.body.classList.toggle('day', stage.dawn > 0.5);
-      document.body.classList.toggle('near', stage.close);
-      $('lean').textContent = stage.close ? 'Step back' : 'Lean in';
+      if (stage.there) idle();
+      const b = document.body.classList,
+        want = [phase, stage.dawn > 0.5 ? 'day' : '', stage.close ? 'near' : '', engine.muted ? 'mute' : '', stage.there ? 'here' : ''].filter(Boolean).join(' ');
+      if (want !== mood) {
+        mood = want;
+        b.value = want;
+        label();
+      }
       $('bells').disabled = n === 24;
       $('hush').disabled = n === 0;
+      stage.art.tidy((name) => name.endsWith('-hi'), stage.art.thrifty ? 3 : 5, 12);
+      stage.art.tidy((name) => name.endsWith('-fun'), stage.art.thrifty ? 6 : 12, 20);
+      // costumes of people who were only passing by
+      stage.art.tidy((name) => /^s-(carol|santa|critters|wonders|bakery|girlplay)$/.test(name), 2, 50);
     }
   }
 
@@ -744,39 +1075,33 @@
     clearTimeout(fitting);
     fitting = setTimeout(fit, 90);
   });
+  // A tablet that has been asleep may have to be told everything again.
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => stage.revive());
+  document.addEventListener('visibilitychange', () => {
+    // (a telephone takes the sound away as well)
+    if (!document.hidden && engine.on) engine.start();
+  });
 
-  function boot(d) {
-    d = d || {};
-    stage.behind = (c, t) => street.behind(c, t);
-    stage.front = (c, t, dt) => street.front(c, t, dt);
-    stage.over = (c, t, dt) => street.over(c, t, dt);
-    stage.onresize = (L) => {
+  function boot() {
+    stage.onresize = (L, fresh) => {
       street.plant(L);
+      play.plant(L, fresh);
       lay(L);
     };
     fit();
-    stage.post.want = stage.post.level = 1;
-    const awake = Array.isArray(d.awake) && d.awake.length ? d.awake.filter((id) => CAST[id]) : ['clock'],
-      t = clock();
+    stage.lamp.post.want = stage.lamp.post.level = 1;
+    const t = clock(),
+      q = new URLSearchParams(location.search).get('awake'),
+      awake = q === 'all' ? QH.PART_IDS.filter((id) => id !== 'tent') : q ? q.split(',').filter((id) => QH.CAST[id]) : ['clock'];
     for (const id of awake.slice(0, 23)) {
       perf.wake(id, t - 60);
-      const w = stage.windows[id];
-      w.awake = true;
-      w.hit = t - 60;
-      w.lamp = 1;
-      w.cur = 0;
-      w.sash = w.sealed ? 0 : 1;
+      Object.assign(stage.windows[id], { awake: true, hit: t - 60, lamp: 1, cur: 0, was: 0, sash: id === 'fish' ? 0 : 1 });
       flats[id].setAttribute('aria-pressed', 'true');
     }
-    if (d.scarf) street.scarf = clamp(+d.scarf || 0, 0, 420);
-    if (d.ivy) street.ivy = clamp(+d.ivy || 0, 0, 1);
-    let quiet = '';
-    try {
-      quiet = localStorage.getItem('quiet-hours:mute') || '';
-    } catch (e) {
-      /* no matter */
-    }
-    if (quiet) mute(true);
+    speak(QH.lang);
+    if (keep.get('mute')) mute(true);
+    put({ flat: '', title: QH.T.ui.wait, line: '' });
     settle(hello());
     engine.prepare();
     last = clock();
@@ -786,48 +1111,40 @@
     };
     still();
     calm.addEventListener('change', still);
-    together.join({ perf, stage, street, light, dim, say, incoming, phase: () => phase });
+    // what a small finger is likely to want first
+    setTimeout(
+      () =>
+        engine.stock([
+          ['poof'], ['pop', 0], ['pop', 2], ['pop', 4], ['boing', 0], ['boing', 1], ['giggle', 0], ['giggle', 1], ['jingle', 0], ['thud'], ['clank'], ['bikebell'], ['tweet', 0], ['squish'], ['hey'], ['yawn', 0], ['creak', 0], ['creak', 1], ['purr'], ['snooze', 0], ['squeak', 0], ['tick', 1], ['paper', 0]
+        ]),
+      3500
+    );
   }
   // For anybody who opens the console to see what is under the floorboards: try QH.debug.ring().
   QH.debug = {
-    perf,
-    engine,
-    stage,
-    street,
-    readers,
-    knock,
-    ring,
-    hush,
-    again,
-    finale,
-    light,
-    dim,
-    at,
-    say,
+    perf, engine, stage, street, readers, play, add, visitors, knock, tickle, prank: (id, name) => prank(id, name, clock()), goodnight, ring, hush, again, finale, goHome, comeOut, light, dim, at, say, surprise, lean, game,
+    tap(x, y) {
+      return poke(look(stage.cam.sx(x), stage.cam.sy(y)));
+    },
+    look,
     get phase() {
       return phase;
     },
     get show() {
       return show;
     },
-    set shift(v) {
+    get agenda() {
+      return agenda;
+    },
+    // Skip ahead in whatever is going on.
+    skip(v) {
       if (show) {
         show.from -= v;
         show.end -= v;
+        if (show.in) show.in -= v;
       }
       for (const a of agenda) a.t -= v;
     }
   };
-  // The signs on the house are painted once, so wait a moment for the lettering.
-  const letters =
-    document.fonts && document.fonts.load
-      ? Promise.race([
-          Promise.all([document.fonts.load('700 14px "Sofia Sans Condensed"'), document.fonts.load('italic 20px "Sorts Mill Goudy"')]),
-          new Promise((r) => setTimeout(r, 1500))
-        ]).catch(() => {})
-      : Promise.resolve();
-  window.claude?.hot?.snapshot?.(() => ({ awake: phase === 'night' ? [...perf.awake] : [], scarf: street.scarf, ivy: street.ivy }));
-  const start = (d) => letters.then(() => boot(d));
-  if (window.claude?.hot?.ready) window.claude.hot.ready(start);
-  else start(window.claude?.hot?.data ?? {});
+  boot();
 })();
