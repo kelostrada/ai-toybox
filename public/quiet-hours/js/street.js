@@ -110,7 +110,10 @@
       const far = clamp((abs(this.x - street.L.at.lamp.x) - 110) / 170, 0, 1),
         l = 1 + max(0.3 * far, 0.95 * clamp((this.lift - 30) / 110, 0, 1)) * (1 - 0.8 * street.stage.dawn),
         o = { sx: way * k * (2 - nod), sy: k * nod, a, rot: bump * sin(z * 24) * 0.09 + (this.tilt || 0), tint: [l, l, l] };
-      if (!art.draw(this.name + '-' + p, this.x, this.y - up, o)) this.stand(g, k, a);
+      const paint = (n) => n && art.draw(this.name + '-' + n, this.x, this.y - up, o);
+      if (paint(p)) this.seen = p;
+      // (a picture that is still on its way: she stays as she was, or stands)
+      else if (!paint(this.seen) && !paint('back-0')) this.stand(g, k, a);
       g.dye();
     }
     // Until her picture has come.

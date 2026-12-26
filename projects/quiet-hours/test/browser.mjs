@@ -196,6 +196,36 @@ const site = await serve();
   await browser.close();
 }
 
+/* ---------- on a slow line ---------- */
+{
+  const { browser, page, problems } = await open();
+  // The girls' other faces are on a sheet of their own, and that one takes its time.
+  let send;
+  const late = new Promise((done) => (send = done));
+  await page.route(/s-girlplay/, async (route) => {
+    await late;
+    await route.continue();
+  });
+  await visit(page, site.url);
+  const meanwhile = await page.evaluate(async () => {
+    const { kids } = QH.debug.street;
+    const { stand } = QH.Kid.prototype;
+    let blank = 0;
+    QH.Kid.prototype.stand = function (...rest) {
+      blank++;
+      stand.apply(this, rest);
+    };
+    for (const kid of kids) kid.play(['gasp'], QH.clock(), 30);
+    await new Promise((done) => setTimeout(done, 1000));
+    return { blank, faces: kids.map((kid) => kid.seen) };
+  });
+  send();
+  const came = await until(page, () => QH.debug.street.kids.every((kid) => kid.seen === 'gasp'), null, 20);
+  check(!meanwhile.blank && !meanwhile.faces.includes('gasp') && came, 'whoever waits for a new face keeps the old one', { ...meanwhile, came });
+  check(problems.length === 0, 'no errors on a slow line', problems);
+  await browser.close();
+}
+
 /* ---------- everybody's joke ---------- */
 // Straight to seven o'clock, until all of them are up.
 const getUp = async (page) => {

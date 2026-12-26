@@ -226,9 +226,18 @@
       note(k, low, n, late, v) {
         play.note(k, this.x, low, n, { at: this.now + late, v });
       }
+      // (nobody can say two things at once)
       cry(l, size, colour, secs) {
-        const w = 60 + size * 3;
-        add.cry(l[0], l[1], clamp(this.x, w, play.L.W - w), this.y - this.tall - 20 * big(), size, colour, secs || 1.2);
+        const w = 60 + size * 3,
+          old = this.word;
+        if (old) old.d = min(old.d, play.clock() - old.t + 0.1);
+        this.word = add.cry(l[0], l[1], clamp(this.x, w, play.L.W - w), this.y - this.tall - 20 * big(), size, colour, secs || 1.2);
+      }
+      // Turn round, if whoever is at `x` stands behind them.
+      face(x) {
+        if (x > this.x === this.way > 0) return;
+        this.way = -this.way;
+        this.turned = this.now;
       }
       hop(h, d) {
         this.leap = { t: this.now, h: h * big(), d: d || 0.35 };
@@ -418,13 +427,13 @@
         this.girls(['laugh'], 1.5, 0.3);
         giggle(0.4);
         yield 1.7;
+        const k = nearest(this.x);
+        if (k) this.face(k.x);
         this.show(['cross-0', 'cross-1'], 1, { fps: 5 });
         this.cry(this.id === 'cradle' ? ['SHHH!', 'CIII!'] : ['HEY!', 'HEJ!'], 25, RED, 1);
         this.voice('hey');
         yield 1;
-        const k = nearest(this.x);
         if (k) {
-          if (k.x > this.x !== this.way > 0) (this.way = -this.way), (this.turned = this.now);
           this.show('cross-1', 0.55);
           this.noise('whoosh', { v: 0.8 });
           street.lob(this.spot('hand'), [k.x, k.y - k.tall * 0.86], this.now + 0.05, this.now + 0.5, (u) => {
@@ -489,7 +498,8 @@
           g = nearest(this.x, at),
           X = g ? g.x : street.mid,
           s = this.x < X ? 1 : -1,
-          dog = this.id === 'dog';
+          dog = this.id === 'dog',
+          t0 = this.now;
         this.mode = 'run';
         this.met = true;
         this.lane = GY() + 50;
@@ -501,8 +511,15 @@
         play.tell('uhoh', 5, 0);
         this.run(X - s * (56 * b + this.wide), 4.2);
         yield [() => this.there, 9];
+        this.face(X);
         this.noise('skid', { v: 0.7 });
         street.crumbs(this.x + s * 14, this.y, play.clock(), 14, 60, 120);
+        // (whoever has been standing next to them already finishes one sentence before the next)
+        const rest = 1 - (this.now - t0);
+        if (rest > 0) {
+          this.show('cross-1', rest);
+          yield rest;
+        }
         if (dog) {
           // it must be a game
           for (let i = 0; i < 3; i++) {

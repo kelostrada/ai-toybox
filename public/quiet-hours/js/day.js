@@ -27,6 +27,7 @@
     ['day-folk', 2],
     ['s-morning', 3],
     ['s-daystreet', 3],
+    ['s-girlplay', 3],
     ['s-wheels', 4],
     ['s-walk1', 4],
     ['s-walk2', 4],

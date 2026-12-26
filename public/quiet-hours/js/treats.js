@@ -69,7 +69,11 @@
       }
     });
 
-    add.cry = (en, po, x, y, size, c, d) => cries.push({ text: pl() ? po : en, x: clamp(x, 50, play.L.W - 50), y, size: size * max(1, stage.big * 0.85), c: c || GOLD, t: play.clock(), d: d || 1.1, rot: between(-0.1, 0.1) });
+    add.cry = (en, po, x, y, size, c, d) => {
+      const word = { text: pl() ? po : en, x: clamp(x, 50, play.L.W - 50), y, size: size * max(1, stage.big * 0.85), c: c || GOLD, t: play.clock(), d: d || 1.1, rot: between(-0.1, 0.1) };
+      cries.push(word);
+      return word;
+    };
 
     /* ---------- one thing after the other ---------- */
 
