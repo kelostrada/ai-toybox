@@ -14,12 +14,21 @@
   const W = 168,
     H = 122;
 
+  // How a heap of snow grows in somebody's room: picture, where, how wide, how high, how light.
+  const PILE = [
+    ['mound-1', 2, 1.5, 1.6, 1.1, 1.1, 1.1],
+    ['mound-0', -36, 1.7, 1.8, 1.05, 1.06, 1.09],
+    ['mound-2', 38, 1.6, 1.9, 1.02, 1.04, 1.09],
+    ['mound-2', -14, 2.2, 3.4, 0.95, 0.99, 1.07],
+    ['mound-1', 14, 2.7, 4.3, 0.88, 0.94, 1.05]
+  ];
   // How far the left piece reaches and where the right one starts.
   const PART = { leak: [6, 44], fish: [30, 138], ghost: [58, 112], tent: [66, 104], bass: [168, 168] };
   const MOVE = { drape: 'split', rags: 'split', lace: 'split', sheet: 'split', cafe: 'split', leaves: 'split', blind: 'roll', slats: 'stack' };
   const WARM = { fish: 0.1, shower: 0.3, ghost: 0.2, astronomer: 0.25, tent: 0.35, morse: 0.4 };
   const DARK = [0.004, 0.006, 0.017],
-    INK = [0.006, 0.002, 0.012];
+    INK = [0.006, 0.002, 0.012],
+    LAMP = [0.98, 0.94, 0.9];
 
   class Window {
     constructor(q) {
@@ -40,12 +49,11 @@
       this.level = 0;
       this.sealed = q.id === 'fish';
       this.press = 0;
-      this.gag = null;
-      this.fun = null; // something silly that is going on in here (silly.js)
-      this.due = 0; // when the snowball that starts it gets here
-      this.day = null; // by daylight: { open } (day.js). There is no lamp on then, but the sun is in the room,
-      this.life = null; // and something is always going on in it: a Fun that has no end
-      this.up = 0;
+      this.gag = null; // the joke that belongs to this room is on
+      this.day = null; // by daylight: { open } (day.js). There is no lamp on then, but the sun is in the room
+      this.life = null; // and whoever is at home sits in it (a Fun that has no end: silly.js),
+      this.fun = null; // or does what they do every morning, because somebody asked
+      this.point = -9; // when somebody last pointed at them
       this.pic = null;
       this.tex = { t: null, w: 0, h: 0 };
       this.when = -9;
@@ -71,7 +79,7 @@
         const o = this.day.open;
         this.lamp = max(0, this.lamp - dt * 4);
         go('cur', o ? 0 : 1, o ? 0.1 : 0.14);
-        go('sash', o && !this.sealed && !this.day.glass ? 1 : 0, 0.13);
+        go('sash', o && !this.sealed && !(this.fun && this.fun.def.glass) ? 1 : 0, 0.13);
       } else if (this.awake) {
         if (this.slam && t >= this.slam) {
           go('sash', 0, 0.028);
@@ -94,7 +102,7 @@
       if (this.press > 0 && this.awake) this.lamp *= 1 - 0.75 * this.press;
       this.level = this.lamp * (1 - 0.72 * this.cur);
       if (this.gag && t > this.gag.t + this.gag.d) this.gag = null;
-      if (this.fun && (!this.awake || t > this.fun.t + this.fun.d)) this.fun = null;
+      if (this.fun && (!this.day || t > this.fun.t + this.fun.d)) this.fun = null;
       return this.live;
     }
     get live() {
@@ -104,7 +112,7 @@
       return (this.away && this.R.out) || this.R.gag;
     }
     busy(t) {
-      return !!((this.gag && t < this.gag.t + this.gag.d) || (this.fun && t < this.fun.t + this.fun.d) || (this.life && t < this.life.until) || t < this.due);
+      return !!((this.gag && t < this.gag.t + this.gag.d) || (this.fun && t < this.fun.t + this.fun.d));
     }
     // Something funny happens in here. Returns how long it takes.
     tickle(t) {
@@ -148,9 +156,10 @@
     }
 
     /* `s` is this resident's Reader, already moved to now; `amb` the light outside, `px` how many
-       pixels a unit is on the screen, `turn` whether it is this window's turn to repaint its steam. */
-    draw(g, art, s, t, amb, dawn, px, turn) {
-      if (this.day) return this.sunlit(g, art, s, t, amb, dawn, px);
+       pixels a unit is on the screen, `turn` whether it is this window's turn to repaint its steam,
+       `fine` whether one is close enough for the best pictures there are. */
+    draw(g, art, s, t, amb, dawn, px, turn, fine) {
+      if (this.day) return this.sunlit(g, art, s, t, amb, dawn, px, turn, fine);
       const { q, R, id, lamp, cur, sash } = this,
         x = q.x,
         y = q.y,
@@ -162,19 +171,17 @@
         // fine from close by, but not for next door, of which there is only a strip to be seen
         ps = px > 3 ? clamp(px * this.share, 3, 5.5) : 2;
       if (show && ready) {
-        const near = px > 3.3 && art.has(id + '@', 0),
+        const near = fine && art.has(id + '@', 0),
           k = near ? '@' : '',
           sep = near ? '@' : ':',
           day = 0.1 + 0.3 * dawn,
           e = lamp * 1.12;
         lit.tint = [amb[0] * day + e, amb[1] * day + e, amb[2] * day + e];
-        const fun = this.awake && this.fun && t >= this.fun.t ? this.fun : null;
-        if (!fun) art.draw(id + k, x, y, lit);
+        art.draw(id + k, x, y, lit);
         if (q.arch) this.vault(g, art, id + k, lit.tint);
         if (this.awake || lamp > 0.01) {
-          if (fun) this.act(g, art, fun, s, t, near, lit.tint);
-          else R.pose(s, (l, i) => art.draw(id + sep + l + '-' + i, x, y, lit));
-          if (R.air && this.awake && (!fun || (QH.funAir[id] && fun.def.air !== false))) {
+          R.pose(s, (l, i) => art.draw(id + sep + l + '-' + i, x, y, lit));
+          if (R.air && this.awake) {
             if (turn || this.shown !== 1) this.paint(g, s, t, ps, 'air');
             if (this.shown === 1) g.quad(this.tex.t, x, y, W, H, 0, 0, 1, 1, [e, e, e], 1, 0, 0);
           }
@@ -209,26 +216,77 @@
       g.fade(x, y - 15, W, 15, INK, 0.7, INK, 0.1);
     }
     // The same room by daylight, whether anybody is at home or not.
-    sunlit(g, art, s, t, amb, dawn, px) {
+    sunlit(g, art, s, t, amb, dawn, px, turn, fine) {
       const { q, id, cur } = this,
         { x, y } = q;
-      s.gag = -1;
       s.away = false;
       if (cur < 0.99 && art.has('day:' + id, 1)) {
-        const near = px > 3.3 && art.has('day@' + id, 0),
+        const near = fine && art.has('day@' + id, 0),
           name = (near ? 'day@' : 'day:') + id,
           v = lerp(0.42, 1.08, dawn),
           tint = [amb[0] * v, amb[1] * v * 1.06, amb[2] * v * 1.06],
           fun = this.fun && t >= this.fun.t ? this.fun : this.life;
         if (fun) this.act(g, art, fun, s, t, near, tint);
-        else art.draw(name, x, y, { lit: 0, tint });
+        else {
+          art.draw(name, x, y, { lit: 0, tint });
+          // somebody has been lying, sitting or standing here only a moment ago
+          if (art.at[name + ':left']) art.draw(name + ':left', x, y, { lit: 0, tint });
+          this.drift(art, x, y, tint, false);
+          this.drift(art, x, y, tint, true);
+        }
         if (q.arch) this.vault(g, art, name, tint);
+        if (this.gag && t >= this.gag.t) this.lamplit(g, art, s, t, tint, px, turn, near);
         g.fade(x, y - 1, W, 9, INK, 0.42, INK, 0, 0);
         g.fade(x, y, 4, H, INK, 0.3, INK, 0, 1);
         g.fade(x + W - 4, y, 4, H, INK, 0, INK, 0.3, 1);
       } else g.fade(x, y - (q.arch ? 15 : 1), W, H + (q.arch ? 16 : 2), DARK, 1, [DARK[0] * 2.4, DARK[1] * 2.4, DARK[2] * 2.4], 1);
       this.cloth(g, art, t, amb);
       this.glaze(g, art, t, amb, dawn);
+    }
+    // The joke that everybody knows from last night. For that they put the lamp on again.
+    lamplit(g, art, s, t, day, px, turn, fine) {
+      const { q, R, id, gag } = this,
+        { x, y } = q,
+        u = t - gag.t,
+        a = clamp(min(u / 0.2, (gag.d - u) / 0.25), 0, 1),
+        near = fine && art.has(id + '@', 0),
+        k = near ? '@' : '',
+        sep = near ? '@' : ':',
+        e = LAMP,
+        o = { lit: 0, a, tint: [day[0] * 0.3 + e[0], day[1] * 0.3 + e[1], day[2] * 0.3 + e[2]] };
+      s.gag = clamp(u / gag.d, 0, 1);
+      if (!art.draw(id + k, x, y, o)) return;
+      if (q.arch) this.vault(g, art, id + k, o.tint);
+      R.pose(s, (l, i) => art.draw(id + sep + l + '-' + i, x, y, o));
+      if (R.air) {
+        if (turn || this.shown !== 1) this.paint(g, s, t, px > 3 ? clamp(px * this.share, 3, 5.5) : 2, 'air');
+        if (this.shown === 1) g.quad(this.tex.t, x, y, W, H, 0, 0, 1, 1, e, a, 0, 0);
+      }
+    }
+
+    // What has come flying in at the open window while nobody was at home (walkers.js): splashes on the
+    // wall, and in `front` of whoever comes in a heap that has grown with every one of them.
+    drift(art, x, y, tint, front) {
+      const s = this.day && this.day.snow;
+      if (!s) return;
+      const t = QH.clock(),
+        c = tint.map((v) => v * 1.2);
+      if (front) {
+        // (the biggest at the back, and in the shade of the others)
+        for (let i = PILE.length - 1; i >= 0; i--) {
+          const [n, dx, sx, sy, r, gr, b] = PILE[i],
+            k = clamp(s.k - i, 0, 1);
+          if (k > 0) art.draw(n, x + W / 2 + dx, y + H + 3, { lit: 0, tint: [tint[0] * r, tint[1] * gr, tint[2] * b], sx: sx * (0.6 + 0.4 * k), sy: sy * k });
+        }
+        return;
+      }
+      const left = s.clean ? clamp(1 - (t - s.clean) / 0.6, 0, 1) : 1;
+      if (left <= 0) return;
+      for (const p of s.l) {
+        const a = max(0, t - p.t),
+          pop = min(1, 0.5 + a * 7) * (1 + 0.14 * exp(-a * 9));
+        art.draw('splat-' + (p.k % 3), x + p.x, y + p.y + min(9, a * 0.5), { lit: 0, tint: c, a: left, rot: p.k, sx: 0.8 * pop, sy: 0.8 * pop });
+      }
     }
 
     // Whatever happens in this room has to stay in this room: the house has more than one hole.
@@ -254,8 +312,8 @@
     }
     // And what does not stay there is drawn in front of the house.
     outside(g, art, t) {
-      const f = this.fun && t >= this.fun.t ? this.fun : this.day && this.life;
-      if (!f || !f.def.outside || !f.g || !this.awake) return;
+      const f = this.fun;
+      if (!f || !f.def.outside || !f.g || t < f.t) return;
       g.push();
       g.move(this.q.x, this.q.y);
       f.within = false;

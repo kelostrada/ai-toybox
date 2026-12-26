@@ -1,1 +1,1 @@
-{"sheets": {"d-knitter-hi": {"w": 1352, "h": 984, "size": 89182}}, "sprites": {"day@knitter": {"s": "d-knitter-hi", "x": 4, "y": 4, "w": 1344, "h": 976, "ox": 0, "oy": 0, "k": 8.0}}}
+{"sheets": {"d-knitter-hi": {"w": 1352, "h": 1623, "size": 133122}}, "sprites": {"day@knitter": {"s": "d-knitter-hi", "x": 4, "y": 4, "w": 1344, "h": 976, "ox": 0, "oy": 0, "k": 8.0}, "day@knitter:left": {"s": "d-knitter-hi", "x": 4, "y": 988, "w": 676, "h": 631, "ox": 66.0, "oy": 43.125, "k": 8.0}}}

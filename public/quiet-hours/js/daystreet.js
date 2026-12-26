@@ -1,11 +1,12 @@
 /* Quiet Hours: what comes along the street by day.
 
-   An ice-cream van, a snow plough, a sleigh ride, a goalkeeper, a snowball that
-   collects neighbours, a duck who has the right of way, a battle against the first
-   floor, and the 24, which brings everybody home. Each of them is a small story: a
-   generator that says what happens now, and yields the seconds until the next
-   thing or something to wait for. Whoever takes one of the two of you along has
-   to look after her, and bring her back. */
+   An ice-cream van, a snow plough, a sleigh ride, a duck who has the right of way,
+   and the 24, which some of the neighbours take home. One of them at a time, and
+   only when one is looking (visitors.js). The goalkeeper, the snowball that gets too
+   big and the battle against the first floor only come out of the parcel. Each of
+   them is a small story: a generator that says what happens now, and yields the
+   seconds until the next thing or something to wait for. Whoever takes one of the
+   two of you along has to look after her, and bring her back. */
 (function (root) {
   'use strict';
   const QH = root.QH,
@@ -19,8 +20,7 @@
     BLUE = '#5ac8ff',
     PINK = '#ff7ac0',
     GREEN = '#a6e34a',
-    GOLD = '#ffd23f',
-    WHITE = '#fff6e8';
+    GOLD = '#ffd23f';
   const SNOW = [1.12, 1.16, 1.25];
   const side = () => (random() < 0.5 ? 1 : -1);
   const pl = () => QH.lang === 'pl';
@@ -36,12 +36,12 @@
       pepper: ['That was pepper.', 'The tin says salt. It has always said salt.'],
       kulig: ['A sleigh ride!', 'Hold on tight. The reindeer likes ramps.'],
       goal: ['Penalties!', 'He has never let one in. It is his first day.'],
-      bigball: ['It started very small.', 'Now there are neighbours in it.'],
-      ducks: ['Make way for ducks.', 'Everybody stops. Even the bathtub.'],
+      bigball: ['It started very small.', 'Better not stand in the way.'],
+      ducks: ['Make way for ducks.', 'Everybody stops. That’s the rule.'],
       kwa: ['Quack.', 'Pass it on.'],
       war: ['Snowball fight!', 'Downstairs against upstairs. You have more snow.'],
       draw: ['A draw.', 'Both sides are soaked.'],
-      tram: ['Number 24.', 'Some get off, some get on, and nobody uses the stairs.'],
+      tram: ['Number 24.', 'Once round the town, please.'],
       ice: ['Careful, slippery.', 'That is the whole point.'],
       atlast: ['Ice, at last!', 'He has been asking the way all night.'],
       sheep: ['Baa.', 'That was not a cloud.'],
@@ -57,12 +57,12 @@
       pepper: ['To był pieprz.', 'Na puszce jest napisane „sól”. Zawsze tak było.'],
       kulig: ['Kulig!', 'Trzymajcie się mocno. Renifer lubi skocznie.'],
       goal: ['Rzuty karne!', 'Jeszcze nigdy nie wpuścił gola. To jego pierwszy dzień.'],
-      bigball: ['Zaczęło się od małej śnieżki.', 'A teraz są w niej sąsiedzi.'],
-      ducks: ['Kaczki mają pierwszeństwo!', 'Wszyscy stoją. Nawet wanna.'],
+      bigball: ['Zaczęło się od małej śnieżki.', 'Lepiej nie stać na drodze.'],
+      ducks: ['Kaczki mają pierwszeństwo!', 'Wszyscy stoją i czekają. Taki przepis.'],
       kwa: ['Kwa.', 'Podaj dalej.'],
       war: ['Bitwa na śnieżki!', 'Dół kontra góra. Wy macie więcej śniegu.'],
       draw: ['Remis!', 'Obie drużyny są całe mokre.'],
-      tram: ['Dwudziestka czwórka.', 'Jedni wysiadają, drudzy wsiadają, a schodów nikt nie używa.'],
+      tram: ['Dwudziestka czwórka.', 'Raz dookoła miasta poproszę.'],
       ice: ['Uwaga, ślisko!', 'I właśnie o to chodzi.'],
       atlast: ['Nareszcie lód!', 'Całą noc pytał o drogę.'],
       sheep: ['Beee!', 'To wcale nie była chmura.'],
@@ -75,25 +75,10 @@
 
   /* ---------- what goes on behind the windows meanwhile ---------- */
 
-  // In through the window, on both feet.
-  QH.SKITS['am-hop'] = {
-    d: 1.5,
-    air: false,
-    noise: [],
-    say: { en: ['', ''], pl: ['', ''] },
-    inside(f, u) {
-      f.room();
-      f.me(u < 0.12 ? 'wow' : 'glad', { ...plop(u, 0.5), y: -16 * hill(seg(u, 0.22, 0.5)) });
-      if (u < 0.4) f.poof(f.b.feet[0], f.b.feet[1] - 4, u * 2.2, 0.7);
-      f.shout(pl() ? 'JESTEM!' : 'I’M HOME!', 84, 22, 13, u - 0.3, 1.1, { c: GREEN });
-    }
-  };
   // Upstairs has very little snow, and uses it well. (`got`: when they were hit last)
   QH.SKITS['am-war'] = {
     d: 13,
-    air: false,
     noise: [],
-    say: { en: ['', ''], pl: ['', ''] },
     inside(f, u) {
       const z = f.now - (f.got || -9),
         [x, y, r] = f.b.face,
@@ -110,7 +95,8 @@
       GY = () => play.L.GY,
       W = () => play.L.W,
       big = () => stage.big,
-      commuters = () => (add.commute ? add.commute.list : []);
+      // the neighbours who are out for a walk just now (walkers.js)
+      passers = () => (add.walkers ? add.walkers.list.filter((c) => c.mode === 'walk') : []);
 
     /* ================= who does what with whom ================= */
 
@@ -217,10 +203,7 @@
     // Where the top of somebody's head is just now.
     function head(who, t) {
       if (who === add.snowman) return [who.X, who.y - 82];
-      if (!who.role) return add.treat.kit.spot(who, 'top', t);
-      if (!who.art) return [who.x, who.y - 90 * who.k];
-      const f = who.body('rest').face;
-      return who.at(f[0], f[1] - f[2] * 0.85);
+      return who.id ? who.spot('top') : add.treat.kit.spot(who, 'top', t);
     }
     function crown(who, pic, secs) {
       const i = hats.findIndex((h) => h.who === who);
@@ -238,7 +221,7 @@
           continue;
         }
         const [x, y] = head(who, t),
-          s = (who.role ? 1.05 * who.k : 1.45 * big()) * (1 - 0.35 * seg(u, 1, h.d)),
+          s = 1.45 * big() * (1 - 0.35 * seg(u, 1, h.d)),
           w = 0.5 * jelly(u, 13, 2.6);
         // it stands on its head, on somebody else's
         art.draw(h.pic, x, y - 15 * s, { rot: PI + 0.18 + w * 0.5, sx: s * (1 + 0.3 * jelly(u, 20, 6)), sy: s * (1 - 0.3 * jelly(u, 20, 6)) });
@@ -250,16 +233,15 @@
     });
     // Throw something to land on somebody's head.
     function toss(who, pic, from, t) {
-      const T = t + 0.6,
-        [x, y] = head(who, t),
-        on = who.role ? who.way * who.role.v * big() * 0.6 * (t < who.halt ? 0 : 1) : 0;
-      street.lob(from, [x + on, y], t + 0.02, T, (u) => {
+      const T = t + 0.6;
+      if (who.id) who.halt = t + 3;
+      const [x, y] = head(who, t);
+      street.lob(from, [x, y], t + 0.02, T, (u) => {
         crown(who, pic, 8);
         play.noise('squish', x);
-        play.sparks(x + on, y, 8, INKS[1], 60);
-        add.cry('SPLAT!', 'PLASK!', x + on, y - 30 * big(), 20, PINK, 0.9);
-        if (who.role) who.smile = u + 2;
-        else if (who.dress) {
+        play.sparks(x, y, 8, INKS[1], 60);
+        add.cry('SPLAT!', 'PLASK!', x, y - 30 * big(), 20, PINK, 0.9);
+        if (who.dress) {
           who.hit = u;
           if (!who.busy) who.play(['hit', 'hit', 'laugh'], u, 1.8, { fps: 2, once: true });
           giggle(who, 0.4);
@@ -272,7 +254,7 @@
     const heads = (x) =>
       street.kids
         .filter((k) => !k.home && !k.gone && !k.hide)
-        .concat(commuters().filter((c) => c.phase === 'go' && !c.hide && c.x > 20 && c.x < W() - 20))
+        .concat(passers().filter((c) => c.x > 20 && c.x < W() - 20))
         .sort((a, b) => abs(a.x - x) - abs(b.x - x));
 
     /* ---------- something with an engine, or at least with wheels ---------- */
@@ -345,7 +327,6 @@
       // (and everybody gets their children back)
       end(t) {
         for (const k of street.kids) give(k, this);
-        for (const c of commuters()) if (c.held === this) (c.held = null), (c.hide = false);
         if (this.close) this.close(t);
         return false;
       }
@@ -393,7 +374,6 @@
             serve: -9,
             jig: -99,
             burp: -99,
-            met: new Set(),
             *story() {
               const { k } = this;
               for (let i = 0; i < 3; i++) this.noise('chime', { m: i & 1, in: i * 3, v: 0.9 });
@@ -430,13 +410,6 @@
               if (this.v > 30 && this.each(0.2, 'smoke')) {
                 const [x, y] = this.at(-80, -7);
                 play.puff(x, y, 1, 'front', 0.5);
-              }
-              // whoever passes gets one as well, whether they want it or not
-              if (!this.there || t > this.until) return;
-              for (const c of commuters()) {
-                if (c.phase !== 'go' || c.hide || this.met.has(c) || abs(c.x - this.x) > 30 * this.k) continue;
-                this.met.add(c);
-                if (random() < 0.75) this.give(c, t);
               }
             },
             give(who, t) {
@@ -476,7 +449,6 @@
                 this.jig = t;
                 this.noise('chime', { m: 0 });
                 for (const q of street.kids) add.dance(q, 8);
-                for (const c of commuters()) for (let i = 0; i < 4; i++) play.in(i * BEAT * 2, (T) => c.phase === 'go' && (c.leapt = { t: T, d: 0.6, h: 16 }));
                 play.notes(this.x, this.y - 126 * this.k, 5);
               } else {
                 // one for the seller
@@ -579,24 +551,7 @@
                 if (!q.act || q.act.end < t + 0.2) q.play(u < 1 || t - this.flip < 1.4 || t - this.spray < 1.4 ? ['cheer-0', 'cheer-1'] : ['ride'], t, u < 1 ? 0.5 : 0.7, { fps: 6, way });
                 return true;
               });
-              // some jump over it, and some are given a lift
-              for (const c of commuters()) {
-                if (c.phase !== 'go' || c.hide || abs(c.y - this.y) > 20) continue;
-                const half = c.role.wide * 0.42 * c.k,
-                  gap = (c.x - this.x) * way - half;
-                if (c.way === way) {
-                  if ((c.x - nose) * way < half && (c.x - this.x) * way > -10) {
-                    c.x = nose + way * half;
-                    c.smile = t + 0.5;
-                    if (!c.leapt && random() < dt * 2) c.leapt = { t, d: 0.35, h: 6 };
-                  }
-                } else if (!c.leapt && gap < 104 * k && gap > 0) {
-                  c.leapt = { t, d: clamp((190 * k + half * 2) / (this.v + c.role.v * b), 0.9, 2.3), h: 122 * (k / c.k) };
-                  c.noise('boing', 2);
-                  c.smile = t + 2;
-                }
-              }
-              // and lost property
+              // lost property goes along
               for (const o of street.actors) {
                 if (o.kind !== 'toy' || o.with || abs(o.y - this.y) > 46) continue;
                 const z = (o.x - nose) * way;
@@ -664,7 +619,7 @@
                 this.sneeze = t + 1.25;
                 play.tell('pepper', 6, 15);
                 play.in(1.25, (T) => {
-                  add.cry('ATISHOO!', 'A PSIK!', this.x, this.y - 120 * this.k, 32, WHITE, 1.2);
+                  add.cry('ATISHOO!', 'A PSIK!', this.x, this.y - 120 * this.k, 32, BLUE, 1.2);
                   play.gust(way, 1);
                   play.puff(...this.at(20, -52), 7, 'front', 1.3);
                   for (const q of street.kids) if (!q.home && !q.hide) (q.hit = T), play.noise('sneeze', q.x, { m: 0, in: 0.5 + 0.3 * young(q), rate: 1.2 });
@@ -1232,20 +1187,6 @@
                     this.catch(t, { q });
                     play.noise('whoo', q.x, { v: 0.8, rate: young(q) ? 1.25 : 1.1 });
                   }
-                for (const c of commuters())
-                  if (c.phase === 'go' && !c.hide && near(c.x)) {
-                    c.hide = true;
-                    c.held = this;
-                    this.catch(t, { c });
-                    play.noise('gasp', c.x);
-                  }
-                const o = add.day.osgood;
-                if (o && !o.hide && !o.gone && o.mode === 'sweep' && near(o.x) && !add.day.eve) {
-                  o.hide = true;
-                  this.catch(t, { o });
-                  play.noise('gasp', o.x);
-                  add.cry('MY SNOW!', 'MÓJ ŚNIEG!', o.x, this.y - 150 * b, 22, RED, 1.2);
-                }
                 for (const y of street.actors)
                   if (y.kind === 'toy' && !y.with && !y.eaten && near(y.x)) {
                     y.eaten = true;
@@ -1304,28 +1245,11 @@
                       yield 0.9;
                     }
                   });
-                } else if (o.c && o.c.held === this) {
-                  const { c } = o;
-                  c.held = null;
-                  c.hide = false;
-                  c.x = to;
-                  c.leapt = { t, d: 0.8, h: 90 };
-                  c.slid = { t, d: 1.5, n: 2 };
-                  c.halt = t + 2.2;
-                  c.smile = t + 3;
-                  play.in(0.85, () => stars(c.x, c.y - 96 * c.k, 1.4));
-                } else if (o.o) {
-                  Object.assign(o.o, { hide: false, x: to });
-                  play.in(0.05, () => o.o.shaken && o.o.shaken(play.clock()));
                 } else if (o.toy) add.toy(o.toy, from, y, t, { y: GY() + between(56, 92), vx: between(-160, 160), vy: -between(120, 240) });
               });
               // there is always something nice in the middle
               for (let i = 0; i < 2; i++) add.toy(pick(add.TOYS.filter((q) => !add.TOY[q].fly)), x, y, t, { y: GY() + between(58, 90), vx: between(-120, 120), vy: -between(160, 260) });
               street.kids.forEach((q, i) => giggle(q, 1 + i * 0.3));
-            },
-            close() {
-              const o = this.stuck.find((s) => s.o);
-              if (o) o.o.hide = false;
             },
             draw(g, art, t) {
               const { s, r } = this,
@@ -1335,8 +1259,7 @@
               // they stick out all round, and are rather flat for as long as they are underneath
               for (const o of this.stuck) {
                 const a = o.a + this.a,
-                  f = 1 - 0.8 * max(0, -cos(a)) ** 1.6,
-                  p = o.c;
+                  f = 1 - 0.8 * max(0, -cos(a)) ** 1.6;
                 g.push();
                 g.move(this.x, Y);
                 g.turn(a);
@@ -1346,17 +1269,7 @@
                   g.dye(o.q.dress[0], o.q.dress[1]);
                   art.draw(o.q.name + (floor(t * 5 + o.a) & 1 ? '-gasp' : '-cheer-1'), 0, 0, { sx: way * b, sy: b });
                   g.dye();
-                } else if (p) {
-                  const k = p.k * 0.86;
-                  g.scale(k, k);
-                  g.move(-p.role.mid, -p.role.ground);
-                  art.draw(p.id + ':mini-wow', 0, 0) || art.draw(p.id + ':mini-rest', 0, 0);
-                } else if (o.o) art.draw('osgood-cheer', 0, 0, { sx: 1.1 * b, sy: 1.1 * b });
-                else {
-                  const T = add.TOY[o.toy];
-                  add.treat.kit.draw(art, o.toy, 0, 4, t, { size: 1.2 * b, on: true, frame: 0 });
-                  void T;
-                }
+                } else add.treat.kit.draw(art, o.toy, 0, 4, t, { size: 1.2 * b, on: true, frame: 0 });
                 g.pop();
               }
               art.draw('bigball', this.x, Y, { rot: this.a, sx: s * (1 + w), sy: s * (1 - w) });
@@ -1431,7 +1344,7 @@
                   this.slip = { t, x: this.x - way * q.gap };
                   play.noise('slip', q.x, { m: 0, rate: 1.4 });
                   play.noise('squeak', q.x, { m: 2, in: 0.5 });
-                  play.in(1.3, () => add.cry('WAIT FOR ME!', 'CZEKAJCIEEE!', this.slip.x, this.y - 44 * b, 17, WHITE, 1.4));
+                  play.in(1.3, () => add.cry('WAIT FOR ME!', 'CZEKAJCIEEE!', this.slip.x, this.y - 44 * b, 17, BLUE, 1.4));
                 }
                 const wild = u < 1.9 ? hill(seg(u, 0, 1.9)) : 0,
                   was = q.x;
@@ -1455,14 +1368,7 @@
               }
               // Everybody else waits.
               const tail = this.x - way * (this.team.length ? 210 : 150) * b;
-              for (const c of commuters()) {
-                if (c.phase !== 'go' || c.hide || t < c.halt - 0.3) continue;
-                const z = (c.x - this.x) * way;
-                if (z < 230 * b && (c.x - tail) * way > 0 && this.x > 0 && this.x < W()) {
-                  c.halt = t + 0.4;
-                  if (!c.honked) (c.honked = true), c.noise('bikebell', floor(random() * 2), 0.6), (c.smile = t + 3);
-                }
-              }
+              for (const c of passers()) if ((c.x - this.x) * way < 170 * b && (c.x - tail) * way > 0 && this.x > 0 && this.x < W()) c.halt = max(c.halt, t + 0.4);
               // and whoever has nothing to do goes along behind
               const over_ = (this.x - W() * (way > 0 ? 0.9 : 0.1)) * way > 0;
               for (const q of street.kids) {
@@ -1654,8 +1560,10 @@
 
     /* ---------- the 24 ---------- */
 
-    // Where the middles of its windows and doors are.
-    const SEATS = [-136.5, -97.5, -58.5, -19.5, 19.5, 58.5, 97.5, 136.5];
+    // Where the middles of its windows and doors are. (Two of them are yours.)
+    const SEATS = [-136.5, -97.5, -58.5, -19.5, 19.5, 58.5, 97.5, 136.5],
+      YOURS = [6, 4],
+      THEIRS = [0, 1, 2, 3, 5, 7];
     const ZOO = [
       { pic: ['penguin-walk-0', 'penguin-flap-0'], s: 1.25, y: -47 },
       { pic: ['rabbit-up', 'rabbit-wave'], s: 1.35, y: -52 },
@@ -1664,64 +1572,38 @@
       { pic: ['duck-walk-0', 'duck-walk-2'], s: 1.45, y: -52 },
       { pic: ['snowman-head-smile', 'snowman-head-happy'], s: 0.95, y: -58 }
     ];
-    // Somebody comes through the air, head over heels: from, to (their middle), and then what?
-    function vault(id, from, to, d, s0, s1, then) {
-      const t0 = play.clock(),
-        spin = side() * PI * 2;
-      play.noise('boing', from[0], { m: floor(random() * 4), v: 0.5 });
-      play.noise('whizz', from[0], { v: 0.35 });
-      play.soar({
-        kind: 'vault',
-        step(t) {
-          if (t - t0 < d) return true;
-          if (then) then(t);
-          return false;
-        },
-        draw(g, art, t) {
-          const u = clamp((t - t0) / d, 0, 1),
-            n = art.has(id + ':mini-wow', 2) ? id + ':mini-wow' : id + ':mini-rest',
-            p = art.at[n];
-          if (!p) return;
-          const mx = p[5] + p[3] / p[7] / 2,
-            my = p[6] + p[4] / p[7] / 2,
-            s = lerp(s0, s1, u);
-          g.push();
-          g.move(lerp(from[0], to[0], u), lerp(from[1], to[1], u) - 4 * (60 + 0.16 * abs(from[1] - to[1])) * u * (1 - u));
-          g.turn(spin * ease(u));
-          g.scale(s, s);
-          g.move(-mx, -my);
-          art.draw(n, 0, 0);
-          g.pop();
-        }
-      });
-    }
-    const middle = (id) => {
-      const p = stage.art.at[id + ':mini-rest'],
-        { q } = stage.windows[id];
-      return p ? [q.x + p[5] + p[3] / p[7] / 2, q.y + p[6] + p[4] / p[7] / 2] : [q.x + 84, q.y + 70];
+    const zoo = () => ZOO.filter((z) => stage.art.has(z.pic[0], 3)).sort(() => random() - 0.5);
+    // The animals, and in between whoever of the neighbours wants to get off here.
+    const load = (ids) => {
+      const who = SEATS.map(() => null),
+        seats = THEIRS.slice().sort(() => random() - 0.5),
+        l = zoo();
+      for (const id of ids) if (seats.length) who[seats.pop()] = { id };
+      while (seats.length > 1 && l.length) who[seats.pop()] = l.pop();
+      return who;
     };
     class Tram extends Machine {
       constructor(o) {
         super({ kind: 'tram', way: 1, y: GY() + 50, size: 1.2, high: 130, front: 178, rear: 178, brake: 2.4, cruise: 520 * big(), who: SEATS.map(() => null), jig: -99, duck: -99, jolt: -9, ...o });
       }
-      seat(i) {
-        return this.at(SEATS[i], -62);
+      // It stops where whoever gets off at the front has the door of the house before them.
+      get halt() {
+        return play.L.door.x - 12 - this.front * this.k;
       }
-      run(t) {
+      run(t, dt) {
         if (this.v > 60 && this.each(1.35, 'hum')) this.noise('tram', { v: 0.5 });
-        const b = stage.box;
-        this.rails = clamp((this.rails || 0) + 0.03, 0, 1);
-        void b;
-        void t;
+        this.rails = min(1, (this.rails || 0) + dt * 2);
       }
-      // Somebody gets off, straight into their own room.
-      off(i, id, then) {
-        this.who[i] = null;
-        this.jolt = play.clock();
-        vault(id, this.seat(i), middle(id), 0.75, 0.9 * this.k, 1, (t) => {
-          play.noise('pop', middle(id)[0], { m: i % 6, v: 0.7 });
-          if (then) then(t);
-        });
+      // Whoever lives here gets off, one after the other, without any hurry.
+      *unload() {
+        for (let i = SEATS.length - 1; i >= 0; i--) {
+          const p = this.who[i];
+          if (!p || !p.id) continue;
+          this.who[i] = null;
+          this.jolt = this.now;
+          add.walkers.alight(p.id, this.at(SEATS[7], 0)[0], this.y + 2, this.at(this.front, 0)[0]);
+          yield 1.25;
+        }
       }
       // One of you gets off again.
       drop(n) {
@@ -1771,7 +1653,6 @@
           if (!p) return;
           // now and then all of them are gone
           const down = hide > 0 && hide < 2 ? 44 * k * ease(seg(hide, i * 0.04, 0.2 + i * 0.04)) * (1 - over(seg(hide, 1.5 + i * 0.05, 1.7 + i * 0.05))) : 0,
-            [x, y] = this.at(SEATS[i], -76),
             j = 2 * k * abs(sin(t * 2.3 + i * 1.9)) + (p.t ? 8 * k * jelly(t - p.t, 12, 4) : 0);
           if (p.q) {
             g.dye(p.q.dress[0], p.q.dress[1]);
@@ -1782,16 +1663,8 @@
             const [fx, fy] = this.at(SEATS[i], p.y + 14);
             art.draw(p.pic[t % 3.1 < 0.6 + i * 0.1 ? 1 : 0], fx, fy + down - j, { sx: p.s * k * 0.95, sy: p.s * k * 0.95 });
           } else {
-            const n = p.id + (floor(t * 0.6 + i * 0.37) % 3 ? ':mini-rest' : ':mini-glad'),
-              m = art.has(n, 2) ? n : p.id + ':mini-rest',
-              f = (art.info(p.id + ':cut-rest').pts || {}).face || art.pt(p.id + ':cut-rest', 'face') || [84, 50, 11],
-              s = (0.92 * k * 11) / clamp(f[2] || 11, 9, 13);
-            g.push();
-            g.move(x, y + down - j);
-            g.scale(s, s);
-            g.move(-f[0], -f[1]);
-            art.draw(m, 0, 0, { crop: [f[0] - 21, -99, f[0] + 21, f[1] + 62] });
-            g.pop();
+            const [fx, fy] = this.at(SEATS[i], 6);
+            art.draw('w-' + p.id + (floor(t * 0.6 + i * 0.37) % 4 ? '-walk-1' : '-hi'), fx, fy + down - j * 0.6, { sx: 0.85 * k, sy: 0.85 * k });
           }
         });
         art.draw('tram-front', this.x, Y, o);
@@ -1822,62 +1695,23 @@
       need: ['tram-front', 'tram-back'],
       ok: () => !street.actors.some((o) => o.kind === 'tram'),
       go() {
-        const D = add.day,
-          b = big(),
-          order = stage.L.order,
-          outs = order.filter((id) => id !== 'broom' && D.flat[id].where === 'out' && !D.flat[id].busy).sort(() => random() - 0.5),
-          zoo = ZOO.filter((z) => stage.art.has(z.pic[0], 3)).sort(() => random() - 0.5);
-        // who is in it: animals, and whoever wants to get off here
-        const off = outs.slice(0, 3),
-          who = SEATS.map(() => null),
-          seats = [0, 2, 3, 4, 5, 7].sort(() => random() - 0.5);
-        for (const id of off) {
-          D.flat[id].where = 'riding';
-          who[seats.pop()] = { id };
-        }
-        while (seats.length > 1 && zoo.length) who[seats.pop()] = zoo.pop();
+        const b = big();
         enter(
           new Tram({
-            who,
+            who: load(add.walkers ? add.walkers.riders(2) : []),
             *story() {
               this.noise('trambell', { m: 0 });
               this.noise('trambell', { m: 1, in: 1.3 });
-              const X = clamp(W() * 0.5, 182 * this.k * 0.5, W());
-              this.stopAt = X;
+              const X = (this.stopAt = this.halt);
               yield [() => this.there, 14];
               this.noise('pfft');
               play.tell('tram', 7, 0);
-              yield 0.35;
-              for (let i = 0; i < 8; i++) {
-                const p = this.who[i];
-                if (!p || !p.id || !off.includes(p.id)) continue;
-                this.off(i, p.id, () => D.flat[p.id].where === 'riding' && D.home(p.id, 'am-hop'));
-                yield 0.45;
-              }
-              // the other way round: from the window into the tram
-              const homes = D.homes().filter((id) => !off.includes(id) && play.clock() - D.flat[id].since > 6);
-              for (const id of D.count('home') > 7 && !D.eve ? homes.slice(0, 2) : []) {
-                const i = [1, 6, 0, 2, 3, 4, 5, 7].find((n) => !this.who[n] && n !== 1 && n !== 6);
-                if (i === undefined) break;
-                const w = stage.windows[id],
-                  f = D.flat[id];
-                f.where = 'riding';
-                f.since = this.now;
-                w.life = w.fun = null;
-                vault(id, middle(id), this.seat(i), 0.75, 1, 0.9 * this.k, (t) => {
-                  if (this.done) return D.gone(id);
-                  this.who[i] = { id, t };
-                  this.jolt = t;
-                  play.noise('thud', this.x, { v: 0.5 });
-                  D.gone(id);
-                  D.at(t + between(2, 5), () => f.where === 'out' && !D.eve && D.live(id, 'secret'));
-                });
-                yield 0.5;
-              }
+              yield 0.5;
+              yield* this.unload();
               // once round the town, please
               const l = street.kids.filter((q) => take(q, this));
               this.team = l;
-              l.forEach((q, i) => run(q, this.at(SEATS[(i ? 6 : 1)], 0)[0]));
+              l.forEach((q, i) => run(q, this.at(SEATS[YOURS[i]], 0)[0]));
               for (const [i, q] of l.entries()) {
                 yield () => !has(q, this) || there(q);
                 if (!has(q, this)) continue;
@@ -1887,7 +1721,7 @@
                   z1: 14 * this.k,
                   then: (t) => {
                     q.hide = true;
-                    this.who[i ? 6 : 1] = { q, t };
+                    this.who[YOURS[i]] = { q, t };
                     this.jolt = t;
                   }
                 });
@@ -1903,7 +1737,7 @@
               yield [() => this.there, 14];
               this.noise('pfft');
               yield 0.3;
-              for (const n of [1, 6]) {
+              for (const n of YOURS) {
                 if (!this.who[n] || !this.who[n].q) continue;
                 this.drop(n);
                 yield 0.3;
@@ -1921,14 +1755,13 @@
               this.lap = 1;
               this.x = this.entry();
               const o = this.who,
-                s = [0, 2, 3, 4, 5, 7],
-                p = s.map((i) => o[i]);
-              s.forEach((i, n) => (o[i] = p[(n + 2) % s.length]));
+                p = THEIRS.map((i) => o[i]);
+              THEIRS.forEach((i, n) => (o[i] = p[(n + 2) % THEIRS.length]));
               return true;
             },
-            close() {
-              // (whoever is still in it has at least got away from here)
-              for (const id of off) if (D.flat[id] && D.flat[id].where === 'riding') D.gone(id);
+            close(t) {
+              // (whoever is still in it lives here after all)
+              for (const p of this.who) if (p && p.id) add.walkers.lost(p.id, t);
             }
           })
         );
@@ -1937,91 +1770,54 @@
     };
 
     add.tram = {
-      // In the evening it brings everybody home. Returns when the last of them is in.
-      bring(t, ids) {
-        const D = add.day,
-          list = ids.filter((id) => id !== 'broom'),
-          quick = (id, at) => D.at(at, () => D.flat[id].where !== 'home' && D.home(id, 'am-hop'));
-        // those who have only just left turn round on the doorstep
-        const late = [],
-          walking = new Map(commuters().map((c) => [c.id, c]));
-        for (const id of list) {
-          const c = walking.get(id);
-          if (c && !c.hide && c.phase === 'go') {
-            c.back = false;
-            D.at(t + 0.5 + random() * 2, () => {
-              if (c.dead || D.flat[id].where === 'home') return;
-              c.dead = c.hide = true;
-              D.flat[id].where = 'riding';
-              vault(id, [c.x, c.y - 48 * c.k], middle(id), 0.75, c.k, 1, () => D.home(id, 'am-hop'));
-            });
-          } else if (c) (c.dead = c.hide = true), quick(id, t + 0.3);
-          else if (D.flat[id].where === 'leaving') quick(id, t + 0.2);
-          else late.push(id);
-        }
-        for (const id of late) D.flat[id].where = 'riding';
-        const art = stage.art;
-        if (!art.has('tram-front', 1) || !art.has('tram-back', 1)) {
-          late.forEach((id, i) => quick(id, t + 0.6 + i * 0.12));
-          return t + 1.4 + late.length * 0.12 + 1.6;
-        }
+      // In the evening it brings those home who are still out. Returns when the last of them is in.
+      bring(t) {
+        const { art } = stage,
+          b = big(),
+          ids = add.walkers ? add.walkers.evening(t) : [],
+          last = add.walkers ? add.walkers.within() : 0;
         // whoever was still under way in something else is brought back
-        for (const o of street.actors) if (o.byday && o.kind !== 'tram' && o.want !== undefined && o.kind !== 'goal') (o.stopAt = null), (o.want = max(o.want, 420 * big())), (o.lazy = 0.6);
-        const gap = min(0.2, 3 / max(1, late.length)),
-          T = t + 3.5,
-          before = street.actors.filter((o) => o.kind === 'tram');
-        for (const o of before) o.hurry(t);
-        // (never two on the same bit of rail)
-        const from = before.reduce((x, o) => min(x, o.x - 400 * big()), QH.edge(stage, 1, 178 * 1.2 * big()));
-        if (!late.length) {
-          // everybody is at home. The animals have had a lovely day out all the same
-          const zoo = ZOO.filter((z) => art.has(z.pic[0], 3)).sort(() => random() - 0.5);
-          enter(
-            new Tram({
-              evening: true,
-              x: from,
-              who: SEATS.map((_, i) => (i === 1 || i === 6 ? null : zoo.pop() || null)),
-              *story() {
-                this.v = this.want = 430 * big();
-                this.noise('trambell', { m: 0 });
-                this.noise('trambell', { m: 1, in: 1.2 });
-                yield 1;
-                crowd(['wave-0', 'wave-1'], this.now, 2.4, W() / 2);
-              }
-            })
-          );
-          return t + 3.4;
+        for (const o of street.actors) if (o.byday && o.kind !== 'tram' && o.want !== undefined && o.kind !== 'goal') (o.stopAt = null), (o.want = max(o.want, 420 * b)), (o.lazy = 0.6);
+        if (!art.has('tram-front', 1) || !art.has('tram-back', 1)) {
+          for (const id of ids) add.walkers.lost(id, t);
+          return t + max(3, last);
         }
+        const before = street.actors.filter((o) => o.kind === 'tram');
+        for (const o of before) o.hurry(t);
         enter(
           new Tram({
             evening: true,
-            x: from,
-            cruise: 640 * big(),
-            brake: 3,
-            who: SEATS.map((_, i) => (late[i] ? { id: late[i] } : null)),
+            // (never two on the same bit of rail)
+            x: before.reduce((x, o) => min(x, o.x - 400 * b), QH.edge(stage, 1, 178 * 1.2 * b)),
+            cruise: 560 * b,
+            who: load(ids),
             *story() {
               this.noise('trambell', { m: 0 });
               this.noise('trambell', { m: 1, in: 1.2 });
-              this.stopAt = W() * 0.5;
-              yield [() => this.there, 3.4];
-              this.noise('pfft');
-              crowd(['wave-0', 'wave-1'], this.now, 2.4, this.x);
-              for (let i = 0; i < late.length; i++) {
-                const id = late[i],
-                  s = i % 8;
-                this.off(s, id, () => D.flat[id].where === 'riding' && D.home(id, 'am-hop'));
-                // and the next one moves up
-                if (late[i + 8]) this.who[s] = { id: late[i + 8], t: this.now };
-                yield gap;
+              if (!ids.length) {
+                // everybody is at home. The animals have had a lovely day out all the same
+                this.v = this.want = 330 * b;
+                yield 1.2;
+                crowd(['wave-0', 'wave-1'], this.now, 2.4, W() / 2);
+                return;
               }
-              yield 0.9;
+              this.stopAt = this.halt;
+              yield [() => this.there, 5];
+              this.noise('pfft');
+              yield 0.5;
+              crowd(['wave-0', 'wave-1'], this.now, 2.4, this.x + 200);
+              yield* this.unload();
+              yield 1.6;
               this.noise('trambell', { m: 1 });
               this.lazy = 0.9;
-              this.want = 560 * big();
+              this.want = 480 * b;
+            },
+            close(T) {
+              for (const p of this.who) if (p && p.id) add.walkers.lost(p.id, T);
             }
           })
         );
-        return T + late.length * gap + 2.2;
+        return t + max(ids.length ? 6.5 + ids.length * 1.25 + 3.5 : 4.2, last);
       }
     };
 
@@ -2047,20 +1843,6 @@
       step(t, dt) {
         const D = add.day;
         this.on = clamp(this.on + (D && D.on && D.calm ? dt * 2 : -dt * 2), 0, 1);
-        if (this.on < 1) return;
-        const [X, Y] = this.spot();
-        for (const c of commuters()) {
-          if (c.phase !== 'go' || c.hide || c.iced || abs(c.y - Y) > 20 || abs(c.x - X) > 22) continue;
-          c.iced = true;
-          if (random() < 0.4) continue;
-          // that was not in the timetable
-          c.slid = { t, d: 1.7, n: 2 + floor(random() * 2) };
-          c.noise('slip', 0);
-          c.noise('skate', 0, 0.6, 0.3);
-          c.noise(pick(['gasp', 'whoo']), 0, 0.7);
-          add.cry('WHOOPS!', pick(['OJOJOJ!', 'OJEEEJ!', 'UUUPS!']), c.x, c.y - 122 * c.k, 22, BLUE, 1.2);
-          c.smile = t + 2.6;
-        }
       },
       draw(g, art, t) {
         if (this.on <= 0) return;
@@ -2225,7 +2007,7 @@
       c.hit = t;
       play.puff(x, y, 4, 'sky', 1.2);
       play.noise('baa', x, { m: n % 2 });
-      add.cry('BAAA!', 'BEEE!', x, y - 34, 22, WHITE, 1.1);
+      add.cry('BAAA!', 'BEEE!', x, y - 34, 22, BLUE, 1.1);
       play.tell('sheep', 5, 25);
       const w = c.at[2] / stage.rest.z;
       for (let i = 0; i < 12; i++) flock.add('front', { b: 'dent', x: x + between(-w, w) * 0.7, y: y + 12, vx: between(-12, 12), vy: between(20, 50), t: t + random() * 0.6, d: between(3, 5), s: between(7, 13), c: [1.35, 1.35, 1.4], sway: 16, beat: 1.5, k: random() * 6, a: 0.9, fade: 4 });
@@ -2237,7 +2019,7 @@
             q.hit = T;
             const X = stage.rest.wx(q.at[0]);
             play.noise('baa', X, { m: (i + 1) % 3, v: 0.8 });
-            add.cry('BAA!', 'BE!', X, stage.rest.wy(q.at[1]) - 30, 17, WHITE, 0.9);
+            add.cry('BAA!', 'BE!', X, stage.rest.wy(q.at[1]) - 30, 17, BLUE, 0.9);
           })
         );
       }
@@ -2299,7 +2081,7 @@
       s.pose(k, ['laugh'], 0.9);
       yield 0.5;
       s.noise('hoho', k, { rate: 1.45 });
-      s.cry(pl() ? 'HO, HO, HO!' : 'HO HO HO!', k, 25, WHITE, 1.8);
+      s.cry(pl() ? 'HO, HO, HO!' : 'HO HO HO!', k, 25, BLUE, 1.8);
       s.say(['Ho ho ho!', 'That is a lot of cream for one so small.'], ['Ho, ho, ho!', 'Broda ze śmietany. Zupełnie jak Mikołaj.']);
       s.pose(k, ['wave-0', 'wave-1'], 2.2, { fps: 5 });
       s.crowd(['point', 'laugh', 'laugh'], 0.4, 2);
@@ -2570,44 +2352,24 @@
 
     let idle = 0,
       calm = false;
-    // When nobody touches anything, they find something to do by themselves.
+    // When nobody touches anything, they find something to do by themselves. Nothing much.
     function fidget(t) {
-      idle = t + between(6, 12);
+      idle = t + between(13, 24);
       const l = street.kids.filter((k) => free(k) && !k.busy && !k.seat);
       if (!l.length) return;
       const k = pick(l),
-        o = l.find((q) => q !== k);
-      switch (floor(random() * 7)) {
-        case 0:
-          if (o) for (const q of l) add.dance(q, 8);
-          break;
-        case 1:
-          k.play(['tongue'], t, 2.2);
-          break;
-        case 2: {
-          // good morning, up there
-          const id = pick(add.day.homes());
-          if (!id) break;
-          const { q } = stage.windows[id];
-          k.play(['wave-0', 'wave-1'], t, 1.8, { fps: 5, way: q.x + 84 > k.x ? 1 : -1 });
-          if (stage.windows[id].life) stage.windows[id].life.bump = t + 0.4;
-          break;
-        }
-        case 3:
-          k.play(['twirl-0', 'twirl-1', 'twirl-2', 'twirl-3'], t, 1.6, { fps: 9 });
-          break;
-        case 4:
-          if (o) {
-            k.play(['point'], t, 1.4, { way: k.x > W() / 2 ? -1 : 1 });
-            o.play(['laugh'], t + 0.5, 1.4);
-          }
-          break;
-        case 5:
-          for (const q of l) q.play(['cheer-0', 'cheer-1'], t, 1.3, { fps: 4 });
-          break;
-        default:
-          k.play(['stoop'], t, 1.1);
-      }
+        o = l.find((q) => q !== k),
+        id = pick(add.day.homes()),
+        n = floor(random() * 4);
+      if (n < 2 && id) {
+        // good morning, up there! (And somebody smiles back.)
+        const { q } = stage.windows[id];
+        k.play(['wave-0', 'wave-1'], t, 1.8, { fps: 5, way: q.x + 84 > k.x ? 1 : -1 });
+        for (let i = 0; i < 4; i++) play.in(0.5 + i * 0.5, (T) => (stage.windows[id].point = T));
+      } else if (n === 2 && o) {
+        k.play(['point'], t, 1.4, { way: k.x > W() / 2 ? -1 : 1 });
+        o.play(['laugh'], t + 0.5, 1.4);
+      } else k.play(['stoop'], t, 1.1);
     }
     play.wall.push({
       kind: 'daystreet',
@@ -2624,9 +2386,9 @@
             play.noise('creak', play.L.plaque.x, { m: 0, in: 0.6 });
             play.noise('clank', play.L.plaque.x, { in: 1.05 });
             play.noise('boing', play.L.at.snowman.x, { m: 2, in: 1.2, v: 0.6 });
-            add.visitors.next = t + 9;
+            add.visitors.next = t + 22;
             add.visitors.busy = 0;
-            idle = t + 8;
+            idle = t + 9;
           }
         }
         if (D.on && calm && t > idle) fidget(t);
@@ -2638,10 +2400,12 @@
 
     add.daystreet = {
       Machine,
+      Tale,
       take,
       give,
       free,
       crown,
+      stars,
       scene,
       // Night falls, or the house has changed its shape.
       clear() {
@@ -2657,17 +2421,12 @@
           }
         for (const k of street.kids) if (k.treat && !add.treat.going.includes(k.treat)) give(k, k.treat);
         airs.length = hats.length = masks.length = 0;
-        const D = add.day,
-          o = D && D.osgood;
-        if (o) o.hide = false;
-        // (whoever was in the tram, or half way through a window)
-        if (D && D.on) for (const id in D.flat) if (D.flat[id].where === 'riding') D.eve ? D.home(id) : D.gone(id);
+        const D = add.day;
         if (!D || !D.on) {
           Object.assign(add.snowman, { cool: 0, sunny: 0, melt: -99, flight: -99 });
           add.plaque.sunny = 0;
           puddle.on = 0;
         }
-        play.fly.splice(0, play.fly.length, ...play.fly.filter((q) => q.kind !== 'vault'));
       }
     };
     return add.daystreet;

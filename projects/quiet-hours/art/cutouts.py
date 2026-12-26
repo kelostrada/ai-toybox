@@ -16,7 +16,7 @@ WHO says for every room
     front  parts of the set that are in front of them
     moods  faces the room itself never needed: name -> (which pose it is like, what is different)
     more   something to add to the cut-outs that nobody ever saw while they sat behind their table
-    cuts   the pictures: name -> what to say to act()
+    cuts   the pictures: name -> what to say to act() (and `_`: only what these functions make, if it is somebody else for once)
 """
 import sys, os, time, importlib, json
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'rooms')]
@@ -49,7 +49,7 @@ WHO = {
     'broom': dict(only=['osgood'], gone=[dict(alone='lean')], moods=dict(fright=('shout', dict(eyes='wide', look=(0.1, 0.1), brow=(-0.75, 0.42), mouth='o', gape=1.0)), joy=('shout', dict(eyes='happy', brow=(-0.35, 0.22), mouth='laugh', gape=0.9, rot=(0.02, 0.14, 0.12)))), cuts={'rest': {}, 'wow': dict(pose='fright'), 'glad': dict(pose='joy'), 'angry': dict(pose='shout')}),
     'cello': dict(only=['wren'], cuts={'rest': {}, 'wow': dict(look='fridge'), 'glad': dict(look='happy', wave=True)}),
     'clock': dict(only=['man'], take=['bedstead'], cuts={'rest': {}, 'wow': dict(fright=1), 'glad': dict(nap=1)}),
-    'cradle': dict(only=['cradle'], gone=[dict(mode='up'), dict(mode='laugh')], cuts={'rest': {}, 'wow': dict(mode='up'), 'glad': dict(mode='laugh')}),
+    'cradle': dict(only=['cradle'], gone=[dict(mode='up'), dict(mode='laugh')], cuts={'rest': {}, 'wow': dict(mode='up'), 'glad': dict(mode='laugh'), 'folks': dict(_=['sam', 'noor'], mode='phew'), 'folks-wow': dict(_=['sam', 'noor'], mode='up')}),
     'dog': dict(cuts={'rest': {}, 'wow': dict(p='tilt'), 'glad': dict(p='grin')}),
     'fish': dict(only=['dad'], cuts={'rest': {}, 'wow': dict(dwag=0.1, dgape=1.0, dup=1.0, dlook='us'), 'glad': dict(dwag=-0.4, dgape=0.25, dup=0.4, dlook='us')}),
     'ghost': dict(stay=['mini'], cuts={'rest': {}, 'wow': dict(gag=1), 'glad': dict(idle=1)}),
@@ -115,6 +115,8 @@ for n in args[0].split(','):
     for f in Q.get('take', []):
         if isinstance(f, str): mark(m, f, 'take')
     for f in Q.get('front', []): mark(m, f, 'front')
+    for f in sorted({g for kw in Q['cuts'].values() for g in kw.get('_', ())}): mark(m, f, 'by_' + f)
+    NOW = [None]
     with into('set'): m.build()
     S_, A_ = bpy.data.collections['set'], bpy.data.collections['act']; bpy.context.view_layer.update()
     for f in Q.get('take', []):
@@ -124,11 +126,11 @@ for n in args[0].split(','):
                     c = sum((o.matrix_world @ Vector(b) for b in o.bound_box), Vector()) / 8
                     if (c - Vector(f[:3])).length < f[3]: o['take'] = 1
 
-    def them(o): return ('them' in o if 'only' in Q else 'stay' not in o) and o.type != 'LIGHT'
+    def them(o): return (any('by_' + f in o for f in NOW[0]) if NOW[0] else 'them' in o if 'only' in Q else 'stay' not in o) and o.type != 'LIGHT'
 
     def pose(kw, how, more=False):
         """how: all, gone (without them), cut (only them), front"""
-        clear('act'); random.seed(2); FACES.clear()
+        clear('act'); random.seed(2); FACES.clear(); kw = dict(kw); NOW[0] = kw.pop('_', None)
         with into('act'):
             m.act(**kw)
             if more and 'more' in Q:

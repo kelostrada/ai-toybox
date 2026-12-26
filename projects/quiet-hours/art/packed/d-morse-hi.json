@@ -1,1 +1,1 @@
-{"sheets": {"d-morse-hi": {"w": 1352, "h": 1902, "size": 114908}}, "sprites": {"day@morse": {"s": "d-morse-hi", "x": 4, "y": 4, "w": 1344, "h": 976, "ox": 0, "oy": 0, "k": 8.0}, "day@morse:front": {"s": "d-morse-hi", "x": 4, "y": 988, "w": 1088, "h": 910, "ox": 32.0, "oy": 5.5, "k": 8.0}}}
+{"sheets": {"d-morse-hi": {"w": 1352, "h": 1902, "size": 116086}}, "sprites": {"day@morse": {"s": "d-morse-hi", "x": 4, "y": 4, "w": 1344, "h": 976, "ox": 0, "oy": 0, "k": 8.0}, "day@morse:front": {"s": "d-morse-hi", "x": 4, "y": 988, "w": 1088, "h": 910, "ox": 32.0, "oy": 5.5, "k": 8.0}}}

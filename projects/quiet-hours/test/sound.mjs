@@ -43,6 +43,8 @@ for (const file of readdirSync(js)) {
   for (const x of source.matchAll(/\[[^[\]'"]+,\s*'([a-z]+\d?)'\s*(?:,\s*([^,\]]+))?\s*[,\]]/g)) ask(x[1], x[2], x.index);
   for (const x of source.matchAll(/\.noise\(\s*'([a-z]+\d?)'\s*,[^,;]+(?:,\s*\{([^}]*)\})?\s*\)/g))
     ask(x[1], x[2]?.match(/\bm: ([^,}]+)/)?.[1], x.index);
+  // Tunes: note('name', ...). Which notes they are is worked out on the spot, so ask for one in the middle.
+  for (const x of source.matchAll(/\.note\(\s*'([a-z]+\d?)'/g)) ask(x[1], '60', x.index);
 }
 
 test(`the ${asked.size} noises the scenes ask for`, () => {

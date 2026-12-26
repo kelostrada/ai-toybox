@@ -40,6 +40,8 @@
   function solo(k, o) {
     const d = (o && o.d) || HELD[k],
       m = o && o.m;
+    // (these two have to know how hard they are struck)
+    if (k === 'pizz' || k === 'piano') return { k, m: m || 48, d: 3, v: 0.85 };
     if (!d) return { k, m };
     if (k === 'reeds') return { k, chord: [m || 58, (m || 58) + 4, (m || 58) + 7], d, push: 1 };
     if (k === 'glass' || k === 'beep' || k === 'faraway') return { k, m: m || 70, d, g: 0 };

@@ -43,6 +43,14 @@ Walk cycles: equal steps in time, last frame leads back into frame 0. Contact, d
 
 Only one Blender runs at a time; `blender.sh` waits for its turn. Then `--final` renders the pictures for the game.
 
+## Neighbours in the street
+
+Whoever goes for a walk is in `sprites/_walkers.py`. `Who` is an ordinary person in a coat with eight poses: `walk-0` to `walk-3`
+(contact, passing, contact, passing), `hi`, `cross-0`, `cross-1` and `slip`. A neighbour is a small class that changes a few numbers, brings the
+face from their own window (`rooms/`) and one thing that is really theirs: a double bass on the back, a pram, a clock under the arm.
+The game finds them as `w-<flat>-<pose>`, with the points `face`, `top` and `hand`, and looks up in `walkers.js` what they do and say.
+A new one needs a class, a line in `ALL` and `BOX`, a place on one of the sheets, and an entry in `WHO` in `walkers.js`.
+
 ## Light and colour
 
 - The light is neutral daylight from the upper left and is set up for you. **No lamps of your own, no shadows on the

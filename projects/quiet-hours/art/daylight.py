@@ -2,7 +2,9 @@
 
     ./blender.sh daylight.py <room>[,<room>] [--draft]
 
-Makes final/<room>/day.png (or out/day/<room>.png with --draft), and day-front.png (RGBA) where something stands in front of whoever lives there.
+Makes final/<room>/day.png (or out/day/<room>.png with --draft), day-front.png (RGBA) where something stands in front of whoever lives there, and
+day-left.png where a piece of furniture belongs to the picture of its owner (a bed, a bath, a rocking chair): the same room when they have gone out and it has not.
+With --left only the last one.
 Who lives there, and what goes wherever they go, is written down in cutouts.py; the sun is in day.py. pack.py puts the small ones on one sheet and the big ones on their own.
 """
 import sys, os, time, importlib, random, ast, math
@@ -21,9 +23,34 @@ SUN = {'astronomer': dict(side=1, k=1.15, top=1.6, turn=0.34, height=0.46), 'ten
 OWN = ('tent',)
 VIEW = {'astronomer-sky': 'astronomer-day', 'cradle-night': 'cradle-day'}
 GONE = {'cradle': ['cradle', 'sam', 'noor'], 'plants': ['trap', 'miss']}
-# ... and whose chair has gone to work with them: where it stood, how far it reaches
-SEAT = {'accordion': lambda m: (on(m.CX, m.D + 6), 2.0), 'novelist': lambda m: ((-2.0, 4.0, 0), 2.9), 'morse': lambda m: (on(m.CX, m.D + 1), 1.7)}
-WITH = {'leak': ['armchair', 'frog'], 'cello': ['chair'], 'piano': ['stool'], 'clock': [], 'shower': []}
+
+
+def empty_cradle(m):
+    m.head = lambda *a, **k: None
+    WAS['cradle'](0.0, 'asleep', 0.0)
+
+
+def made_bed(m):
+    # (the quilt is the one that lay over his knees; there are no knees now)
+    q = m.lay(0.0); top = m.ZM + 0.34
+    def flat(u, v):
+        p = q(u, v); return v3(p[0], p[1], top + 0.10 * (p[2] - top) if p[2] > top else p[2])
+    with at(**m.BED): sheet(flat, 132, 84, m.image('clock-quilt', rough=0.95, bump=0.7, dist=0.03, sheen=0.3), thick=0.10)
+
+
+def open_tent(m):
+    with at((0, m.Y0, 0), (m.TH, 0, 0)): m.blanket(1.0)
+
+
+def rocking_chair(m):
+    with at(m.AT + v3(0, 0, 0.06), (0, 0, m.YAW)): m.rocker()
+
+
+# ... and what does stay behind when they go out, although it is in the picture with them: everything they would take, and more
+LEFT = {'clock': made_bed, 'shower': None, 'tent': open_tent, 'cradle': empty_cradle, 'knitter': rocking_chair}
+WAS = {}
+# (parts of the furniture that are parts of them)
+LIMBS = {'clock': ['foot']}
 
 
 def mark(m, name, tag):
@@ -44,7 +71,7 @@ for n in args[0].split(','):
         k0 = m.key; m.key = lambda *a, _k=k0, _s=SUN[n], **k: _k(**{**({'k': a[0]} if a else {}), **k, **_s})
     if hasattr(m, 'image'):
         i0 = m.image; m.image = lambda name, *a, _i=i0, **k: _i(VIEW.get(name, name), *a, **k)
-    for f in GONE.get(n, []): setattr(m, f, lambda *a, **k: None)
+    for f in GONE.get(n, []): WAS[f] = getattr(m, f); setattr(m, f, lambda *a, **k: None)
     look = getattr(m, 'LOOK', {})
     if look: sc.view_settings.exposure = look.get('expo', 0.32)
     room_camera(None); random.seed(1)
@@ -53,7 +80,7 @@ for n in args[0].split(','):
     for f in Q.get('take', []):
         if isinstance(f, str): mark(m, f, 'take')
     for f in Q.get('front', []): mark(m, f, 'infront')
-    for f in WITH.get(n, []): mark(m, f, 'take')
+    for f in LIMBS.get(n, []): mark(m, f, 'limb')
     with into('set'):
         m.build()
         if n in OWN: day.key(**SUN.get(n, {}))
@@ -66,17 +93,24 @@ for n in args[0].split(','):
                 if o.type == 'MESH':
                     c = sum((o.matrix_world @ Vector(b) for b in o.bound_box), Vector()) / 8
                     if (c - Vector(f[:3])).length < f[3]: o['take'] = 1
-    if n in SEAT:
-        (x, y, _), far = SEAT[n](m)
-        for o in S_.objects:
-            if o.type == 'MESH' and all(math.hypot(p.x - x, p.y - y) < far and p.z > -0.4 for p in (o.matrix_world @ Vector(b) for b in o.bound_box)): o['take'] = 1
     for o in [*S_.objects, *A_.objects]:
         if o.type == 'LIGHT': continue
         o.hide_render = (('them' in o if 'only' in Q else 'stay' not in o) if o.name in A_.objects else 'take' in o)
     if day.FRONT: only_the_sun()
     out = os.path.join(kit.HERE, 'out', 'day') if DRAFT else os.path.join(kit.HERE, 'final', n); os.makedirs(out, exist_ok=True)
-    shoot(os.path.join(out, n + '.png' if DRAFT else 'day.png'))
-    if Q.get('front') and not DRAFT:
+    if '--left' not in args: shoot(os.path.join(out, n + '.png' if DRAFT else 'day.png'))
+    if n in LEFT:
+        there = {o.as_pointer() for o in A_.objects}
+        for o in S_.objects:
+            if 'take' in o and 'limb' not in o: o.hide_render = False
+        with into('act'):
+            if LEFT[n]: LEFT[n](m)
+        shoot(os.path.join(out, n + '-left.png' if DRAFT else 'day-left.png'))
+        for o in S_.objects:
+            if 'take' in o: o.hide_render = True
+        for o in A_.objects:
+            if o.as_pointer() not in there: o.hide_render = True
+    if Q.get('front') and not DRAFT and '--left' not in args:
         r = sc.render; r.film_transparent = True; r.image_settings.color_mode = 'RGBA'
         for o in [*S_.objects, *A_.objects]:
             if o.type != 'LIGHT' and o.visible_camera: o.visible_camera = 'infront' in o

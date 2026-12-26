@@ -1,1 +1,1 @@
-{"sheets": {"d-tent-hi": {"w": 1352, "h": 984, "size": 48384}}, "sprites": {"day@tent": {"s": "d-tent-hi", "x": 4, "y": 4, "w": 1344, "h": 976, "ox": 0, "oy": 0, "k": 8.0}}}
+{"sheets": {"d-tent-hi": {"w": 1352, "h": 1968, "size": 112080}}, "sprites": {"day@tent": {"s": "d-tent-hi", "x": 4, "y": 4, "w": 1344, "h": 976, "ox": 0, "oy": 0, "k": 8.0}, "day@tent:left": {"s": "d-tent-hi", "x": 4, "y": 988, "w": 1344, "h": 976, "ox": 0.0, "oy": 0.0, "k": 8.0}}}

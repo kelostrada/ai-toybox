@@ -1355,9 +1355,13 @@
 
     const GRAND = ['sleigh', 'bear', 'unicorn', 'dach', 'carol', 'dragon', 'santa', 'fireworks', 'balloon', 'aurora', 'penguin', 'ball'],
       SMALL = ['hedgehog', 'squirrel', 'parade', 'wind', 'ginger', 'rabbits', 'pigeons', 'owl', 'neon', 'post', 'cellar', 'roof', 'comet', 'dark'],
-      // by day (most of these live in daystreet.js)
-      GRAND2 = ['van', 'plough', 'kulig', 'goal', 'bigball', 'ducks', 'war', 'tram', 'dach', 'unicorn', 'balloon'],
-      SMALL2 = ['hedgehog', 'squirrel', 'wind', 'ginger', 'rabbits', 'pigeons', 'post', 'roof'];
+      // By day somebody comes along the street now and then (most of them live in daystreet.js).
+      // The rest only come out of the parcel: they take the two of you away from what you are doing.
+      GRAND2 = ['van', 'plough', 'kulig', 'ducks', 'tram', 'dach', 'balloon'],
+      SMALL2 = ['hedgehog', 'squirrel', 'wind', 'ginger', 'rabbits', 'pigeons', 'post', 'roof'],
+      PARCEL = [...GRAND2, 'goal', 'bigball', 'war'],
+      // who comes through the air instead of along the street
+      HIGH = { sleigh: 1, dragon: 1, fireworks: 1, balloon: 1, aurora: 1, comet: 1, owl: 1, wind: 1, neon: 1, roof: 1, squirrel: 1, dark: 1 };
     const shuffle = (l) => {
       const a = l.slice();
       for (let i = a.length - 1; i > 0; i--) {
@@ -1366,28 +1370,34 @@
       }
       return a;
     };
-    const ALL = { night: [GRAND, SMALL], day: [GRAND2, SMALL2] },
-      bag = { night: [[], []], day: [['van', 'plough', ...shuffle(GRAND2.slice(2))], []] };
+    const ALL = { night: [GRAND, SMALL], day: [GRAND2, SMALL2], parcel: [PARCEL, SMALL2] },
+      bag = { night: [[], []], day: [['van', ...shuffle(GRAND2.slice(1))], []], parcel: [[], []] };
+    // Nothing comes by itself where nobody would notice.
+    const seen = (name) => {
+      const { cam } = stage;
+      if (!stage.close) return true;
+      return HIGH[name] ? cam.wy(0) < -40 : cam.wy(stage.vh * 0.86) > play.L.GY + 44;
+    };
     const V = (add.visitors = {
       E,
       busy: 0,
       next: 0,
-      // Something happens now. `big` asks for one of the better ones.
-      surprise(big) {
+      // Something happens now. `asked` means somebody wanted a surprise, and gets one of the better ones.
+      surprise(asked) {
         const t = play.clock(),
           D = add.day,
           sun = !!(D && D.on);
         // (first they have to get up; and in the evening the tram has the street to itself)
         if (sun ? !D.calm || D.eve : play.phase() === 'morning') return null;
-        const when = sun ? 'day' : 'night';
+        const when = !sun ? 'night' : asked ? 'parcel' : 'day';
         for (let tries = 0; tries < 26; tries++) {
-          const n = big || random() < (sun ? 0.7 : 0.45) ? 0 : 1;
-          if (!bag[when][n].length) bag[when][n] = shuffle(ALL[when][n]);
+          const n = asked || random() < (sun ? 0.55 : 0.45) ? 0 : 1;
+          if (!bag[when][n].length) bag[when][n] = shuffle(ALL[when][n].filter((k) => k !== this.last));
           const list = bag[when][n],
             name = list.shift(),
             e = E[name];
           if (!e) continue;
-          if (!has(...e.need) || (e.ok && !e.ok())) {
+          if ((!asked && !seen(name)) || !has(...e.need) || (e.ok && !e.ok())) {
             list.push(name);
             continue;
           }
@@ -1395,7 +1405,7 @@
           if (!d) continue;
           this.last = name;
           this.busy = t + d;
-          this.next = t + d + (sun ? between(8, 18) : between(16, 34));
+          this.next = t + d + (sun ? between(30, 55) : between(20, 40));
           return name;
         }
         return null;

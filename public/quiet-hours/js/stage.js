@@ -239,6 +239,47 @@
     TUBE = [0.42, 0.36, 0.36],
     IRON = [0.09, 0.08, 0.1];
 
+  // A bent tube all in one piece: every bit of it ends exactly where the next one begins.
+  // Returns those pieces (points with their normals), its ends and corners, and points all along it.
+  function bend(p) {
+    const n = p.length / 2,
+      at = (i) => [p[2 * i], p[2 * i + 1]],
+      way = (i) => {
+        const [a, b] = at(i),
+          [c, d] = at(i + 1),
+          l = hypot(c - a, d - b) || 1;
+        return [(c - a) / l, (d - b) / l, l];
+      },
+      round = hypot(p[0] - p[2 * n - 2], p[1] - p[2 * n - 1]) < 0.01,
+      pieces = [],
+      ends = [],
+      dots = [];
+    let q = [],
+      left = 0;
+    for (let i = 0; i < n; i++) {
+      const [x, y] = at(i),
+        a = i ? way(i - 1) : round ? way(n - 2) : null,
+        b = i < n - 1 ? way(i) : round ? way(0) : null,
+        A = a || b,
+        B = b || a,
+        c = A[0] * B[0] + A[1] * B[1];
+      if (c < 0.6 && a && b) {
+        // round a corner
+        if (i) q.push([x, y, -A[1], A[0]]), pieces.push(q);
+        q = [[x, y, -B[1], B[0]]];
+        ends.push([x, y]);
+      } else {
+        const l = 1 + c;
+        q.push([x, y, -(A[1] + B[1]) / l, (A[0] + B[0]) / l]);
+        if (!a || !b) ends.push([x, y]);
+      }
+      if (i < n - 1) for (; left < b[2]; left += 5) dots.push([x + b[0] * left, y + b[1] * left]);
+      if (i < n - 1) left -= b[2];
+    }
+    pieces.push(q);
+    return { pieces: pieces.filter((k) => k.length > 1), ends, dots };
+  }
+
   class Sign {
     constructor(L, words) {
       this.L = L;
@@ -266,7 +307,7 @@
       this.w = w;
       this.y0 = y - hh;
       this.h = hh;
-      this.strokes = this.glyphs.map(([ch, u]) => GLASS[ch][1].map((p) => p.map((v, i) => (i % 2 ? this.y0 + v * hh : this.x0 + (u + v) * hh))));
+      this.strokes = this.glyphs.map(([ch, u]) => GLASS[ch][1].map((p) => bend(p.map((v, i) => (i % 2 ? this.y0 + v * hh : this.x0 + (u + v) * hh)))));
       this.boxes = this.glyphs.map(([ch, u]) => [this.x0 + u * hh, GLASS[ch][0] * hh]);
     }
     // Which letter is at (x, y)?
@@ -303,16 +344,26 @@
       this.strokes.forEach((s, i) => {
         const v = this.level(i, t),
           hop = t - this.poked[i] < 0.5 ? -7 * sin(((t - this.poked[i]) / 0.5) * PI) * exp(-(t - this.poked[i]) * 2) : 0,
-          each = (r, c, a, add) => {
-            for (const p of s) for (let j = 2; j < p.length; j += 2) g.line(p[j - 2], p[j - 1] + hop, p[j], p[j + 1] + hop, r, c, a, add);
+          each = (r, c, a, cap) => {
+            const w = r / 2,
+              T = g.now || g.white.t;
+            for (const { pieces, ends } of s) {
+              for (const q of pieces)
+                for (let j = 1; j < q.length; j++) {
+                  const [x, y, u, m] = q[j - 1],
+                    [X, Y, U, M] = q[j];
+                  g.face(T, x + u * w, y + hop + m * w, 0, 0, X + U * w, Y + hop + M * w, 1, 0, X - U * w, Y + hop - M * w, 1, 1, x - u * w, y + hop - m * w, 0, 1, c[0], c[1], c[2], a, 5, 0);
+                }
+              for (const [x, y] of ends) QH.bits.draw(g, 'disc', x, y + hop, r * cap, r * cap, c, a, { rot: 0 });
+            }
           };
-        each(8.6, [0.018, 0.015, 0.024], 0.85, 0);
-        each(4.2, TUBE, 0.35 + 0.4 * dawn, 0);
+        each(8.6, [0.018, 0.015, 0.024], 1, 0.68);
+        each(4.2, TUBE.map((c) => c * (0.35 + 0.4 * dawn) + 0.012), 1, 0.94);
         if (v < 0.02) return;
         const q = v * k;
-        each(20, NEON, 0.10 * q, 1);
-        each(5.2, [1.5, 0.2, 0.12], min(1, q), 0);
-        each(2.4, [2.6, 1.5, 1.2], min(1, q), 0);
+        for (const { dots } of s) for (const [x, y] of dots) QH.bits.draw(g, 'dent', x, y + hop, 38, 38, NEON, 0.05 * q, { add: 1, rot: 0 });
+        each(5.2, [1.5, 0.2, 0.12], min(1, q), 0.94);
+        each(2.4, [2.6, 1.5, 1.2], min(1, q), 0.94);
       });
     }
   }
@@ -371,7 +422,6 @@
         words = wide ? clamp(vh * 0.088, 42, 78) : 128,
         head = 130,
         foot = 98;
-      this.wordy = words;
       // Whichever way of stacking twenty-four flats makes the bigger windows.
       const size = (kind) => {
         const L = QH.plan(kind);
@@ -380,7 +430,7 @@
       const kind = size('wide') >= size('tall') ? 'wide' : 'tall',
         L = QH.plan(kind),
         fresh = !this.L || this.L.kind !== kind,
-        near = !fresh && this.close ? { x: this.goal.x, y: this.goal.y, k: this.goal.z / this.rest.z } : null;
+        near = !fresh && this.close ? { x: this.goal.x, y: this.goal.y, level: max(1, this.level) } : null;
       this.L = L;
       const rest = new Cam(vw, vh);
       rest.z = size(kind);
@@ -390,6 +440,11 @@
       const spare = vh - words - (L.GY + head + foot) * rest.z;
       rest.y = L.GY + foot + (words + spare * (wide ? 0.35 : 0.4) - vh / 2) / rest.z;
       this.rest = rest;
+      // Three ways of looking: the whole house, a few windows, and one of them with a good bit of
+      // wall around it, so that next door can still be seen, and reached.
+      const close = max(rest.z * 1.5, min((0.86 * vw) / (OW + 36), (0.5 * vh) / OH));
+      this.steps = [rest.z, sqrt(rest.z * close), close];
+      this.level = 0;
       this.cam = new Cam(vw, vh).set(rest);
       this.goal = { x: rest.x, y: rest.y, z: rest.z };
       this.box = { x0: rest.wx(0), y0: rest.wy(0), x1: rest.wx(vw), y1: rest.wy(vh) };
@@ -402,7 +457,7 @@
         this.order = L.order.map((id) => {
           const w = new QH.Window(L.cells[id]),
             o = old[id];
-          if (o) for (const k of ['awake', 'away', 'lamp', 'sash', 'cur', 'hit', 'off']) w[k] = o[k];
+          if (o) for (const k of ['awake', 'away', 'lamp', 'sash', 'cur', 'hit', 'off', 'day']) w[k] = o[k];
           return (this.windows[id] = w);
         });
         for (const n of this.walls(kind)) this.art.want(n, 0);
@@ -412,7 +467,8 @@
       }
       this.lamps();
       if (near) {
-        this.look(near.x, near.y, near.k * rest.z);
+        this.level = near.level;
+        this.look(near.x, near.y, this.steps[near.level]);
         this.cam.set(this.goal);
       }
       if (this.onresize) this.onresize(L, fresh);
@@ -496,6 +552,7 @@
 
     /* ---------- looking closer ---------- */
 
+    // Any place at all, as long as there is something to be seen there.
     look(x, y, z) {
       const { rest } = this;
       z = clamp(z, rest.z, this.zmax());
@@ -505,13 +562,43 @@
       this.goal = { x: clamp(x, x0 + hw, max(x0 + hw, x1 - hw)), y: clamp(y, y0 + hh, max(y0 + hh, y1 - hh)), z };
     }
     zmax() {
-      return max(this.rest.z * 1.5, min(this.vw / 200, this.vh / 150));
+      return this.steps[2];
     }
-    leanIn(id) {
+    // One of the three. What is at (sx, sy) on the screen stays there.
+    zoom(level, sx, sy) {
+      level = clamp(level, 0, 2);
+      if (!level) return this.back();
+      const g = this.goal,
+        z = this.steps[level],
+        dx = (sx === undefined ? this.vw / 2 : sx) - this.vw / 2,
+        dy = (sy === undefined ? this.vh / 2 : sy) - this.vh / 2;
+      this.level = level;
+      this.look(g.x + dx / g.z - dx / z, g.y + dy / g.z - dy / z, z);
+    }
+    // The same, with (x, y) in the middle of what the words leave free.
+    centre(level, x, y) {
+      level = clamp(level, 0, 2);
+      if (!level) return this.back();
+      this.level = level;
+      const z = this.steps[level];
+      this.look(x, y + (this.vh * (this.vw > this.vh ? 0.035 : 0.055)) / z, z);
+    }
+    leanIn(id, level) {
       const q = this.L.cells[id];
-      this.look(q.x + OW / 2, q.y + OH / 2 + 4 + (this.wordy * 0.35) / min(this.vw / 224, this.vh / 182), min(this.vw / 224, this.vh / 182));
+      this.centre(level || this.level || 2, q.x + OW / 2, q.y + OH / 2);
+    }
+    // No further than one has to go to see all of (x0, y0, x1, y1).
+    reveal(x0, y0, x1, y1) {
+      const g = this.goal,
+        hw = this.vw / (2 * g.z),
+        hh = this.vh / (2 * g.z),
+        m = 14 / g.z,
+        foot = (this.vw > this.vh ? this.vh * 0.12 : 150) / g.z,
+        fit = (c, a, b, lo, hi) => (b - a > hi - lo ? (a + b) / 2 - (lo + hi) / 2 : a < c + lo ? a - lo : b > c + hi ? b - hi : c);
+      this.look(fit(g.x, x0, x1, m - hw, hw - m), fit(g.y, y0, y1, m - hh, hh - m - foot), g.z);
     }
     back() {
+      this.level = 0;
       this.goal = { x: this.rest.x, y: this.rest.y, z: this.rest.z };
     }
     get close() {
@@ -605,7 +692,9 @@
       this.expose(dawn);
       this.spots.length = 0;
 
-      const px = cam.z * dpr;
+      const px = cam.z * dpr,
+        // (only from very close is it worth fetching the best pictures)
+        fine = px > 3.3 && cam.z > this.steps[1] * 1.25;
       g.begin(g.scene, 1, 1, 0, 0, [0.01, 0.016, 0.045]);
       this.page();
       this.sky.draw(g, art, cam, dawn, t);
@@ -630,7 +719,7 @@
         w.share = px > 3 ? this.share(w.q) : 1;
         const q = w.q,
           a = light.at(q.x + 84, q.y + 40, true);
-        QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, (this.frame + i) % (this.pace > 24 ? 3 : 2) === 0));
+        QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, (this.frame + i) % (this.pace > 24 ? 3 : 2) === 0, fine));
       });
       this.run('inside', t, dt);
       art.draw(`house-${kind}-0`, 0, 0, { lit: 2 });
@@ -643,7 +732,7 @@
       this.run('front', t, dt);
       // from close by one would rather see the room than the snow
       if (this.snowing > 0.01) this.snow.draw(g, this, cam, t, this.snowing * lerp(1, 0.42, clamp((cam.z / this.rest.z - 1) / 2, 0, 1)), dt);
-      if (this.hover && !this.close) this.ring(this.hover);
+      if (this.hover && this.level < 2) this.ring(this.hover);
       if (this.focus && this.focus !== this.hover) this.ring(this.focus);
       // for somebody who has not found out yet
       if (this.hint) this.ring(this.hint, 0.5 - 0.5 * cos(t * 3.4));

@@ -50,6 +50,25 @@ function clockwork() {
   };
 }
 
+// Chrome has a switch for keeping quiet, Safari's engine has none. So whatever goes to the loudspeaker there goes through
+// a tap that is shut. (Who wants to listen can still do so in front of it.)
+function hush() {
+  const { connect } = AudioNode.prototype;
+  const taps = new WeakMap();
+  AudioNode.prototype.connect = function (to, ...rest) {
+    const { context } = this;
+    if (to !== context.destination || context instanceof OfflineAudioContext) return connect.call(this, to, ...rest);
+    if (!taps.has(context)) {
+      const tap = context.createGain();
+      tap.gain.value = 0;
+      connect.call(tap, to);
+      taps.set(context, tap);
+    }
+    connect.call(this, taps.get(context), ...rest);
+    return to;
+  };
+}
+
 export async function open({ width = 1280, height = 800, scale = 1, touch = false, args = [], init } = {}) {
   const { chromium, webkit } = await import('playwright-core');
   const browser =
@@ -62,6 +81,7 @@ export async function open({ width = 1280, height = 800, scale = 1, touch = fals
   // The page goes on when something stumbles, but it says so.
   page.on('pageerror', (error) => problems.push(error.message));
   page.on('console', (message) => (message.type() === 'error' || /quiet hours/i.test(message.text())) && problems.push(message.text()));
+  if (process.env.QH_BROWSER === 'webkit') await page.addInitScript(hush);
   await page.addInitScript(init || clockwork);
   return { browser, page, problems };
 }

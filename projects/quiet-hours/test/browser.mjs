@@ -1,8 +1,8 @@
 // Plays with the real page: with a mouse, a keyboard and two fingers.
 //   npm install --no-save playwright-core
 //   node projects/quiet-hours/test/browser.mjs             about a minute, in Google Chrome
-//   node projects/quiet-hours/test/browser.mjs --skits     also everything silly that can happen, in every flat
-//   node projects/quiet-hours/test/browser.mjs --day       also a day: all of the breakfasts, everybody's way to work, the whole street
+//   node projects/quiet-hours/test/browser.mjs --jokes     also everybody's joke, by night and by day
+//   node projects/quiet-hours/test/browser.mjs --day       also a day: walks, too many snowballs, the whole street, the evening
 //   node projects/quiet-hours/test/browser.mjs --play 3    also three minutes of touching anything at any moment, by night and by day
 //   node projects/quiet-hours/test/browser.mjs --night     also a whole night until the morning, and round again
 //   QH_BROWSER=webkit node ...                             the same in Safari's engine
@@ -24,7 +24,13 @@ const says = async (page, words, what) => {
   check(words.test(seen), what, seen);
 };
 const awake = (page) => page.evaluate(() => QH.debug.perf.awake.size);
-const zoom = (page) => page.evaluate(() => QH.debug.stage.cam.z / QH.debug.stage.rest.z);
+// Which of the three distances it is, and whether the picture has got there: far, closer, very close.
+const near = (page) =>
+  page.evaluate(() => {
+    const { level, steps, cam } = QH.debug.stage;
+    return Math.abs(cam.z / steps[level] - 1) < 0.03 ? level : `on the way to ${level}`;
+  });
+const looksAt = (page) => page.evaluate(() => [QH.debug.stage.goal.x, QH.debug.stage.goal.y]);
 const until = async (page, f, arg, seconds = 6) => {
   for (let i = 0; i < seconds * 10; i++) {
     if (await page.evaluate(f, arg)) return true;
@@ -100,26 +106,42 @@ const site = await serve();
   check(neighbours.focused === neighbours.right, 'arrow keys move between the windows', neighbours);
   await page.keyboard.press('Enter');
   check(await until(page, (id) => QH.debug.perf.awake.has(id), neighbours.right), 'Enter throws');
-  await page.keyboard.press('z');
-  await sleep(1400);
-  check((await zoom(page)) > 1.4, 'z leans in', await zoom(page));
-  await page.keyboard.press('Escape');
-  await sleep(1400);
-  check(Math.abs((await zoom(page)) - 1) < 0.02, 'Escape steps back', await zoom(page));
+  const seen = [];
+  for (const key of ['z', 'z', 'z', 'z', 'Escape']) {
+    await page.keyboard.press(key);
+    await sleep(1400);
+    seen.push(await near(page));
+  }
+  check(String(seen) === '1,2,0,1,0', 'z comes closer, very close and back again, Escape steps back', seen);
   await page.keyboard.press('m');
   check(await page.evaluate(() => QH.debug.engine.muted), 'm turns the sound off');
   await page.keyboard.press('m');
 
   const [x, y] = await spot(page, (L) => [L.cells.clock.x + 80, L.cells.clock.y + 60]);
   await page.mouse.move(x, y);
-  for (let i = 0; i < 8; i++) {
-    await page.mouse.wheel(0, -120);
-    await sleep(30);
+  const notches = [];
+  for (const way of [-120, -120, -120, 120]) {
+    await page.mouse.wheel(0, way);
+    await sleep(1200);
+    notches.push(await near(page));
   }
-  await sleep(1000);
-  check((await zoom(page)) > 1.5, 'the wheel zooms', await zoom(page));
+  check(String(notches) === '1,2,2,1', 'one notch of the wheel is one step', notches);
+  const from = await looksAt(page);
+  await page.mouse.move(1270, 400, { steps: 8 });
+  await sleep(1200);
+  const along = await looksAt(page);
+  check(along[0] > from[0] + 40, 'at the edge the mouse pushes the picture along', { from, along });
+  await page.mouse.move(640, 400, { steps: 8 });
+  await sleep(800);
+  const still = await looksAt(page);
+  await page.mouse.down();
+  await page.mouse.move(840, 440, { steps: 12 });
+  await page.mouse.up();
+  await sleep(300);
+  const pulled = await looksAt(page);
+  check(pulled[0] < still[0] - 40, 'and it can be pulled back', { still, pulled });
   await page.keyboard.press('Escape');
-  await sleep(1000);
+  await sleep(1400);
 
   /* what lies in the snow */
   for (const kind of ['sweet', 'teddy', 'drum']) {
@@ -167,42 +189,41 @@ const site = await serve();
       await sleep(16);
     }
     await touch('touchEnd');
-    await sleep(900);
-    check((await zoom(page)) > 1.5, 'a pinch zooms', await zoom(page));
+    await sleep(1400);
+    check((await near(page)) > 0, 'a pinch comes closer', await near(page));
   }
   check(problems.length === 0, 'no errors on a phone', problems);
   await browser.close();
 }
 
-/* ---------- everything silly, in every flat ---------- */
-if (wants('skits')) {
+/* ---------- everybody's joke ---------- */
+// Straight to seven o'clock, until all of them are up.
+const getUp = async (page) => {
+  await page.evaluate(() => QH.debug.morning());
+  return until(page, () => QH.debug.day.calm, null, 90);
+};
+
+for (const [joke, title] of wants('jokes') ? Object.entries({ gag: 'all 24 have a joke by night', scene: 'and all but the caretaker have another one by day' }) : []) {
   const { browser, page, problems } = await open();
   await visit(page, site.url, 'lang=en&awake=all');
-  await page.evaluate(() => (QH.debug.visitors.next = QH.clock() + 1e6));
-  const suits = await page.evaluate(() => QH.SUITS);
-  for (const [id, names] of Object.entries(suits)) {
-    await page.evaluate((id) => !QH.debug.perf.awake.has(id) && QH.debug.light(id, QH.clock()), id);
-    await until(page, (id) => QH.debug.stage.art.has(id + ':cut-rest', 0), id, 20);
-    await sleep(300);
-    const hung = [];
-    for (const name of names.filter(Boolean)) {
-      const left = await page.evaluate(
-        async ([id, name]) => {
-          const window_ = QH.debug.stage.windows[id];
-          window_.gag = window_.fun = null;
-          time.hold();
-          QH.debug.prank(id, name);
-          for (let i = 0; i < 60 && !window_.fun; i++) await time.go(0.05);
-          await time.go(QH.SKITS[name].d + 0.3);
-          time.run();
-          return !!window_.fun;
-        },
-        [id, name]
-      );
-      if (left) hung.push(name);
+  await page.evaluate(() => (QH.debug.visitors.next = Infinity));
+  if (joke === 'scene') await getUp(page);
+  // All of them at the same time. Does everybody stop again?
+  const wrong = await page.evaluate(async (joke) => {
+    const { stage, perf } = QH.debug;
+    const wrong = [];
+    time.hold();
+    for (const w of stage.order) {
+      if (joke === 'gag' && !perf.awake.has(w.id)) QH.debug.light(w.id, QH.clock());
+      if (joke === 'scene' && !QH.MORNING[w.id]) continue;
+      await time.go(0.3);
+      w.gag = w.fun = null;
+      if (!QH.debug[joke](w.id)) wrong.push(`${w.id} has no joke`);
     }
-    check(!hung.length && !problems.length, `${id}: ${names.filter(Boolean).join(', ')}`, { hung, problems: problems.splice(0) });
-  }
+    await time.go(16);
+    return [...wrong, ...stage.order.filter((w) => w.busy(QH.clock())).map(({ id }) => `${id} does not stop`)];
+  }, joke);
+  check(!wrong.length && !problems.length, title, { wrong, problems });
   await browser.close();
 }
 
@@ -213,70 +234,74 @@ if (wants('day')) {
   await page.click('#sun');
   await says(page, /Already/, 'the sun gets up early if somebody asks');
   check(await until(page, () => QH.debug.day.on, null, 40), 'seven o’clock');
-  const up = await page.evaluate(async () => {
-    const { day, visitors } = QH.debug;
-    for (const end = performance.now() + 60000; !day.calm && performance.now() < end; ) await new Promise(requestAnimationFrame);
-    const { calm } = day;
-    // From now on nobody comes or goes unless we say so. (The street wakes up a frame later, and might send a tram for them.)
-    for (let i = 0; i < 5; i++) await new Promise(requestAnimationFrame);
-    day.next = visitors.next = Infinity;
+  check(await until(page, () => QH.debug.day.calm, null, 60), 'the drum gets everybody up');
+  await page.evaluate(() => {
+    // From now on nobody comes by unless we say so.
+    QH.debug.visitors.next = Infinity;
     time.hold();
-    return calm;
   });
-  check(up, 'the drum gets everybody up');
 
-  // Show every scene once, in all the flats at the same time, and touch it.
-  for (const [what, list, title] of [['home', 'MORNING', 'whatever they do in the morning goes wrong'], ['secret', 'SECRETS', 'so does whatever happens when nobody is at home']]) {
-    const still = await page.evaluate(
-      async ([what, list]) => {
-        const { day, stage } = QH.debug;
-        const still = [];
-        for (let n = Math.max(...Object.values(QH[list]).map((names) => names.length)); n > 0; n--) {
-          for (const { id } of stage.order) day.live(id, what);
-          await time.go(1.5);
-          const seen = stage.order.filter(({ id, life }) => life && life.def.tap && !day.oops(id, QH.clock(), 84, 60)).map(({ life }) => life.name);
-          still.push(...seen);
-          await time.go(7);
-        }
-        return still;
-      },
-      [what, list]
-    );
-    check(!still.length && !problems.length, title, { still, problems: problems.splice(0) });
-  }
-
-  // Twice is funny. After that they think of something else.
-  const stuck = await page.evaluate(async () => {
-    const { day, stage } = QH.debug;
-    const some = stage.order.filter(({ id }) => QH.MORNING[id].length > 1);
-    const first = some.map(({ id }) => day.live(id, 'home').name);
-    for (let i = 0; i < 2; i++) {
-      for (const { id } of some) day.oops(id, QH.clock(), 84, 60);
-      await time.go(7, 1 / 15);
+  // In a calm house nothing happens until somebody touches a window.
+  const restless = await page.evaluate(async () => {
+    const { stage, day } = QH.debug;
+    const restless = new Set();
+    for (let i = 0; i < 40; i++) {
+      await time.go(0.5, 1 / 15);
+      for (const w of stage.order) if (day.flat[w.id].where === 'home' && w.busy(QH.clock())) restless.add(w.id);
     }
-    return some.filter(({ life }, i) => life.name === first[i]).map(({ id }) => id);
+    return [...restless];
   });
-  check(!stuck.length && !problems.length, 'and after the second time they do something else', { stuck, problems: problems.splice(0) });
+  check(!restless.length, 'nothing happens in the rooms on its own', restless);
 
-  const lost = await page.evaluate(async () => {
-    const { day, stage } = QH.debug;
-    const lost = [];
-    const wait = async (ids, where) => {
-      for (let i = 0; i < 200 && ids.some((id) => day.flat[id].where !== where); i++) await time.go(0.5, 1 / 15);
-      lost.push(...ids.filter((id) => day.flat[id].where !== where).map((id) => `${id} is not ${where}`));
-    };
-    const all = stage.L.order.filter((id) => day.flat[id].where === 'home');
-    const missing = stage.L.order.filter((id) => id !== 'broom' && !all.includes(id)).map((id) => `${id} was not at home but ${day.flat[id].where}`);
-    for (let i = 0; i < all.length; i += 4) {
-      const some = all.slice(i, i + 4);
-      for (const id of some) day.leave(id, QH.clock());
-      await wait(some, 'out');
-      for (const id of some) day.back(id, QH.clock());
-      await wait(some, 'home');
+  // Out of the door they come, and leave an empty room behind. In the street everybody can be touched as well.
+  const strolls = await page.evaluate(async () => {
+    const { stage, day, add } = QH.debug;
+    const { walkers } = add;
+    const people = Object.keys(day.flat).filter((id) => QH.ART.at[`w-${id}-walk-0`] || id === 'dog');
+    const wrong = [];
+    for (const id of people) {
+      const walker = () => walkers.list.find((w) => w.id === id && w.mode === 'walk');
+      for (let i = 0; i < 80 && day.flat[id].where !== 'home'; i++) await time.go(1, 1 / 15);
+      walkers.send(id);
+      for (let i = 0; i < 80 && !walker(); i++) await time.go(0.5, 1 / 15);
+      if (!walker()) {
+        wrong.push(`${id} does not come out`);
+        continue;
+      }
+      const { life, day: room } = stage.windows[id];
+      if (life || !room.open || day.flat[id].where !== 'out') wrong.push(`${id} is out, but the room is not empty`);
+      const { x, y } = walker();
+      walker().tap(QH.clock(), x, y - 30);
+      await time.go(3, 1 / 15);
     }
-    return [...missing, ...lost];
+    return { people: people.length, wrong };
   });
-  check(!lost.length && !problems.length, 'all of them get to work and home again', { lost, problems: problems.splice(0) });
+  check(strolls.people === 19 && !strolls.wrong.length && !problems.length, 'nineteen of them go for a walk, and their rooms are empty', { ...strolls, problems: problems.splice(0) });
+
+  // Somebody is out, and it snows in their room.
+  const storm = await page.evaluate(async () => {
+    const { stage, day, add } = QH.debug;
+    const { walkers } = add;
+    const story = [];
+    for (let i = 0; i < 120 && (walkers.list.length || day.count('up')); i++) await time.go(1, 1 / 15);
+    const id = Object.keys(day.flat).find((id) => id !== 'broom' && id !== 'dog' && day.flat[id].where === 'home' && QH.ART.at[`w-${id}-walk-0`]);
+    const w = stage.windows[id];
+    walkers.send(id);
+    for (let i = 0; i < 80 && !walkers.list.some((o) => o.id === id && o.mode === 'walk'); i++) await time.go(0.5, 1 / 15);
+    for (let i = 0; i < 4; i++) {
+      day.poke(id, 40 + i * 28, 60);
+      await time.go(0.9, 1 / 15);
+    }
+    story.push(w.day.snow ? 'snow' : 'no snow');
+    for (let i = 0; i < 100 && day.flat[id].where !== 'home'; i++) {
+      await time.go(0.4, 1 / 15);
+      const now = walkers.list.some((o) => o.id === id && o.tale) ? 'shouts' : w.fun && w.fun.name === 'am-back' ? 'sweeps' : '';
+      if (now && !story.includes(now)) story.push(now);
+    }
+    story.push(day.flat[id].where, w.day.snow ? 'snow' : 'clean');
+    return story;
+  });
+  check(String(storm) === 'snow,shouts,sweeps,home,clean' && !problems.length, 'too many snowballs, and they come running, shout, and throw the snow out again', { storm, problems: problems.splice(0) });
 
   for (const name of ['van', 'plough', 'kulig', 'goal', 'bigball', 'ducks', 'war', 'tram']) {
     const [came, left] = await page.evaluate(async (name) => {
@@ -295,11 +320,17 @@ if (wants('day')) {
     check(came && left && !problems.length, `${name}: comes, can be touched and goes again`, { came, left, problems: problems.splice(0) });
   }
 
-  await page.evaluate(() => time.run());
+  await page.evaluate(async () => {
+    const { day, add } = QH.debug;
+    for (const id of ['clock', 'piano', 'tap', 'glasses']) add.walkers.send(id);
+    for (let i = 0; i < 80 && day.count('dressing'); i++) await time.go(0.5, 1 / 15);
+    time.run();
+  });
   check(await heard(page), 'and it can still be heard');
   await page.click('#again', { force: true });
   await says(page, /getting dark/, 'evening');
-  check(await until(page, () => QH.debug.phase === 'night', null, 40), 'and the night begins again', await page.evaluate(() => QH.debug.phase));
+  check(await until(page, () => !QH.debug.day.on || !QH.debug.stage.order.some((w) => w.day.open), null, 60), 'whoever is out comes home, and they draw the curtains');
+  check(await until(page, () => QH.debug.phase === 'night' && !QH.debug.add.walkers.list.length, null, 30), 'and the night begins again', await page.evaluate(() => QH.debug.phase));
   check(problems.length === 0, 'no errors all day', problems);
   await browser.close();
 }
@@ -310,10 +341,7 @@ for (const time_ of wants('play') ? ['night', 'day'] : []) {
   const { browser, page, problems } = await open({ width: 1200, touch: true });
   await visit(page, site.url, 'lang=en&awake=all');
   await page.mouse.click(600, 5); // no page may make a noise before it has been touched
-  if (time_ === 'day') {
-    await page.evaluate(() => QH.debug.morning());
-    await until(page, () => QH.debug.day.calm, null, 90);
-  }
+  if (time_ === 'day') await getUp(page);
   const odd = await page.evaluate(
     async ([minutes, byDay]) => {
       const { stage, street, add, perf, day } = QH.debug;
@@ -321,6 +349,8 @@ for (const time_ of wants('play') ? ['night', 'day'] : []) {
       const any = (list) => list[Math.floor(Math.random() * list.length)] || { tap() {} };
       const touch = (thing) => thing.tap(QH.clock(), thing.x, thing.y - 40);
       const window_ = (id) => QH.debug.tap(L.cells[id].x + 30 + Math.random() * 110, L.cells[id].y + 30 + Math.random() * 70);
+      // (three of these, and whoever lives there comes running)
+      const snowIn = (id) => id.length && [30, 70, 110].forEach((x) => day.poke(id, x, 60));
       const toys = ['sweet', 'orange', 'teddy', 'duck', 'drum', 'train', 'robot', 'jack', 'dancer', 'kite', 'sock', 'boot', 'ball'];
       const always = [
         [10, () => window_(any(L.order))],
@@ -330,7 +360,7 @@ for (const time_ of wants('play') ? ['night', 'day'] : []) {
         [2, () => add.bench.tap(QH.clock())],
         [5, () => add.kid(any(street.kids), QH.clock())],
         [2, () => QH.debug.tap(stage.box.x0 + Math.random() * (stage.box.x1 - stage.box.x0), stage.box.y0 + Math.random() * (stage.box.y1 - stage.box.y0))],
-        [1, () => (stage.close ? stage.back() : stage.leanIn(any(L.order)))],
+        [2, () => QH.debug.closer(Math.floor(Math.random() * 3), Math.random() * stage.vw, Math.random() * stage.vh)],
       ];
       const night = [
         [34, () => window_(any([...perf.awake, 'clock']))],
@@ -340,7 +370,9 @@ for (const time_ of wants('play') ? ['night', 'day'] : []) {
       ];
       const morning = [
         [20, () => window_(any(L.order))],
-        [12, () => touch(any(add.commute.list.filter((c) => c.phase === 'go')))],
+        [5, () => add.walkers.send(any(L.order.filter((id) => QH.ART.at[`w-${id}-walk-0`])))],
+        [8, () => touch(any(add.walkers.list))],
+        [5, () => snowIn(any(L.order.filter((id) => day.on && day.flat[id].where === 'out')))],
         [12, () => touch(any(street.actors.filter((a) => a.byday && a.tap)))],
         [3, () => day.osgood && touch(day.osgood)],
         [3, () => add.sun.hit(QH.clock())],
@@ -361,6 +393,10 @@ for (const time_ of wants('play') ? ['night', 'day'] : []) {
           if (![kid.x, kid.y, kid.lift, kid.tilt || 0].every(Number.isFinite)) odd.add(`${kid.name} is nowhere`);
           if (!kid.treat && !kid.seat && !add.sled.has(kid) && kid.lift > 0.01) odd.add(`${kid.name} floats`);
           if (kid.hide && !kid.treat) odd.add(`${kid.name} has vanished`);
+        }
+        for (const { id, x, y } of add.walkers.list) {
+          if (![x, y].every(Number.isFinite)) odd.add(`${id} is nowhere`);
+          if (day.flat[id].where === 'home') odd.add(`${id} is at home and outside`);
         }
         for (const { id, fun } of stage.order.map((w) => ({ id: w.id, fun: w.fun }))) if (fun && QH.clock() > fun.t + fun.d + 1.5) odd.add(`${fun.name} does not end in ${id}`);
       }

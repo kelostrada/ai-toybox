@@ -1,22 +1,26 @@
-/* Quiet Hours: getting up.
+/* Quiet Hours: good morning.
 
-   What goes on behind the windows between seven o'clock and the front door.
-   Everybody has a way of their own to begin the day, and goes on with it for as
-   long as nobody pokes them. Then it goes wrong.
+   What goes on behind the windows by day. As long as nobody touches them, not much:
+   they sit there and breathe, or go on sleeping. Touch one, and whoever lives there
+   does for a moment what they do every morning. Then it goes wrong, once, and that
+   was that.
 
-   These are skits like the ones in silly.js, but most of them have no end:
-     loop     what it looks like, over and over
-     oops     and when somebody has poked them, `a` seconds ago
+   These are scenes for QH.Fun (silly.js), and every one of them belongs to one room:
+     lead     for how many steps of the band they do what they always do
+     loop     what that looks like
+     oops     and how it goes wrong, `a` seconds after that
      d        how long that takes
+     stays    they had the things for it about them before, and keep them
      out      what of it happens in front of the house
-     noise    [when, what, which one, how loud] */
+     noise    [when, what, which one, how loud], counted from when it goes wrong
+     first    the same, counted from the beginning */
 (function (root) {
   'use strict';
   const QH = root.QH,
     P = QH.P;
   const { lerp, clamp, ease, TAU } = P;
-  const { sin, cos, PI, floor, min, max, abs, exp, random } = Math;
-  const { seg, hill, over, jelly, plop, mix, pl, W, H, CX, CY, RED, BLUE, PINK, GREEN, YELLOW } = QH.kit;
+  const { sin, cos, PI, floor, min, max, abs, exp } = Math;
+  const { seg, hill, over, jelly, plop, mix, pl, W, H, CX, RED, BLUE, PINK, GREEN, YELLOW } = QH.kit;
   const SKITS = QH.SKITS;
 
   // The band plays two steps to the second, and everybody moves to it whether they know it or not.
@@ -25,41 +29,34 @@
   const beat = (f, n) => (((f.now / (STEP * (n || 1))) % 1) + 1) % 1;
   const turn = (f, n) => floor(f.now / (STEP * (n || 1)));
   const swing = (f, n) => sin((PI * f.now) / (STEP * (n || 1)));
+  // (a clock that runs up to this never has to go below nought)
+  const AGE = STEP * 960;
 
   function scene(name, o) {
-    const since = (f) => f.now - (f.hit === undefined ? -1e9 : f.hit);
-    SKITS[name] = Object.assign({ air: false }, o, {
-      d: 1e9,
-      last: o.d,
+    const lead = (o.lead || 0) * STEP,
+      D = lead + o.d;
+    SKITS[name] = {
+      ...o,
+      d: D,
+      noise: (f) => [...(o.first || []), ...(typeof o.noise === 'function' ? o.noise(f) : o.noise).map(([at, ...q]) => [at + lead, ...q])],
       inside(f, u) {
-        const a = since(f);
-        if (a >= 0 && a < o.d) o.oops(f, a, u);
-        else o.loop(f, u);
-        // (on to something else, in a cloud)
-        if (f.next) f.poof(f.b.mid[0], f.b.mid[1], f.now - f.next, 1.3);
+        const a = u - lead,
+          now = f.now;
+        // what they need for it they pick up first, and afterwards they put it away
+        if (!o.stays) {
+          f.sink = lead ? 66 * (1 - ease(seg(u, 0, 0.42))) : 0;
+          f.fade = 1 - seg(u, D - 0.3, D);
+        }
+        if (a < 0) {
+          // (they are just through with one round of it when it happens)
+          f.now = AGE + a;
+          o.loop(f, u);
+          f.now = now;
+        } else o.oops(f, a);
       },
-      outside:
-        o.out &&
-        ((f) => {
-          const a = since(f);
-          if (a >= 0 && a < o.d) o.out(f, a);
-        }),
-      tap(f, t, x, y) {
-        const { play } = f.game,
-          X = f.w.q.x + CX;
-        f.hit = t;
-        f.until = t + o.d;
-        f.n = (f.n || 0) + 1;
-        f.seed = floor(random() * 9973);
-        f.at = [x, y];
-        for (const [at, k, m, v] of typeof o.noise === 'function' ? o.noise(f) : o.noise) play.noise(k, X, { in: at, m, v });
-        for (const [at, fn] of o.cues || []) play.in(at, () => f.w.life === f && fn(f));
-        return true;
-      }
-    });
+      outside: o.out && ((f, u) => u > lead && o.out(f, u - lead))
+    };
   }
-  QH.scene = scene;
-
   /* ---------- odds and ends ---------- */
 
   const zeds = (f, x, y, n) => {
@@ -97,7 +94,7 @@
       k = (r / 10.8) * (q.s || 1);
     f.pic(name, x + (q.x || 0), y - r * 1.02 + (q.y || 0), { sx: k * (q.sx || 1), sy: k * (q.sy || 1), rot: q.rot || 0, a: q.a });
   };
-  const HATS = ['hat-bowler', 'hat-crown', 'hat-chef', 'hat-pot', 'hat-top', 'hat-lamp', 'hat-cake'];
+  const HATS = ['hat-bowler', 'hat-crown', 'hat-chef', 'hat-pot', 'hat-top'];
   // The side on which there is more room.
   const free = (f) => (f.b.face[0] < CX ? 1 : -1);
   // The big foam at the end of every wash: it comes up from the sill, and is gone with one POP.
@@ -116,107 +113,91 @@
     f.bit('spark', x, y, 18 * k, [2, 2, 2], 1, { add: 1, rot: -a * 3 });
   };
 
-  // (others need these as well)
-  Object.assign(QH.kit, { STEP, zeds, bubble, fizz, spout, mouth, hat, HATS, twinkle });
+  // The other two in the nursery. By day it is the small one who is awake.
+  const folks = (f, up, o) => {
+    f.who('cradle', up ? 'folks-wow' : 'folks', up ? o : { sy: 1 + 0.008 * sin(f.now * 1.3), rot: 0.012 * sin(f.now * 0.65), ...(o || {}) });
+    if (up) return;
+    zeds(f, 44, 48, 2);
+    zeds(f, 134, 30, 2);
+  };
 
-  /* ---------- up, out, and home again ---------- */
+  /* ---------- nobody has touched anything ---------- */
 
-  // BOOM.
-  SKITS['am-up'] = {
-    d: 1.35,
-    air: false,
-    noise: [],
-    say: { en: ['', ''], pl: ['', ''] },
-    inside(f, u) {
-      const k = seg(u, 0.05, 0.36),
-        b = f.body('wow');
+  const breath = (f, v) => ({ sy: 1 + (v || 0.01) * sin(f.now * 1.7 + (f.seed % 7)) });
+  // How it looks where something is always going on, however little.
+  const CALM = {
+    astronomer: (f) => SKITS['am-moon'].loop(f),
+    bass: (f) => SKITS['am-late'].loop(f),
+    snorer: (f) => SKITS['am-snore'].loop(f),
+    tent: (f) => SKITS['am-tent'].loop(f),
+    clock(f, pose) {
+      f.me(pose, breath(f));
+      SKITS['am-alarm'].clock(f, 71, 73, 1.05, 0.02 * sin(f.now * TAU));
+    },
+    cradle(f, pose) {
+      folks(f);
+      f.me(pose === 'glad' ? 'glad' : 'wow', { rot: 0.045 * sin(f.now * 1.5) });
+    },
+    knitter: (f, pose) => f.me(pose, { rot: 0.022 * sin(f.now * 1.4) }),
+    leak(f, pose) {
+      f.me(pose, breath(f));
+      SKITS['am-rain'].drops(f, 3);
+    },
+    fish(f, pose) {
+      f.me(pose, { on: 'mid', y: 2 * sin(f.now * 1.3), rot: 0.02 * sin(f.now * 0.9) });
+      fizz(f, 3, 96, 74, 16, 68, 3);
+    },
+    ghost: (f, pose) => f.me(pose, { y: 3 * sin(f.now * 1.6) }),
+    shower(f, pose) {
+      f.me(pose, breath(f));
+      fizz(f, 3, 92, 76, 80, 52, 4);
+    }
+  };
+  // They look up when somebody points at them.
+  SKITS['am-idle'] = {
+    d: 1e9,
+    inside(f) {
+      const pose = f.now - f.w.point < 0.7 ? 'glad' : 'rest',
+        calm = CALM[f.id];
       f.room();
-      f.me(u < 0.85 ? 'wow' : 'rest', { y: 128 * (1 - over(k)), ...(u > 0.36 ? plop(u - 0.36, 0.28) : { sx: 0.93, sy: 1.1 }), free: k < 1 });
-      const a = u - 0.42;
-      if (a > 0 && a < 0.7) {
-        const z = 21 * over(a / 0.16) * (1 - seg(a, 0.55, 0.7)),
+      if (calm) calm(f, pose);
+      else f.me(pose, breath(f));
+    }
+  };
+
+  // Seven o'clock. BOOM. (Some of them did not hear anything.)
+  const DEAF = { astronomer: 1, snorer: 1, tent: 1, bass: 1 };
+  SKITS['am-up'] = {
+    d: 1.5,
+    noise: [],
+    inside(f, u) {
+      const a = u - 0.12,
+        b = f.body('wow');
+      if (DEAF[f.id] || a < 0) return SKITS['am-idle'].inside(f);
+      f.room();
+      if (f.id === 'cradle') folks(f, u < 1.1, { y: -9 * hill(a / 0.34) });
+      f.me(u < 1.1 ? 'wow' : f.id === 'cradle' ? 'glad' : 'rest', { y: -9 * hill(a / 0.34), ...(a > 0.34 ? plop(a - 0.34, 0.16) : { sy: 1.03 }) });
+      if (f.id === 'clock') SKITS['am-alarm'].clock(f, 71, 73 - 9 * hill((a - 0.05) / 0.34), 1.05);
+      if (a < 0.8) {
+        const z = 21 * over(a / 0.16) * (1 - seg(a, 0.6, 0.8)),
           [x, y, r] = b.face;
         for (const s of [-1, 1]) f.bit('bang', clamp(x + s * (r + 15), 12, W - 12), max(14, y - r - 2), z, s > 0 ? [2, 0.7, 0.35] : [2, 1.5, 0.35], 1, { rot: 0.28 * s });
       }
     }
   };
 
-  // Hat on, off we go. Whoever has furniture with them takes it down the stairs, one step at a time.
-  const HEAVY = { shower: 1, clock: 1, snorer: 1, cradle: 1, tent: 1, fish: 1, glasses: 1, pingpong: 1 };
-  SKITS['am-bye'] = {
-    d: 2.6,
-    air: false,
-    noise: [],
-    say: { en: ['', ''], pl: ['', ''] },
-    inside(f, u) {
-      const s = free(f),
-        go = seg(u, 1.0, 1.75);
-      f.room();
-      if (u < 1.0) f.me('glad', { rot: 0.07 * sin(u * 12.6), y: -7 * abs(sin(u * PI * 2)) });
-      else if (go < 1) {
-        if (HEAVY[f.id]) f.me('glad', { y: 132 * (floor(go * 4) + ease(min(1, (go * 4) % 1) * 1.6)) * 0.25, rot: 0.06 * sin(go * 25), free: f.id !== 'glasses' });
-        else {
-          const x = s * (170 * go * go);
-          f.me('glad', { x, y: -5 * abs(sin(u * 14)), rot: s * 0.16 * go, way: 1, free: true });
-          if (go < 0.7) f.poof(f.b.feet[0], f.b.feet[1] - 4, go * 0.8, 0.45);
-        }
-      }
-      const [x, y] = f.b.face;
-      f.shout(pl() ? 'PA PA!' : 'BYE-BYE!', x + s * 42, max(24, y - 16), 13, u - 0.12, 0.85, { c: YELLOW });
-    }
-  };
+  /* ---------- and when somebody has ---------- */
 
-  SKITS['am-back'] = {
-    d: 1.5,
-    air: false,
-    noise: [],
-    say: { en: ['', ''], pl: ['', ''] },
-    inside(f, u) {
-      const s = free(f),
-        k = seg(u, 0, 0.5);
-      f.room();
-      if (HEAVY[f.id]) f.me('glad', { y: 130 * (1 - over(k)), ...(k >= 1 ? plop(u - 0.5, 0.22) : {}), free: k < 1 && f.id !== 'glasses' });
-      else f.me('glad', { x: s * 170 * (1 - ease(k)) ** 1.5, rot: s * -0.2 * jelly(u - 0.35, 12, 4), y: -6 * abs(sin(u * 13)) * (1 - k), ...(k >= 1 ? plop(u - 0.5, 0.16) : {}), free: k < 1 });
-      f.shout(pl() ? 'JESTEM!' : 'I’M HOME!', CX, 22, 13, u - 0.45, 0.95, { c: GREEN });
-    }
-  };
-
-  // Somebody small has a look who is knocking.
-  SKITS['am-nobody'] = {
-    d: 2.4,
-    air: false,
-    noise: [],
-    say: { en: ['Nobody at home.', 'Except for one.'], pl: ['Nikogo nie ma w domu.', 'No, prawie nikogo.'] },
-    inside(f, u) {
-      f.room();
-      const x = clamp(f.X === undefined ? 84 : f.X, 24, 144),
-        up = over(seg(u, 0.35, 0.6)) * (1 - ease(seg(u, 1.95, 2.2))),
-        n = u < 0.9 ? 0 : u < 1.3 ? 1 : 2;
-      f.pic('mouse-peek-' + n, x, H + 34 - 38 * up, { sx: 2.5, sy: 2.5, rot: 0.08 * sin(u * 5) });
-      if (up > 0.5) f.bit('ask', x + 24, 78, 17 * min(1, up), [1.9, 1.5, 0.5], 1, { rot: 0.12 * sin(u * 6) });
-    }
-  };
-
-  SKITS['am-idle'] = {
-    d: 1e9,
-    air: false,
-    noise: [],
-    say: { en: ['', ''], pl: ['', ''] },
-    inside(f) {
-      f.room();
-      f.me('rest', { sy: 1 + 0.012 * swing(f, 2) });
-    }
-  };
-
-  /* ---------- what anybody does ---------- */
-
+  // Sailors do it with a lot of foam.
   scene('am-brush', {
-    d: 3.9,
+    lead: 3,
+    first: [[0.1, 'pop', 1, 0.6], [0.5, 'scrub', 0, 0.5], [1.0, 'scrub', 1, 0.5]],
+    d: 4.1,
     noise: [[0, 'scrub', 0], [0.55, 'scrub', 1], [1.05, 'scrub', 0], [1.2, 'bubble', 1], [1.45, 'squish'], [1.6, 'gargle', 0, 0.6], [2.62, 'pop', 0], [2.66, 'spit', 0, 0.7], [2.95, 'twinkle'], [3.2, 'giggle', 0, 0.7]],
-    say: { en: ['Up, down, and round the back.', 'There is no such thing as too much toothpaste.'], pl: ['Góra, dół, szuru-buru!', 'Za dużo pasty? Nie ma czegoś takiego.'] },
+    say: { en: ['High seas!', 'The commander is only brushing his teeth.'], pl: ['Sztorm!', 'A komandor tylko myje zęby.'] },
     loop(f, u) {
       const b = swing(f, 0.5),
-        k = 0.7 + 0.35 * min(1, (u % 8) / 5);
+        k = 0.7 + 0.35 * min(1, u / 1.5);
       f.room();
       f.me('rest', {
         rot: 0.022 * b,
@@ -266,19 +247,18 @@
     return [clamp(f.b.face[0] + s * 44, 26, W - 26), min(f.b.face[1] + 36, 98), s];
   };
   scene('am-pancake', {
-    d: 4.5,
+    lead: 4,
+    first: [[0.05, 'pop', 2, 0.5], [0.9, 'flip', 1, 0.7]],
+    d: 4.6,
     noise: [[0, 'flip', 0], [0.05, 'whizz', 0, 0.6], [0.42, 'splat', 0, 0.5], [0.9, 'gasp', 0, 0.5], [1.42, 'flip', 1], [1.44, 'squish'], [2.3, 'munch'], [2.62, 'munch'], [2.94, 'munch'], [3.26, 'gulp'], [3.7, 'burp', 0]],
     say: { en: ['What goes up …', '… is breakfast.'], pl: ['Naleśnik do góry …', '… a potem prosto na nos.'] },
-    base(f) {
-      // some people cannot even make breakfast without dancing
-      return f.id === 'gramophone' ? { x: 9 * swing(f, 3), rot: 0.05 * swing(f, 1.5), y: -3 * abs(swing(f, 1)) } : { rot: 0.02 * swing(f, 2), sy: 1 + 0.015 * swing(f, 1) };
-    },
     loop(f) {
       const [X, Y, s] = panAt(f),
         k = beat(f, 2),
         dip = 4 * exp(-k * 9) - 3 * exp(-(1 - k) * 14);
       f.room();
-      f.me('rest', this.base(f));
+      // some people cannot even make breakfast without dancing
+      f.me('rest', { x: 7 * swing(f, 2), rot: 0.045 * swing(f, 1), y: -3 * abs(swing(f, 1)) });
       flip(f, X, Y + dip, k, s, 62);
       f.pic('pan', X, Y + dip, { sx: -s, sy: 1, rot: s * 0.1 * exp(-(1 - k) * 12) });
     },
@@ -310,27 +290,25 @@
     }
   });
 
+  // It stands on the sill, and it wants to join in.
   scene('am-toast', {
-    d: 3.8,
+    lead: 4,
+    first: [[0.05, 'clank', 0, 0.4], [1.45, 'toast', 0, 0.7]],
+    d: 4,
     noise: (f) => [[0, 'toast'], ...[0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5].map((t, i) => [t, i % 2 ? 'boing' : 'toast', i % 2 ? (i >> 1) % 4 : 0, 0.55]), [1.8, 'clank'], [2.0, 'pop', 3], [2.45, 'munch'], [2.75, 'munch'], [3.1, 'giggle', 0]],
-    say: { en: ['Ping! Ping! Ping!', 'It only has the one setting.'], pl: ['Pyk! Pyk! Pyk!', 'Ten toster nie umie powoli.'] },
-    // (it stands on the sill)
+    say: { en: ['Ping!', 'The toaster would like to join in.'], pl: ['Pyk!', 'Toster też chce grać.'] },
     at: (f) => (free(f) > 0 ? 136 : 32),
     loop(f) {
       const X = this.at(f),
-        k = beat(f, 6),
+        k = beat(f, 4),
         s = free(f),
         shake = k < 0.72 ? k : 0,
         c = f.b.face,
         [mx, my] = mouth(c),
         q = seg(k, 0.74, 0.92);
       f.room();
-      f.me(k > 0.9 || k < 0.35 ? 'glad' : 'rest', {
-        rot: 0.02 * swing(f, 1),
-        wear: () => {
-          // what is left of the last one
-          if (k < 0.4) f.pic('toast', mx + s * 3, my + 2, { sx: 0.95 * (1 - floor(k * 10) * 0.22), sy: 0.95 * (1 - floor(k * 10) * 0.22) });
-        }
+      f.me(k > 0.9 ? 'glad' : 'rest', {
+        rot: 0.02 * swing(f, 1)
       });
       if (q > 0) f.pic('toast', lerp(X, mx + s * 3, q), lerp(92, my + 2, q) - 52 * hill(q), { rot: -s * q * TAU, sx: 1.05, sy: 1.05 });
       f.pic(k > 0.73 && k < 0.98 ? 'toaster-up' : 'toaster', X + 1.3 * shake * sin(f.now * 60), H - 3 - 6 * hill(seg(k, 0.73, 0.86)), { sx: 1.5, sy: 1.5 * (1 - 0.1 * shake), rot: 0.05 * shake * sin(f.now * 47) });
@@ -368,110 +346,22 @@
     }
   });
 
-  // Every hat there is.
-  scene('am-hats', {
-    d: 4.4,
-    noise: [...[0, 1, 2, 3, 4, 5, 6].map((i) => [0.1 + i * 0.2, 'pop', i % 6, 0.8]), [1.5, 'creak', 0], [1.75, 'cluck', 0], [2.0, 'creak', 1], [2.6, 'boing', 0], [2.65, 'crash', 0, 0.6], [2.7, 'cluck', 2], [3.3, 'thud', 0, 0.6], [3.5, 'giggle', 1]],
-    say: { en: ['A little too much?', 'The hen does not think so.'], pl: ['Nie za dużo?', 'Kura uważa, że w sam raz.'] },
-    loop(f) {
-      const n = turn(f, 4),
-        k = beat(f, 4),
-        drop = seg(k, 0, 0.12),
-        off = seg(k, 0.88, 1),
-        s = free(f);
-      f.room();
-      f.me(k > 0.14 && k < 0.6 ? 'glad' : 'rest', {
-        ...(k > 0.12 ? plop((k - 0.12) * 2, 0.14) : {}),
-        rot: 0.025 * swing(f, 1),
-        wear: (c) => hat(f, HATS[((n % 7) + 7) % 7], c, { y: -70 * (1 - drop * drop) - 46 * hill(off * 0.6), x: s * 120 * off, rot: s * off * 4 + (drop < 1 ? 0.3 : 0.05 * swing(f, 1)) })
-      });
-    },
-    oops(f, a) {
-      const n = min(7, floor((a - 0.02) / 0.2) + 1),
-        burst = a - 2.6,
-        // seven hats are heavy
-        down = 6.4 * min(n, a / 0.2) * (1 - over(seg(a, 2.6, 2.8))),
-        b = f.body('wow');
-      f.room();
-      f.me(a < 2.6 ? 'wow' : 'glad', {
-        y: down,
-        sx: 1 + 0.004 * down,
-        sy: 1 - 0.0035 * down,
-        ...(burst > 0.15 ? plop(burst - 0.15, 0.3) : {}),
-        free: f.id !== 'glasses' && down > 20,
-        wear: ([x, y, r]) => {
-          if (burst > 0) return void (burst > 0.7 && hat(f, 'hat-hen-' + (burst < 1 ? 1 : 0), [x, y, r], { y: -50 * (1 - seg(burst, 0.7, 0.9)), sy: 1 + 0.15 * jelly(burst - 0.9, 18, 5) }));
-          let Y = 0;
-          const lean = 0.9 * sin(a * 4.2) * seg(a, 0.6, 2.4);
-          for (let i = 0; i < n; i++) {
-            const q = seg(a, 0.02 + i * 0.2 - 0.1, 0.02 + i * 0.2 + 0.1);
-            hat(f, HATS[i], [x, y, r], { x: lean * i * i * 0.42, y: Y - 50 * (1 - q * q), rot: lean * 0.05 * i });
-            Y -= [9, 9, 15, 14, 14, 12, 12][i] * (r / 10.8);
-          }
-          if (a > 1.55) hat(f, 'hat-hen-0', [x, y, r], { x: lean * 21, y: Y - 40 * (1 - seg(a, 1.55, 1.75)), rot: lean * 0.3 });
-        }
-      });
-      if (burst > 0) f.bits(7, burst, b.face[0], b.face[1], 150, (i, X, Y, rot) => f.pic(HATS[i], X, Y, { rot }));
-      f.shout(pl() ? 'JESZCZE!' : 'MORE!', CX, 104, 16, a - 0.7, 0.8, { c: PINK });
-      f.shout(pl() ? 'BUCH!' : 'BOING!', CX, 40, 26, burst, 0.8, { c: RED });
-    }
-  });
-
-  // A nest is a nest.
-  scene('am-hen', {
-    d: 4.2,
-    noise: [[0, 'cluck', 1], [0.35, 'cluck', 0], [0.75, 'cluck', 2], [1.25, 'pop', 2], [1.6, 'gasp'], [2.3, 'slide', 1, 0.7], [2.75, 'squish', 0, 0.9], [2.9, 'cluck', 1], [3.3, 'giggle', 0]],
-    say: { en: ['She has moved in.', 'The rent is one egg a day.'], pl: ['Wprowadziła się.', 'Za czynsz płaci jajkiem.'] },
-    loop(f) {
-      const k = swing(f, 2);
-      f.room();
-      f.me('rest', { rot: 0.03 * swing(f, 1), wear: (c) => hat(f, 'hat-hen-0', c, { rot: -0.06 * k, x: k, sy: 1 + 0.04 * swing(f, 0.5) }) });
-    },
-    oops(f, a) {
-      const s = free(f),
-        up = hill(seg(a, 0.7, 1.3)) * 16,
-        roll = seg(a, 1.9, 2.35),
-        fall = seg(a, 2.35, 2.75),
-        c = f.body('wow').face;
-      f.room();
-      f.me(a < 0.9 ? 'rest' : a < 3.2 ? 'wow' : 'glad', {
-        rot: a > 2.75 ? 0 : 0.05 * sin(a * 9),
-        wear: ([x, y, r]) => {
-          const k = r / 10.8,
-            top = y - r * 1.02;
-          if (a > 1.2 && a < 2.35) f.pic('egg', x + s * roll * 15, top + 2 + roll * roll * 6, { sx: 1.7 * k, sy: 1.7 * k, rot: s * roll * 3 });
-          hat(f, a > 0.68 && a < 1.7 ? 'hat-hen-1' : 'hat-hen-0', [x, y, r], { y: -up - (a > 1.2 && a < 2.1 ? 9 : 0), sx: 1 + 0.05 * sin(a * 40) * (a < 0.7 ? 1 : 0) });
-        }
-      });
-      if (fall > 0 && fall < 1) f.pic('egg', c[0] + s * (15 + 14 * fall), lerp(c[1] - 6, 114, fall * fall), { sx: 1.7, sy: 1.7, rot: s * (3 + fall * 8) });
-      if (fall >= 1) {
-        // sunny side up
-        const z = over(seg(a, 2.75, 2.95)),
-          X = c[0] + s * 29;
-        f.g.blot(X, 113, 15 * z, 4.4 * z, mix(f.tint, [1.5, 1.5, 1.45], 0.7), 1);
-        f.bit('dent', X, 111, 9 * z, [1.9, 1.15, 0.2], 1);
-      }
-      f.shout(pl() ? 'KO KO…' : 'CLUCK…', c[0] + s * 44, 30, 13, a, 0.65, { c: YELLOW });
-      f.shout(pl() ? 'JAJKO!' : 'EGG!', c[0] + s * 44, 28, 20, a - 1.25, 0.85, { c: RED });
-    }
-  });
-
-  /* ---------- and what only one of them does ---------- */
-
   // The alarm clock was up first.
   scene('am-alarm', {
+    stays: true,
+    lead: 1,
+    first: [[0.05, 'tick', 0, 1], [0.3, 'tock', 0, 1]],
     d: 4.5,
     noise: [[0, 'whoosh', 0, 0.8], [0.26, 'whack', 0], [0.5, 'squeak', 3, 0.7], [0.85, 'whoosh', 0, 0.8], [1.12, 'whack', 1], [1.15, 'puffs'], [1.62, 'boing', 1], [1.75, 'alarm'], [2.6, 'alarm'], [3.55, 'pop', 2], [3.75, 'yawn', 0, 0.8]],
-    say: { en: ['Drrring!', 'The alarm clock was up first. It always is.'], pl: ['Drrryń!', 'Budzik wstał pierwszy. Jak zawsze.'] },
+    say: { en: ['Drrring!', 'It has been waiting for this all night.'], pl: ['Drrryń!', 'Budzik czekał na to całą noc.'] },
     clock(f, x, y, s, rot, ring) {
-      f.pic('alarm-' + ((ring ? floor(f.now * 24) : turn(f, 1)) & 1), x, y, { sx: s, sy: s, rot: rot || 0 });
+      f.pic('alarm-' + (ring ? floor(f.now * 24) & 1 : 0), x, y, { sx: s, sy: s, rot: rot || 0 });
     },
     loop(f) {
-      const k = beat(f, 1),
-        n = turn(f, 1);
+      // it is about to go off
       f.room();
-      f.me('rest', { rot: 0.01 * swing(f, 1) });
-      this.clock(f, 71 + 11 * [0, 1, 0, -1][n & 3] + 11 * ([1, -1, -1, 1][n & 3] * ease(k)), 73 - 9 * hill(k), 1.05 * (1 + 0.06 * hill(k)), 0.13 * swing(f, 1));
+      f.me('rest');
+      this.clock(f, 71 + 0.7 * sin(f.now * 70), 73 - 2 * abs(sin(f.now * 24)), 1.05, 0.06 * sin(f.now * 50));
     },
     oops(f, a) {
       const ring = a > 1.7 && a < 3.5,
@@ -506,6 +396,7 @@
 
   // Home from the night shift, both of them.
   scene('am-moon', {
+    stays: true,
     d: 4,
     noise: [[0, 'gasp', 0, 0.7], [0.3, 'pfft', 0, 0.4], [1.5, 'yawn', 0], [2.6, 'yawn', 1, 0.7], [3.3, 'snooze', 0, 0.7]],
     say: { en: ['Shhh.', 'They have both been up all night.'], pl: ['Ćśśś!', 'Oboje pracowali całą noc.'] },
@@ -526,39 +417,28 @@
       this.moon(f, a < 1.4 ? 'wide' : a < 2.4 ? 'yawn' : a < 2.9 ? 'wink' : 'sleep', 1 + 0.1 * jelly(a, 18, 4) + (a > 1.4 && a < 2.4 ? 0.05 * hill(a - 1.4) : 0), -0.16 * seg(a, 2.6, 3.4));
       f.me(a < 1.4 ? 'wow' : a < 2.5 ? 'glad' : 'rest', { rot: a < 1.4 ? 0.04 * sin(a * 20) : 0.03 * seg(a, 2.6, 3.4) });
       f.shout(pl() ? 'ĆŚŚŚ!' : 'SHHH!', 92, 24, 22, a - 0.28, 1.1, { c: BLUE });
-      if (a > 2.9) zeds(f, 52, 50, 3);
+      if (a > 2.9) zeds(f, 52, 50, 3), zeds(f, 122, 46, 2);
     }
   });
 
   // The fourth cup.
   scene('am-coffee', {
+    lead: 3,
+    first: [[0.05, 'slurp', 0, 0.6], [1.0, 'slurp', 1, 0.6]],
     d: 5,
     noise: [[0, 'slurp', 0], [0.5, 'gulp'], [0.75, 'boing', 1], [0.95, 'ratchet'], [1.15, 'ding'], [1.35, 'ratchet'], [1.55, 'paper', 0], [1.75, 'ratchet'], [1.95, 'ding'], [2.15, 'ratchet'], [2.35, 'paper', 1], [2.55, 'ding'], [2.7, 'ratchet'], [3.3, 'slide', 1], [3.65, 'thud'], [3.7, 'ding', 0, 0.8], [4.1, 'snooze', 0]],
-    say: { en: ['The fourth cup.', 'Chapters nine to thirty-one, all before breakfast.'], pl: ['Czwarta kawa.', 'Rozdziały od dziewiątego do trzydziestego. Jeszcze przed śniadaniem.'] },
+    say: { en: ['The fourth cup.', 'Chapters nine to thirty-one, all before breakfast.'], pl: ['Czwarta kawa.', 'Rozdziały od dziewiątego do trzydziestego. I to przed śniadaniem.'] },
     loop(f) {
-      const k = beat(f, 8),
-        sip = k < 0.3,
-        jit = k > 0.32 && k < 0.62 ? 1 : 0;
+      // two sips so far
+      const q = abs(sin(PI * beat(f, 3)  * 2)) ** 0.7;
       f.room();
-      f.me(jit ? 'wow' : 'rest', {
-        x: jit * 1.2 * sin(f.now * 75),
-        rot: sip ? -0.07 * hill(k / 0.3) : 0,
-        wear: ([x, y, r]) => {
-          const q = sip ? hill(k / 0.3) : 0;
-          f.pic('mug', lerp(x + r * 2.2, x + r * 1.15, q), lerp(y + r * 2, y + r * 0.62, q), { rot: -0.85 * q, sx: 1.05, sy: 1.05 });
-        }
-      });
-      if (!sip) for (let i = 0; i < 3; i++) {
-        const q = (f.now * 0.6 + i / 3) % 1;
-        f.pic('puff-' + i, 100 + 4 * sin(q * 6 + i), 62 - 24 * q, { sx: 0.35 + 0.4 * q, sy: 0.35 + 0.4 * q, a: 0.5 * hill(q) });
-      }
+      f.me('rest', { rot: -0.06 * q, wear: ([x, y, r]) => f.pic('mug', lerp(x + r * 1.9, x + r * 1.15, q), lerp(y + r * 1.7, y + r * 0.62, q), { rot: -0.85 * q, sx: 1.05, sy: 1.05 }) });
     },
     oops(f, a) {
       const mad = a > 0.75 && a < 3.1,
         drink = hill(seg(a, 0, 0.7)),
         drop = seg(a, 3.35, 3.65);
       f.room({ x: mad ? 0.6 * sin(a * 90) : 0 });
-      if (mad) for (const s of [-1, 1]) f.me('wow', { x: s * 6 * sin(a * 37), a: 0.35, free: true });
       f.me(a < 0.7 ? 'rest' : a < 3.35 ? 'wow' : 'rest', {
         x: mad ? 2.2 * sin(a * 88) : 0,
         y: mad ? -1.5 * abs(sin(a * 60)) : 0,
@@ -582,6 +462,8 @@
   // It rains indoors, so one dresses for it.
   const WRAPS = 10;
   scene('am-rain', {
+    lead: 3,
+    first: [[0.2, 'munch', 0, 0.5], [0.8, 'munch', 0, 0.5], [1.2, 'brr', 0, 0.5]],
     d: 4.7,
     noise: [...[...Array(WRAPS).keys()].map((i) => [0.08 + i * 0.2, i % 2 ? 'zip' : 'whoosh', i % 2, i % 2 ? 0.5 : 0.35]), [2.3, 'hum', 46, 0.5], [2.75, 'gasp', 0, 0.7], [3.05, 'sneeze', 0], [3.1, 'boing', 0], [3.6, 'giggle', 0]],
     say: { en: ['It is a bit fresh in here.', 'One more scarf, and one can go outside.'], pl: ['Trochę tu wieje.', 'Jeszcze jeden szalik i można wychodzić.'] },
@@ -598,18 +480,18 @@
       }
     },
     loop(f) {
-      const k = beat(f, 8),
-        n = floor(k * 5);
+      // breakfast, until the first drop goes down her neck
+      const k = beat(f, 3),
+        z = [1.15, 0.85, 0.6, 0][floor(k * 4)];
       f.room();
-      f.me(k * 5 - n < 0.3 ? 'glad' : 'rest', {
-        rot: 0.02 * swing(f, 2),
+      f.me(k > 0.75 ? 'wow' : 'rest', {
+        x: k > 0.75 ? 0.9 * sin(f.now * 70) : 0,
         wear: (c) => {
-          const [x, y] = mouth(c),
-            z = [1.15, 0.9, 0.66, 0.4, 0][n];
+          const [x, y] = mouth(c);
           if (z) f.pic('toast', x - 9, y + 5, { sx: z, sy: z, rot: 0.2 });
         }
       });
-      this.drops(f, 6);
+      this.drops(f, 5);
     },
     oops(f, a) {
       const n = min(WRAPS, floor((a - 0.02) / 0.2)),
@@ -639,14 +521,16 @@
 
   // Hats, and somebody they do not stay on.
   scene('am-ghost', {
+    lead: 4,
+    first: [[0.15, 'pop', 0, 0.7], [0.75, 'slide', 1, 0.5], [1.5, 'thud', 0, 0.4]],
     d: 4.6,
     noise: [[0.1, 'hum', 46, 0.6], [0.8, 'pop', 0], [0.95, 'pop', 1], [1.1, 'pop', 2], [1.25, 'pop', 3], [1.4, 'pop', 4], [1.6, 'tada'], [2.75, 'slide', 1, 0.7], [3.05, 'clank', 0, 0.7], [3.12, 'thud', 0, 0.6], [3.2, 'crash', 0, 0.4], [3.5, 'boo'], [3.9, 'giggle', 1]],
     say: { en: ['They will not stay on.', 'It is not the hats.'], pl: ['Żaden nie pasuje.', 'To nie wina kapeluszy.'] },
     // (it is all head, more or less)
     head: [69, 47, 12.5],
     loop(f) {
-      const k = beat(f, 6),
-        n = ((turn(f, 6) % 5) + 5) % 5,
+      const k = beat(f, 4),
+        n = 1,
         [x, y, r] = this.head,
         on = seg(k, 0, 0.1),
         through = seg(k, 0.34, 0.74),
@@ -684,13 +568,15 @@
 
   // One gargles before one plays.
   scene('am-gargle', {
+    lead: 4,
+    first: [[0.1, 'gulp', 0, 0.6], [0.55, 'gargle', 0, 0.7], [1.15, 'gargle', 2, 0.7]],
     d: 4.4,
     noise: [[0, 'gulp'], [0.25, 'gargle', 0], [0.75, 'gargle', 1, 0.8], [1.1, 'honk', 0], [1.15, 'splash'], [1.6, 'splash', 0, 0.7], [2.0, 'gargle', 2, 0.6], [2.7, 'squeak', 2], [3.0, 'pop', 0], [3.05, 'quack'], [3.5, 'quack', 0, 0.7], [3.7, 'giggle', 0]],
     say: { en: ['You forgot to swallow.', 'So that is where the duck was.'], pl: ['Najpierw się połyka, potem się gra.', 'A więc to tam była kaczka.'] },
     loop(f) {
-      const k = beat(f, 8),
+      const k = beat(f, 4),
         drink = k < 0.22,
-        gar = k > 0.26 && k < 0.8;
+        gar = k > 0.26 && k < 0.94;
       f.room();
       f.me(gar ? 'glad' : 'rest', {
         rot: drink ? -0.1 * hill(k / 0.22) : gar ? -0.13 + 0.02 * sin(f.now * 38) : 0,
@@ -707,7 +593,7 @@
       });
       if (gar)
         for (let i = 0; i < 3; i++) {
-          const q = (k - 0.26) * 3.4 - i * 0.5;
+          const q = (k - 0.26) * 2.2 - i * 0.4;
           if (q > 0 && q < 1) f.bit(i % 2 ? 'n2' : 'n1', 40 - 10 * q + 4 * sin(q * 6), 30 - 20 * q, 15, [0.6, 1.1, 1.7], min(1, (1 - q) * 3), { rot: 0.2 * sin(q * 5) });
         }
     },
@@ -739,8 +625,10 @@
 
   // This takes longer than the nocturne.
   scene('am-wig', {
-    d: 4.4,
-    noise: [[0, 'hair'], [0.9, 'hair', 0, 1], [1.7, 'creak', 0], [2.3, 'bang', 0, 0.5], [2.32, 'pop', 0], [2.4, 'poof'], [2.8, 'gasp'], [3.1, 'tweet', 1], [3.5, 'tweet', 3], [3.8, 'giggle', 0]],
+    lead: 3,
+    first: [[0.15, 'hair', 0, 0.7]],
+    d: 4.5,
+    noise: [[0, 'hair'], [0.9, 'hair', 0, 1], [2.3, 'flap', 0, 0.6], [2.9, 'gasp'], [3.2, 'tweet', 1], [3.6, 'tweet', 3], [3.9, 'giggle', 0]],
     say: { en: ['Just a little volume.', 'There is a robin in it now.'], pl: ['Tylko trochę objętości.', 'Teraz mieszka tam rudzik.'] },
     dryer(f, u, x, y) {
       f.pic('dryer', x + 1.2 * sin(u * 30), y + 0.8 * sin(u * 37), { sx: 1.1, sy: 1.1, rot: 0.12 * sin(u * 4) });
@@ -750,57 +638,45 @@
       }
     },
     loop(f) {
-      const k = beat(f, 10),
-        z = k < 0.86 ? lerp(0.5, 0.98, ease(k / 0.86)) : lerp(0.98, 0.5, over(seg(k, 0.86, 0.92)));
+      const z = lerp(0.62, 0.95, ease(beat(f, 3)));
       f.room();
-      f.me(k > 0.7 && k < 0.9 ? 'glad' : 'rest', {
+      f.me('rest', {
         rot: 0.02 * swing(f, 2),
         wear: ([x, y, r]) => f.pic('wig-0', x - 1, y - r * 0.92, { sx: z * (1 + 0.03 * sin(f.now * 21)), sy: z * (1 + 0.04 * sin(f.now * 17)), rot: -0.05 + 0.03 * sin(f.now * 13) })
       });
       const [x, y] = f.b.face;
-      if (k < 0.84) this.dryer(f, f.now, x + 32 + 5 * z, y - 10 - 5 * swing(f, 3));
-    },
-    big(f, a) {
-      const [x, y, r] = f.b.face,
-        z = lerp(0.95, 3.5, ease(seg(a, 0.15, 2.2)));
-      f.pic('wig-1', x - 1, y - r * 0.92, { sx: z * (1 + 0.02 * sin(a * 21)), sy: z * (1 + 0.03 * sin(a * 17)), rot: 0.04 * sin(a * 9) });
+      this.dryer(f, f.now, x + 32 + 5 * z, y - 10 - 5 * swing(f, 3));
     },
     oops(f, a) {
       const [x, y] = f.b.face,
-        pop = a - 2.3;
+        off = a - 2.1, // that will do
+        z = lerp(0.95, 1.4, ease(seg(a, 0.15, 2.1))) + 0.05 * jelly(off, 18, 4),
+        nest = a - 2.9;
       f.room();
-      f.me(a < 1 ? 'glad' : a < 3.2 ? 'wow' : 'glad', {
-        ...(pop > 0 ? plop(pop, 0.3) : { sy: 1 + 0.03 * sin(a * 30) }),
+      f.me(a < 1.2 ? 'glad' : a < 3.2 ? 'wow' : 'glad', {
+        sy: off < 0 ? 1 + 0.02 * sin(a * 30) : 1,
+        rot: 0.02 * jelly(off, 12, 3),
         wear: ([X, Y, r]) => {
-          if (pop < 0) return;
-          const z = 0.62 + 0.1 * jelly(pop, 20, 5);
-          f.pic('wig-1', X - 1, Y - r * 0.92, { sx: z, sy: z, rot: 0.1 * jelly(pop, 13, 3) });
-          if (pop > 0.55) f.pic(pop % 0.5 < 0.25 ? 'robin-sing' : 'robin-sit', X, Y - r * 1.75 + 14 * (1 - over(seg(pop, 0.55, 0.75))), { sx: 1.1, sy: 1.1 });
+          const blow = off < 0 ? 1 : 0;
+          f.pic('wig-0', X - 1, Y - r * 0.92, { sx: z * (1 + 0.02 * blow * sin(a * 21)), sy: z * (1 + 0.03 * blow * sin(a * 17)), rot: 0.04 * sin(a * 9) * blow + 0.05 * jelly(off, 13, 3) });
+          // somebody has been looking for a place like this all winter
+          const top = Y - r * (0.86 + 1.32 * z),
+            u = seg(a, 2.2, 2.9);
+          if (nest > 0) f.pic(nest % 0.5 < 0.25 ? 'robin-sing' : 'robin-sit', X, top + 1.5 * abs(sin(nest * 9)) * (nest < 0.5 ? 1 : 0), { sx: 1.1, sy: 1.1 });
+          else if (u > 0) f.pic('robin-fly-' + (floor(a * 14) & 1), lerp(166, X, ease(u)), lerp(24, top, u) - 9 * hill(u), { sx: -1.2, sy: 1.2 });
         }
       });
-      if (pop < 0) {
-        this.big(f, a);
-        this.dryer(f, a * 1.5, min(150, x + 34 + 22 * a), y - 8);
-      } else {
-        f.bits(18, pop, CX, 40, 170, (i, X, Y, rot, s) => f.bit('disc', X, Y, 13 * s, QH.INKS[i % 6], 1 - seg(pop, 0.8, 1.2), { rot }));
-        f.poof(CX, 40, pop, 1.6);
-      }
+      if (off < 0) this.dryer(f, a * 1.5, min(150, x + 34 + 6 * a), y - 8);
       f.shout(pl() ? 'WIUUUU!' : 'WHIRRRR!', 118, 100, 16, a - 0.1, 0.9, { c: BLUE });
-      f.shout(pl() ? 'BUM!' : 'BANG!', CX, 50, 30, pop, 0.7, { c: PINK });
-    },
-    out(f, a) {
-      // it does not stay in the room
-      if (a > 1.3 && a < 2.3) {
-        f.tint = [1.05, 1.02, 1];
-        this.big(f, a);
-      }
     }
   });
 
   // Never through a straw.
   scene('am-milk', {
-    d: 4.6,
-    noise: [[0, 'slurp', 1], [0.4, 'bubble', 0], [0.75, 'bubble', 1], [1.05, 'bubble', 2], [1.35, 'pump', 1], [1.75, 'pump', 2], [2.0, 'boing', 0, 0.6], [2.75, 'pop', 0], [2.78, 'splash'], [3.1, 'thud'], [3.12, 'squish'], [3.6, 'burp', 0], [3.95, 'giggle', 0]],
+    lead: 3,
+    first: [[0.3, 'slurp', 0, 0.7], [0.95, 'bubble', 1, 0.5]],
+    d: 4.3,
+    noise: [[0, 'slurp', 1], [0.3, 'bubble', 0], [0.6, 'bubble', 1], [0.9, 'bubble', 2], [1.2, 'pump', 1], [1.6, 'pump', 2], [2.2, 'gasp', 0, 0.6], [2.55, 'pop', 0], [2.58, 'splash'], [2.62, 'squish'], [3.25, 'burp', 0], [3.6, 'giggle', 0]],
     say: { en: ['Never blow into the straw.', 'Breakfast is now also on the ceiling.'], pl: ['Nie dmucha się w słomkę!', 'Teraz śniadanie jest też na suficie.'] },
     glass(f, [x, y]) {
       f.pic('milk', x + 5, y + 25, { sx: 1.05, sy: 1.05, rot: -0.06 });
@@ -813,120 +689,126 @@
       fizz(f, 6, c[0] + 7, c[1] + 6, 10, 34, 4, [1.35, 1.3, 1.25]);
     },
     oops(f, a) {
-      const blow = seg(a, 0.2, 2.0),
-        up = ease(seg(a, 1.5, 2.5)) * (1 - seg(a, 2.75, 3.08) ** 2),
-        R = 4 + 40 * blow * blow,
-        y = -26 * up,
+      const blow = seg(a, 0.1, 2.0),
+        R = 4 + 42 * blow * blow,
         [mx, my] = mouth(f.b.face),
-        off = a - 2.75;
+        off = a - 2.55;
       f.room();
-      f.me(a < 1.4 ? 'rest' : off < 0.6 ? 'wow' : 'glad', {
-        y,
-        rot: 0.05 * sin(a * 7) * up,
-        ...(a > 3.08 ? plop(a - 3.08, 0.36) : {}),
-        free: up > 0.2,
+      f.me(a < 1.4 ? 'rest' : off < 0.55 ? 'wow' : 'glad', {
+        ...(off > 0 ? plop(off, 0.2) : {}),
         wear: (c) => {
           const m = mouth(c);
           if (off < 0) this.glass(f, m);
           else f.pic('foam-0', m[0], m[1] - 2, { sx: 0.95, sy: 0.6 });
         }
       });
-      if (off < 0 && a > 0.2) bubble(f, mx + 6 + 10 * blow, my + 2 + y - R * 0.55, R, 1, [1.45, 1.4, 1.35]);
+      if (off < 0) bubble(f, mx + 6 + 10 * blow, my + 2 - R * 0.55, R * (1 + 0.03 * sin(a * 13) * blow), 1, [1.45, 1.4, 1.35]);
       if (off > 0) {
         f.bits(16, off, mx + 14, my - 34, 160, (i, X, Y, rot, s) => f.bit('dent', X, Y, 8 * s, [1.7, 1.68, 1.6], 1));
         const spots = [[30, 26, 1.1], [120, 18, 1.3], [142, 60, 0.9], [52, 12, 0.8]];
-        spots.forEach(([X, Y, s], i) => f.pic('splat-' + (i % 3), X, Y + 7 * off, { sx: s, sy: s * (1 + 0.1 * off), rot: i * 2, a: (1 - seg(a, 4.1, 4.6)) * min(1, off * 12), tint: mix(f.tint, [1.3, 1.28, 1.22], 0.6) }));
+        spots.forEach(([X, Y, s], i) => f.pic('splat-' + (i % 3), X, Y + 7 * off, { sx: s, sy: s * (1 + 0.1 * off), rot: i * 2, a: (1 - seg(a, 3.8, 4.25)) * min(1, off * 12), tint: mix(f.tint, [1.3, 1.28, 1.22], 0.6) }));
       }
       f.shout('BUL BUL BUL', 126, 96, 14, a - 0.4, 0.9, { c: BLUE });
       f.shout(pl() ? 'PLUM!' : 'POP!', CX, 34, 28, off, 0.7, { c: PINK });
-      f.shout(pl() ? 'BEEK!' : 'BURP!', 126, 40, 16, a - 3.6, 0.8, { c: GREEN });
+      f.shout(pl() ? 'BEEK!' : 'BURP!', 126, 40, 16, a - 3.25, 0.8, { c: GREEN });
     }
   });
 
   // And one, and two, and three.
   scene('am-gym', {
-    d: 4.3,
-    noise: [[0, 'creak', 0], [0.1, 'slide', 0], [0.9, 'boing', 0], [1.0, 'slide', 1], [1.3, 'clank'], [1.75, 'spin'], [2.0, 'whizz'], [2.9, 'thud'], [3.0, 'tada'], [3.2, 'sparkle']],
-    say: { en: ['And stretch …', 'He used to be a rubber band.'], pl: ['I rozciągamy się …', 'Kiedyś był gumką recepturką.'] },
+    lead: 4,
+    first: [[0.24, 'thud', 0, 0.4], [0.74, 'thud', 0, 0.4], [1.24, 'thud', 0, 0.4], [1.74, 'thud', 0, 0.5]],
+    d: 4.2,
+    noise: [[0.1, 'whoo', 0, 0.7], [0.3, 'spin'], [1.45, 'boing', 1, 0.6], [1.5, 'spin'], [2.62, 'thud'], [2.7, 'tada'], [2.8, 'sparkle', 0, 0.7], [3.2, 'giggle', 0, 0.6]],
+    say: { en: ['And one, and two …', 'He still believes the flat below is empty.'], pl: ['I raz, i dwa …', 'Przecież na dole nikt nie mieszka.'] },
     loop(f) {
-      const n = ((turn(f, 1) % 8) + 8) % 8,
+      const n = turn(f, 1) & 3,
         k = beat(f, 1);
       f.room();
-      if (n < 4) f.me(n % 2 ? 'glad' : 'wow', { y: -13 * hill(k), sx: 1 + 0.1 * hill(k), sy: 1 + 0.05 * hill(k) - 0.12 * exp(-k * 9), way: n % 2 ? -1 : 1 });
-      else f.me(n % 2 ? 'rest' : 'glad', { sy: n % 2 ? lerp(0.72, 1, ease(k)) : lerp(1, 0.72, ease(k)), sx: n % 2 ? lerp(1.18, 1, ease(k)) : lerp(1, 1.18, ease(k)) });
-      if (n >= 4 || n % 2 === 0) f.shout(String((n % 4) + 1), 34, 28, 17, k * 0.5, 0.42, { c: [YELLOW, GREEN, BLUE, PINK][n % 4] });
+      f.me(n & 1 ? 'glad' : 'wow', { y: -12 * hill(k), sy: 1 + 0.03 * hill(k) - 0.07 * exp(-k * 10), way: n & 1 ? -1 : 1 });
+      f.shout(String(n + 1), 36, 30, 19, k * 0.5, 0.45, { c: [YELLOW, GREEN, BLUE, PINK][n] });
     },
     oops(f, a) {
-      const b = f.b;
+      // cartwheels: over to the poster, and back again
+      const k = a < 1.45 ? seg(a, 0.2, 1.4) : seg(a, 1.45, 2.6),
+        way = a < 1.45 ? 1 : -1;
       f.room();
-      if (a < 0.9) {
-        const k = over(seg(a, 0.08, 0.4)) * (1 + 0.05 * sin(a * 26));
-        f.me('wow', { sx: lerp(1, 2.5, k), sy: lerp(1, 0.42, k), free: true });
-      } else if (a < 1.75) {
-        const k = over(seg(a, 0.9, 1.25)) * (1 + 0.04 * sin(a * 26));
-        f.me('wow', { sx: lerp(2.5, 0.5, k), sy: lerp(0.42, 1.26, k), free: true });
-      } else if (a < 2.9) {
-        // three cartwheels, there and back
-        const k = seg(a, 1.75, 2.9);
-        f.who(f.id, floor(a * 9) % 2 ? 'glad' : 'wow', { on: 'mid', x: 44 * sin(k * TAU), y: -4 - 10 * abs(sin(k * PI * 3)), rot: k * TAU * 3 });
-      } else {
-        f.me('glad', { ...plop(a - 2.9, 0.34) });
-        f.shout('TA-DAM!', CX, 24, 22, a - 3.0, 1.2, { c: YELLOW });
-        const q = a - 3;
-        if (q > 0 && q < 0.8) for (let i = 0; i < 10; i++) f.bit('star5', b.mid[0] + cos(i * 0.63) * (20 + 80 * q), 58 + sin(i * 0.63) * (20 + 60 * q), 13 * (1 - q), QH.INKS[i % 6], 1, { rot: q * 5 + i });
+      if (a < 0.2) f.me('rest', { sy: 1 - 0.12 * hill(a / 0.4) });
+      else if (a < 2.6) f.who(f.id, floor(a * 7) & 1 ? 'glad' : 'wow', { on: 'mid', x: 30 * (way > 0 ? ease(k) : 1 - ease(k)), y: 3 - 9 * abs(sin(k * TAU)), rot: way * k * TAU });
+      else {
+        const q = a - 2.7;
+        f.me('glad', plop(a - 2.6, 0.24));
+        f.shout('TA-DAM!', CX, 24, 22, q, 1.2, { c: YELLOW });
+        if (q > 0 && q < 0.8) for (let i = 0; i < 10; i++) f.bit('star5', f.b.mid[0] + cos(i * 0.63) * (20 + 80 * q), 58 + sin(i * 0.63) * (20 + 60 * q), 13 * (1 - q), QH.INKS[i % 6], 1, { rot: q * 5 + i });
       }
-      f.shout(pl() ? 'I WSZERZ!' : 'AND WIDE!', CX, 30, 15, a - 0.15, 0.7, { c: GREEN });
-      f.shout(pl() ? 'I WZWYŻ!' : 'AND TALL!', 126, 84, 15, a - 1.0, 0.7, { c: BLUE });
+      f.shout(pl() ? 'I HOP!' : 'AND HUP!', 124, 30, 17, a - 0.15, 0.8, { c: GREEN });
     }
   });
 
-  // Before the knitting.
-  scene('am-lift', {
-    d: 5,
-    noise: [[0, 'lift'], [0.55, 'spin'], [1.0, 'spin'], [1.6, 'whizz'], [2.0, 'whistle'], [2.85, 'slide', 1, 0.7], [3.0, 'bang', 0, 0.9], [3.03, 'crash', 0, 0.8], [3.1, 'whump'], [3.6, 'gasp', 0, 0.6], [3.9, 'giggle', 1]],
-    cues: [[3.0, (f) => {
-      const { play, stage } = f.game;
-      play.shake(9);
-      for (const w of stage.order) w.lag += 3 * (w.q.row > f.w.q.row ? 1 : -1);
-    }]],
-    say: { en: ['One hundred kilos.', 'And then a row of knitting.'], pl: ['Sto kilo.', 'A potem rządek na drutach.'] },
-    loop(f) {
-      const k = beat(f, 4),
-        up = k < 0.32 ? over(k / 0.32) : k < 0.62 ? 1 : 1 - ease(seg(k, 0.62, 0.86)),
-        t = up > 0.9 ? 0.8 * sin(f.now * 40) : 0;
-      f.room();
-      f.me(up > 0.6 ? 'glad' : 'rest', { rot: 0.05 * swing(f, 2), sy: 1 - 0.05 * (1 - up) });
-      f.pic('barbell', 98 + t * 0.4, lerp(82, 17, up), { rot: 0.025 * sin(f.now * 7) + 0.004 * t, sx: 0.95, sy: 0.95 });
+  // Hers is not the only claw in it.
+  const WOOL = [1.15, 0.3, 0.26];
+  scene('am-wool', {
+    d: 6.2,
+    noise: [[0, 'slide', 0, 0.5], [0.35, 'meow', 1, 0.8], [0.6, 'patter'], [1.3, 'boing', 0, 0.5], [1.4, 'skid', 0, 0.6], [1.7, 'patter'], [2.45, 'boing', 2, 0.6], [2.55, 'spin'], [2.7, 'meow', 2, 0.8], [3.3, 'spin', 0, 0.8], [3.95, 'thud', 0, 0.6], [4.3, 'meow', 0], [4.7, 'giggle', 1, 0.8], [5.3, 'purr']],
+    say: { en: ['A scarf with a cat in it.', 'Or the other way round.'], pl: ['Szalik z kotem.', 'Albo kot z szalikiem.'] },
+    loop() {},
+    // the ball: where it is, and where it has been
+    ball: (a) => (a < 1.3 ? [lerp(178, 34, ease(a / 1.3) * 0.5 + (a / 1.3) * 0.5), 110] : [lerp(34, 92, ease(seg(a, 1.3, 2.5))), 110 - 20 * hill(seg(a, 1.3, 1.7))]),
+    wrapped(f, x, y, n, sx) {
+      // round and round her, from the bottom up
+      for (let i = 0; i < n; i++) {
+        const v = i / 11,
+          w = (13.5 - 4.5 * v) * abs(sx),
+          Y = y - 3 - 21 * v,
+          s = i & 1 ? 1 : -1;
+        f.g.line(x - w, Y + 1.6 * s, x, Y + 2.4, 2.6, mix(f.tint, WOOL, 0.75), 1, 0);
+        f.g.line(x, Y + 2.4, x + w, Y - 1.6 * s, 2.6, mix(f.tint, WOOL, 0.75), 1, 0);
+      }
     },
     oops(f, a) {
-      f.room({ y: 4 * jelly(a - 3.0, 36, 5) });
-      const up = a > 1.6 && a < 3;
-      f.me(a < 0.5 ? 'rest' : a < 2.6 ? 'glad' : a < 3.7 ? 'wow' : 'glad', { rot: 0.05 * sin(a * 6), x: a > 2.7 ? 12 * ease(seg(a, 2.7, 2.95)) * (1 - seg(a, 3.6, 4)) : 0, y: 3 * jelly(a - 3, 30, 5) });
-      if (a < 0.5) f.pic('barbell', 98, lerp(82, 15, over(a / 0.45)), { sx: 0.95, sy: 0.95 });
-      else if (a < 1.6) {
-        // on one finger
-        const w = 18 * (a - 0.5) ** 1.4,
-          c = cos(w);
-        f.pic('barbell', 98, 14, { sx: 0.95 * (abs(c) < 0.12 ? 0.12 : c), sy: 0.95, rot: 0.06 * sin(a * 9) });
-      } else if (up) {
-        const q = a - 1.6;
-        if (q < 0.4) f.pic('barbell', 98, 14 - 340 * q, { rot: q * 14 });
-        else if (a > 2.86) f.pic('barbell', 48, lerp(-40, 96, seg(a, 2.86, 3) ** 1.5), { rot: 0.35 });
+      const [bx, by] = this.ball(a),
+        catch_ = a > 2.5,
+        spin = seg(a, 2.55, 3.9),
+        n = floor(spin * 12),
+        cx = 92;
+      f.room();
+      f.me(a < 0.45 ? 'rest' : a < 4.2 ? 'wow' : 'glad', { rot: 0.02 * sin(a * 1.4) + (a > 0.45 && a < 4 ? 0.03 * sin(a * 9) : 0) });
+      if (!catch_) {
+        // where the wool has been
+        const p = [[170, 116]];
+        for (let i = 1; i <= 14; i++) p.push(this.ball((a * i) / 14));
+        for (let i = 1; i < p.length; i++) f.g.line(p[i - 1][0], p[i - 1][1] + 4 - (i === 1 ? 4 : 0), p[i][0], p[i][1] + 4, 1.7, mix(f.tint, WOOL, 0.75), 1, 0);
+        const u = a - 0.4;
+        if (u > 0) {
+          const back = a > 1.62,
+            [tx] = this.ball(max(0, a - 0.34)),
+            x = tx + (back ? -20 : 20) * (a > 2.2 ? 1 - seg(a, 2.2, 2.5) : 1),
+            jump = a > 2.2 ? 14 * hill(seg(a, 2.2, 2.55)) : 0;
+          f.pic(a > 2.2 ? 'cat-pounce' : a > 1.34 && a < 1.62 ? 'cat-arch' : (floor(u * 9) & 1 ? 'cat-leap' : 'cat-walk-' + (floor(u * 18) % 6)), x, 114 - jump - 2 * abs(sin(u * 14)), { sx: back ? 0.95 : -0.95, sy: 0.95 });
+        }
+        f.pic('yarn', bx, by, { sx: 0.95, sy: 0.95, rot: (a < 1.3 ? -1 : 1) * a * 9 });
       } else {
-        f.pic('barbell', 48, 98, { rot: 0.35 - 0.05 * jelly(a - 3, 20, 4) });
-        f.poof(48, 104, a - 3, 1.3);
+        // whoever chases it, it catches
+        const c = spin < 1 ? cos(spin * TAU * 4) : 1,
+          sx = abs(c) < 0.2 ? 0.2 * (c < 0 ? -1 : 1) : c,
+          y = 115 - (spin < 1 ? 5 * abs(sin(spin * 26)) : 0),
+          s = spin < 1 ? { sx: 1, sy: 1 } : plop(a - 3.9, 0.3);
+        f.pic(spin < 1 ? 'cat-arch' : a < 4.25 ? 'cat-blink' : a < 5 ? 'cat-meow' : 'cat-happy', cx, y, { sx: 0.98 * sx * s.sx, sy: 0.98 * s.sy, rot: spin < 1 ? 0.12 * sin(a * 17) : 0 });
+        f.g.push();
+        this.wrapped(f, cx, y, n, sx * s.sx);
+        f.g.pop();
       }
-      if (a > 1.75 && a < 2.8) for (let i = 0; i < 2; i++) {
-        const q = (a - 1.8 - i * 0.4) / 0.6;
-        if (q > 0 && q < 1) f.bit('n1', 122 + 12 * q, 44 - 22 * q, 14, [1.6, 1.2, 0.5], min(1, (1 - q) * 3));
-      }
-      f.shout(pl() ? 'I HOP!' : 'HUP!', 40, 40, 19, a - 0.2, 0.7, { c: GREEN });
-      f.shout(pl() ? 'ŁUBUDU!' : 'KABOOM!', CX, 44, 28, a - 3.0, 1.0, { c: RED });
+      f.shout(pl() ? 'HOP!' : 'HEY!', 44, 40, 17, a - 0.5, 0.6, { c: YELLOW });
+      if (spin >= 1 && a < 5) f.bit('ask', cx + 24, 80, 17 * over(seg(a, 3.95, 4.15)), [1.9, 1.5, 0.5], 1, { rot: 0.12 * sin(a * 6) });
+      f.shout(pl() ? 'MIAU!' : 'MEOW!', 48, 64, 18, a - 4.3, 0.8, { c: PINK });
+      f.shout('HA HA HA!', 48, 34, 15, a - 4.75, 1, { c: GREEN });
     }
   });
 
   // Eleven all.
   scene('am-pillows', {
+    lead: 4,
+    first: [[0.05, 'whoosh', 0, 0.6], [0.98, 'whack', 0, 0.6], [1.05, 'giggle', 0, 0.5]],
     d: 4.4,
     noise: [...[0, 1, 2, 3, 4, 5].map((i) => [0.06 + i * 0.22, 'whack', i % 2, 0.8]), [0.3, 'giggle', 0, 0.6], [0.85, 'giggle', 1, 0.6], [1.5, 'whoosh'], [1.62, 'bang', 0, 0.5], [1.65, 'puffs'], [2.1, 'meow', 1], [2.6, 'sneeze', 1], [3.2, 'giggle', 0], [3.5, 'giggle', 1]],
     say: { en: ['Eleven all.', 'The pillows have resigned.'], pl: ['Jedenaście do jedenastu.', 'Poduszki się poddały.'] },
@@ -982,8 +864,10 @@
 
   // Fresh, and rather jolly.
   scene('am-shave', {
+    lead: 2,
+    first: [[0.1, 'scrub', 0, 0.5], [0.6, 'scrub', 1, 0.5]],
     d: 6,
-    noise: [[0, 'spray', 0], [0.3, 'spray', 1], [0.6, 'spray', 2], [0.95, 'hoho'], [1.15, 'jingle', 0], [1.5, 'pop', 1], [1.7, 'pop', 3], [1.9, 'pop', 5], [2.75, 'gasp'], [2.95, 'splash'], [3.2, 'glub'], [3.6, 'bubble', 0], [4.0, 'bubble', 2], [4.5, 'splash', 0, 0.8], [4.6, 'quack'], [5.1, 'giggle', 0]],
+    noise: [[0, 'spray', 0], [0.3, 'spray', 1], [0.6, 'spray', 2], [0.95, 'hoho'], [2.75, 'gasp'], [2.95, 'splash'], [3.2, 'glub'], [3.6, 'bubble', 0], [4.0, 'bubble', 2], [4.5, 'splash', 0, 0.8], [4.6, 'quack'], [5.1, 'giggle', 0]],
     say: { en: ['Ho ho ho!', 'He is only shaving.'], pl: ['Ho, ho, ho!', 'On się tylko goli.'] },
     rim: 79,
     // the man, and in front of him the bath
@@ -1010,11 +894,6 @@
         d = a < 4.5 ? 78 * ease(seg(a, 2.88, 3.12)) : 78 * (1 - over(seg(a, 4.5, 4.72))),
         ho = a > 0.95 && a < 2.6;
       f.room();
-      // out of the bath, one after the other
-      ['red', 'green', 'gold'].forEach((n, i) => {
-        const q = a - 1.5 - i * 0.2;
-        if (q > 0 && q < 1.3) f.pic('present-' + n, 92 + (i - 1) * 46 + (i - 1) * 24 * q, 82 - 150 * q + 160 * q * q, { rot: (i - 1) * q * 3 + 0.2, sx: 0.95, sy: 0.95 });
-      });
       this.tub(f, a < 0.9 ? 'wow' : ho ? 'glad' : 'rest', d + (ho ? -3 * abs(sin(a * 15)) : 0), (c) => {
         const [x, y] = mouth(c);
         if (a < 2.9) {
@@ -1041,6 +920,8 @@
 
   // Two hundred teeth, and all of them under water.
   scene('am-fish', {
+    lead: 3,
+    first: [[0.1, 'bubble', 0, 0.6], [0.5, 'scrub', 1, 0.5], [1.0, 'scrub', 0, 0.5]],
     d: 4.8,
     noise: [[0, 'scrub', 0], [0.5, 'scrub', 1], [1.0, 'bubble', 0], [1.3, 'pump', 0, 0.6], [1.7, 'pump', 2, 0.6], [2.1, 'glub'], [3.2, 'pop', 0], [3.45, 'squish'], [3.6, 'twinkle'], [4.0, 'giggle', 0, 0.7]],
     say: { en: ['Two hundred teeth.', 'It takes them until noon.'], pl: ['Dwieście zębów.', 'Do południa zdążą.'] },
@@ -1083,44 +964,36 @@
 
   // Again! Again!
   scene('am-baby', {
-    d: 5,
-    noise: [[0, 'giggle', 1, 0.8], [0.3, 'creak', 0, 0.7], [0.75, 'creak', 1, 0.7], [1.2, 'creak', 0], [1.6, 'whoosh'], [1.75, 'giggle', 1], [2.0, 'whizz'], [2.3, 'giggle', 0], [3.0, 'thud'], [3.05, 'squeak', 1], [3.4, 'giggle', 1], [4.0, 'giggle', 0]],
+    d: 5.6,
+    noise: [[0, 'squeak', 1, 0.6], [0.45, 'giggle', 1, 0.8], [0.6, 'creak', 0, 0.7], [1.0, 'creak', 1, 0.8], [1.42, 'creak', 0], [1.47, 'whizz', 0, 0.6], [1.85, 'creak', 1], [1.89, 'whizz', 0, 0.6], [2.0, 'squeak', 0], [2.3, 'boing', 1, 0.7], [2.45, 'quack', 0, 0.8], [2.9, 'boing', 2, 0.5], [3.4, 'thud', 0, 0.7], [3.75, 'giggle', 1], [4.3, 'giggle', 0]],
     say: { en: ['Again!', 'She has been awake since five.'], pl: ['Jeszcze raz!', 'Nie śpi od piątej rano.'] },
-    loop(f) {
-      const s = swing(f, 2);
-      f.room();
-      f.me(abs(s) > 0.8 ? 'glad' : 'rest', { rot: 0.13 * s, y: -2 * abs(s) });
-      // she has company
-      const k = beat(f, 2);
-      f.pic('toy-teddy-' + (turn(f, 1) & 1), 34, 114 - 9 * hill(k), { sx: 1.25, sy: 1.25, rot: 0.1 * swing(f, 2) });
-      f.pic('toy-duck', 140, 116 - 9 * hill((k + 0.5) % 1), { sx: -1.2, sy: 1.2 });
-    },
+    loop() {},
     oops(f, a) {
-      const b = f.b,
-        spin = seg(a, 1.6, 2.95),
-        rock = a < 1.6 ? lerp(0.15, 0.75, a / 1.6) * sin(a * 7.5) : 0;
+      // the harder she rocks, the less stays in there with her
+      const v = lerp(0.1, 0.5, seg(a, 0.35, 1.9)) * (1 - ease(seg(a, 2.9, 3.4))),
+        rock = a < 0.3 ? 0 : v * sin(a * 7.5),
+        toy = (n, t0, x0, x1, high, s, last) => {
+          const u = a - t0;
+          if (u < 0) return;
+          const k = min(1, u / 0.62),
+            hop = u > 0.62 ? abs(sin((u - 0.62) * 9)) * 16 * exp(-(u - 0.62) * 3.4) : 0;
+          f.pic(n, lerp(x0, x1, k) + (last ? 9 * (1 - exp(-max(0, u - 0.62) * 2)) : 0), lerp(76, 114, k * k) - high * hill(k) - hop, { rot: (x1 > x0 ? 1 : -1) * TAU * k, sx: s, sy: s });
+        };
       f.room();
-      const fly = (n, i, s) => {
-        const w = i * 2.1 + (a < 1.6 ? 0 : spin * TAU * 2),
-          r = 58 * ease(seg(a, 0.9, 1.7)) * (1 - ease(seg(a, 2.9, 3.4))),
-          X = lerp([34, 140, 24][i], b.mid[0] + cos(w) * r * 1.1, seg(a, 0.8, 1.4) * (1 - seg(a, 2.95, 3.3))),
-          Y = lerp([112, 114, 112][i], 58 + sin(w) * r * 0.75, seg(a, 0.8, 1.4) * (1 - seg(a, 2.95, 3.3)));
-        f.pic(n, X, Y, { rot: w, sx: s, sy: s });
-      };
-      if (a < 1.6) f.me('glad', { rot: rock, y: -8 * abs(rock) });
-      else if (spin < 1) f.me(floor(a * 6) % 2 ? 'glad' : 'wow', { on: 'mid', y: -30 * hill(spin), rot: ease(spin) * TAU * 2 });
-      else f.me('glad', { ...plop(a - 2.95, 0.34), rot: 0.1 * sin(a * 9) * seg(a, 3.3, 3.6) });
-      fly('toy-teddy-0', 0, 1.25);
-      fly('toy-duck', 1, 1.2);
-      if (a > 0.8 && a < 3.4) fly('toy-ball', 2, 1.1);
-      f.shout(pl() ? 'HI HI!' : 'HEE HEE!', 40, 40, 16, a - 0.05, 0.9, { c: PINK });
-      f.shout(pl() ? 'WIIII!' : 'WHEEE!', CX, 22, 24, a - 1.65, 1.2, { c: BLUE });
-      f.shout(pl() ? 'JESZCZE!' : 'AGAIN!', CX, 34, 24, a - 3.35, 1.4, { c: YELLOW });
+      folks(f, a > 0.95 && a < 4.5, { y: -7 * hill((a - 0.95) / 0.3) - 5 * hill((a - 3.4) / 0.28) });
+      f.me(a < 0.35 || (a > 3.4 && a < 3.7) ? 'wow' : 'glad', { rot: rock, y: -9 * abs(rock), ...(a > 3.4 ? plop(a - 3.4, 0.14) : {}) });
+      toy('toy-teddy-0', 1.42, 74, 26, 44, 1.25);
+      toy('toy-duck', 1.86, 92, 142, 40, 1.25);
+      toy('toy-ball', 2.28, 80, 50, 60, 1.1, true);
+      f.shout(pl() ? 'HI HI!' : 'HEE HEE!', 36, 40, 15, a - 0.5, 0.9, { c: PINK });
+      f.shout(pl() ? 'WIIII!' : 'WHEEE!', CX, 24, 24, a - 1.6, 1.3, { c: BLUE });
+      f.shout(pl() ? 'JESZCZE!' : 'AGAIN!', CX, 36, 24, a - 3.8, 1.4, { c: YELLOW });
     }
   });
 
   // He has three of them, to be on the safe side.
   scene('am-snore', {
+    stays: true,
     d: 5.6,
     noise: [[0, 'alarm'], [0.8, 'alarm', 0, 0.8], [1.45, 'snooze', 0], [1.75, 'pop', 1], [2.0, 'pop', 3], [2.25, 'pop', 5], [2.5, 'alarm', 0, 0.35], [3.3, 'alarm', 0, 0.35], [3.75, 'whoosh'], [3.8, 'pfft'], [3.9, 'boing', 0, 0.7], [4.1, 'boing', 2, 0.7], [4.4, 'snooze', 1]],
     say: { en: ['Nothing.', 'All three alarm clocks have been swallowed.'], pl: ['I nic.', 'Połknął wszystkie trzy budziki.'] },
@@ -1134,11 +1007,8 @@
       const s = sin((f.now * PI) / 2);
       f.room();
       f.me(s > 0 ? 'rest' : 'glad', { sy: 1 + 0.035 * s });
-      this.spots.forEach(([x, y], i) => {
-        const k = beat(f, 1),
-          n = turn(f, 1) + i;
-        f.pic('alarm-' + (n & 1), x + (n & 1 ? 3 : -3), y - 1.5 * s - (n & 1 ? 8 : 5) * hill(k), { sx: 0.82, sy: 0.82, rot: 0.14 * (n & 1 ? 1 : -1) });
-      });
+      // (they go up and down with him)
+      this.spots.forEach(([x, y], i) => f.pic('alarm-0', x, y - 1.7 * s, { sx: 0.82, sy: 0.82, rot: 0.08 * (i - 1) + 0.03 * s }));
       zeds(f, 52, 58, 3);
     },
     oops(f, a) {
@@ -1153,7 +1023,11 @@
           out = a - 3.78 - i * 0.12,
           n = floor(a * 24 + i) & 1;
         if (go < 1) f.pic('alarm-' + n, lerp(x, mx, ease(go)) + (a < 1.4 ? 1.6 * sin(a * 66 + i) : 0), lerp(y, my, ease(go)) - (a < 1.4 ? 12 * abs(sin(a * 11 + i)) : 16 * hill(go)), { sx: 0.82 * (1 - 0.85 * go), sy: 0.82 * (1 - 0.6 * go), rot: go * 5 });
-        else if (out > 0) f.pic('alarm-' + n, mx + (70 + 45 * i) * out, my - (150 + 24 * i) * out + 95 * out * out, { sx: 0.82 * min(1, 0.3 + out * 4), sy: 0.82 * min(1, 0.3 + out * 4), rot: out * 8 });
+        else if (out > 0) {
+          // back where they came from
+          const k = min(1, out / 0.7);
+          f.pic('alarm-' + (k < 1 ? n : 0), lerp(mx, x, k), lerp(my, y, k) - 52 * hill(k), { sx: 0.82 * min(1, 0.3 + out * 4), sy: 0.82 * min(1, 0.3 + out * 4), rot: k < 1 ? k * TAU : 0.08 * (i - 1) });
+        }
       });
       if (full) f.bit('n1', 104 + 3 * sin(a * 50), 40, 13, [1.6, 0.6, 0.4], 0.8, { rot: 0.3 * sin(a * 40) });
       f.shout(pl() ? 'DRRRYŃ!' : 'DRRRING!', CX, 24, 24, a - 0.02, 1.25, { c: RED });
@@ -1166,6 +1040,8 @@
 
   // Somebody else's breakfast.
   scene('am-sausage', {
+    lead: 3,
+    first: [[0.1, 'yip', 0, 0.8], [0.6, 'munch', 0, 0.7], [1.1, 'munch', 0, 0.7]],
     d: 5.2,
     noise: [[0, 'yip'], [0.2, 'slurp', 1], [0.55, 'munch'], [0.85, 'slurp', 0], [1.2, 'munch'], [1.5, 'slurp', 1], [1.85, 'munch'], [2.2, 'skid', 0, 0.8], [2.35, 'meow', 2], [2.9, 'bark', 0], [3.35, 'meow', 0], [3.8, 'boing', 0], [3.85, 'thud'], [4.2, 'bark', 1], [4.5, 'pant']],
     say: { en: ['It just keeps going.', 'There was a cat on the other end.'], pl: ['Końca nie widać …', 'Na drugim końcu był kot.'] },
@@ -1184,13 +1060,13 @@
       }
     },
     loop(f) {
-      const k = beat(f, 10),
-        n = floor(k * 6),
-        q = k * 6 - n,
+      const k = beat(f, 3),
+        n = floor(k * 3),
+        q = k * 3 - n,
         [x, y] = this.mouth;
       f.room();
       f.me(q > 0.5 ? 'glad' : 'rest', { rot: 0.03 * swing(f, 1), y: -2 * abs(swing(f, 1)) });
-      if (n < 5) this.string(f, x, y - 2 * abs(swing(f, 1)), min(this.LEN - 2, (n + ease(seg(q, 0, 0.35))) * 9.4), 1);
+      this.string(f, x, y - 2 * abs(swing(f, 1)) + f.sink, min(this.LEN - 2, (n + ease(seg(q, 0, 0.35))) * 9.4), 1);
     },
     oops(f, a) {
       const [x, y] = this.mouth,
@@ -1213,56 +1089,51 @@
     }
   });
 
-  // It likes toast. And plates. And ...
+  // It likes toast.
   scene('am-plant', {
-    d: 5.6,
-    noise: [[0, 'creak', 1], [0.35, 'snap', 0], [0.42, 'gulp'], [0.8, 'munch'], [1.15, 'munch'], [1.5, 'munch'], [1.85, 'munch'], [2.3, 'hum', 46, 0.6], [2.75, 'ptui'], [2.8, 'whizz', 0, 0.6], [3.05, 'thud'], [3.1, 'squish'], [3.9, 'burp', 0], [4.5, 'giggle', 0]],
-    say: { en: ['It spat her out again.', 'Too much vanilla.'], pl: ['Wypluła ją.', 'Za dużo cukru.'] },
-    x: 130,
+    lead: 3,
+    first: [[0.15, 'munch', 0, 0.5], [0.8, 'creak', 1, 0.6]],
+    d: 5.4,
+    noise: [[0, 'creak', 1], [0.36, 'snap', 0], [0.42, 'gasp', 0, 0.7], [0.75, 'munch'], [1.1, 'munch'], [1.45, 'munch'], [1.8, 'munch'], [2.15, 'gulp'], [2.75, 'burp', 0], [3.7, 'slurp', 0], [3.85, 'giggle', 0]],
+    say: { en: ['It has had breakfast.', 'Hers.'], pl: ['Roślina już po śniadaniu.', 'Cudzym.'] },
+    x: 134,
+    // it leans over to somebody, `k` of the way
+    plant(f, n, k, chew, big) {
+      f.pic('plant-' + n, this.x - 20 * k, 120, { sx: -(1.12 + 0.12 * k) * (1 + chew), sy: (1.12 + 0.1 * k) * (1 - chew) * (big || 1), rot: 0.03 * sin(f.now * 2.1) - 0.2 * k });
+    },
+    bite: ([x, y, r]) => [x + r * 0.95, y + r * 0.75],
     loop(f) {
-      const k = beat(f, 6),
-        fly = seg(k, 0.06, 0.28),
-        n = k < 0.02 ? 0 : k < 0.29 ? 1 : k < 0.8 ? 2 : 0,
-        chew = k > 0.3 && k < 0.8 ? 0.06 * sin(f.now * 25) : 0;
+      // it has seen the toast
+      const k = beat(f, 3),
+        look = ease(seg(k, 0.35, 0.95));
       f.room();
-      f.me(k < 0.3 ? 'glad' : 'rest', { rot: k < 0.1 ? 0.06 * hill(k * 10) : 0 });
-      f.pic('plant-' + n, this.x, 118, { sx: -1 * (1 + chew), sy: 1 - chew, rot: 0.05 * swing(f, 2) - (n === 1 ? 0.12 : 0) });
-      if (fly > 0 && fly < 1) f.pic('toast', lerp(84, 116, fly), lerp(68, 62, fly) - 34 * hill(fly), { rot: fly * 7, sx: 1.05, sy: 1.05 });
+      f.me('rest', { rot: 0.012 * swing(f, 1), wear: (c) => f.pic('toast', ...this.bite(c), { sx: 1.1, sy: 1.1, rot: 0.3 }) });
+      this.plant(f, 0, 0.35 * look, 0);
     },
     oops(f, a) {
-      const b = f.b,
-        eaten = a > 0.38 && a < 2.75,
-        lean = a < 0.38 ? ease(a / 0.38) : a < 2.75 ? 1 : 1 - ease(seg(a, 2.75, 3.0)),
-        X = lerp(this.x, 84, lean),
-        z = lerp(1, 1.42, lean),
-        chew = a > 0.6 && a < 2.3 ? 0.08 * sin(a * 18) : 0,
-        n = a < 0.38 ? 1 : a < 2.35 ? 2 : a < 2.75 ? 0 : a < 3.0 ? 1 : a > 3.85 && a < 4.5 ? 1 : 0,
-        d = a - 2.75;
+      const lean = a < 0.38 ? lerp(0.35, 1, ease(a / 0.38)) : a < 3.3 ? 1 - ease(seg(a, 0.5, 0.9)) : ease(seg(a, 3.35, 3.7)) * (1 - ease(seg(a, 4.4, 4.9))),
+        chew = a > 0.6 && a < 2.2 ? 0.07 * sin(a * 18) : 0,
+        n = a < 0.38 ? 1 : a < 2.3 ? 2 : a > 2.7 && a < 3.25 ? 1 : a > 3.6 && a < 4.2 ? 1 : 0,
+        kiss = a > 3.68;
       f.room();
-      if (!eaten) {
-        if (d < 0) f.me('wow', { rot: -0.06 * lean });
-        else {
-          const q = seg(d, 0, 0.3);
-          f.me(d < 1.1 ? 'wow' : 'glad', q < 1 ? { on: 'mid', x: 40 * (1 - q), y: -26 * hill(q), rot: -TAU * (1 - q), free: true } : { ...plop(d - 0.3, 0.38), wear: ([x, y, r]) => hat(f, 'hat-pot', [x, y, r], { s: 0.9 }) });
-        }
+      f.me(a < 0.38 ? 'rest' : a < 3.3 ? 'wow' : 'glad', { rot: kiss ? -0.05 * hill(seg(a, 3.68, 4.3)) : a > 2.75 && a < 3.2 ? -0.03 : 0, ...(a > 0.38 && a < 1.2 ? plop(a - 0.38, 0.16) : {}), wear: (c) => a < 0.38 && f.pic('toast', ...this.bite(c), { sx: 1.1, sy: 1.1, rot: 0.3 }) });
+      this.plant(f, n, lean, chew, a > 2.7 && a < 3.25 ? 1 + 0.06 * hill(seg(a, 2.7, 3.25)) : 1);
+      if (a > 0.42) f.bits(9, a - 0.42, 104, 58, 70, (i, X, Y, rot, s) => f.bit('dent', X, Y, 4.5 * s, [1.5, 1.05, 0.5], 1));
+      // much obliged
+      if (kiss) for (let i = 0; i < 3; i++) {
+        const q = (a - 3.72 - i * 0.16) / 1.1;
+        if (q > 0 && q < 1) f.bit('heart', 84 + 11 * i - 6 * q, 40 - 24 * q, 13 * min(1, q * 6), [1.9, 0.5, 0.7], min(1, (1 - q) * 3), { rot: 0.2 * sin(q * 6 + i) });
       }
-      const h2 = 74 * z;
-      f.pic('plant-' + n, X, 119, { sx: -z * (1 + chew), sy: z * (1 - chew) * (a > 3.85 ? 1 + 0.1 * hill(seg(a, 3.85, 4.4)) : 1), rot: -0.1 * lean + 0.03 * sin(a * 9) });
-      // only the boots are left
-      if (eaten && a < 2.4) {
-        const mx = X - 18 * z,
-          my = 119 - h2 * 0.68;
-        f.who(f.id, 'wow', { crop: [-99, 97, 400, 400], on: 'feet', x: mx - b.feet[0] - 10, y: my - b.feet[1] + 2 * sin(a * 21), rot: 1.5 + 0.25 * sin(a * 17), s: 0.95 });
-      }
-      f.shout(pl() ? 'CHAPS!' : 'CHOMP!', 40, 30, 24, a - 0.36, 0.7, { c: GREEN });
-      f.shout('MNIAM MNIAM', 48, 100, 15, a - 1.15, 1.1, { c: YELLOW });
-      f.shout('PTUI!', 110, 34, 24, d, 0.65, { c: PINK });
-      f.shout(pl() ? 'BEEEEK!' : 'BUUURP!', 104, 28, 24, a - 3.9, 1.0, { c: GREEN });
+      f.shout(pl() ? 'CHAPS!' : 'SNAP!', 40, 30, 23, a - 0.36, 0.7, { c: RED });
+      f.shout(pl() ? 'MNIAM MNIAM' : 'YUM YUM', 46, 100, 15, a - 1.0, 1.1, { c: YELLOW });
+      f.shout(pl() ? 'BEEEEK!' : 'BUUURP!', 100, 26, 23, a - 2.75, 0.9, { c: GREEN });
+      f.shout(pl() ? 'CMOK!' : 'SMACK!', 40, 40, 16, a - 3.75, 0.8, { c: PINK });
     }
   });
 
   // Five more minutes.
   scene('am-tent', {
+    stays: true,
     d: 5.2,
     noise: [[0, 'alarm'], [0.7, 'gasp'], [0.85, 'alarm', 0, 0.8], [1.35, 'patter'], [1.9, 'patter'], [2.45, 'yawn', 1], [2.5, 'talk', 3], [3.2, 'pfft', 0, 0.7], [3.4, 'whump', 0, 0.6], [4.1, 'snooze', 0, 0.7]],
     say: { en: ['Five more minutes.', 'The tent has gone back to bed.'], pl: ['Jeszcze pięć minut …', 'Namiot poszedł z powrotem spać.'] },
@@ -1271,7 +1142,7 @@
       f.room();
       f.me('rest', { sy: 1 + 0.025 * k, sx: 1 - 0.012 * k });
       zeds(f, 92, 26, 3);
-      f.pic('alarm-' + (turn(f, 1) & 1), 17, 116 - 6 * hill(beat(f, 1)), { sx: 0.95, sy: 0.95, rot: 0.1 * swing(f, 1) });
+      f.pic('alarm-0', 17, 116, { sx: 0.95, sy: 0.95, rot: -0.05 });
     },
     oops(f, a) {
       const walk = a > 1.3 && a < 2.4,
@@ -1282,7 +1153,7 @@
       f.room();
       f.me(a < 0.68 ? 'rest' : a < 2.4 ? 'wow' : 'glad', { x, y: -jump - (walk ? 7 * abs(sin(a * 14)) : 0), rot: walk ? 0.07 * sin(a * 14) : 0, sy: (1 - 0.6 * flat) * (1 + 0.1 * jelly(a - 3.5, 18, 5)), sx: 1 + 0.16 * flat, free: true });
       const ring = a < 1.7;
-      f.pic('alarm-' + ((ring ? floor(a * 24) : turn(f, 1)) & 1), X + (ring ? 1.5 * sin(a * 63) : 0), 116 - (ring ? 7 * abs(sin(a * 16)) : 0), { sx: 1.1, sy: 1.1, rot: ring ? 0.12 * sin(a * 50) : 0 });
+      f.pic('alarm-' + (ring ? floor(a * 24) & 1 : 0), X + (ring ? 1.5 * sin(a * 63) : 0), 116 - (ring ? 7 * abs(sin(a * 16)) : 0), { sx: 0.95, sy: 0.95, rot: ring ? 0.12 * sin(a * 50) : -0.05 });
       f.shout(pl() ? 'DRRRYŃ!' : 'DRRRING!', 60, 26, 20, a - 0.02, 0.8, { c: RED });
       f.shout(pl() ? 'JESZCZE 5 MINUT!' : '5 MORE MINUTES!', CX, 24, 16, a - 2.4, 1.7, { c: YELLOW });
       if (a > 3.9) zeds(f, 100, 58, 3);
@@ -1306,8 +1177,8 @@
       f.room({ y: 3 * jelly(a - 0.25, 40, 7) });
       const stuff = ([x, y, r]) => {
         const m = mouth([x, y, r]);
-        f.pic('toast', m[0], m[1] + 1, { sx: 1.05, sy: 1.05, rot: 0.2 });
-        f.pic('hat-pot', x, y - r * 2, { sx: 1.05, sy: 1.05, rot: 0.14 * sin(a * 16) });
+        f.pic('toast', m[0], m[1] + 1, { sx: 1.05, sy: 1.05, rot: 0.2, a: 1 - seg(a, 4.1, 4.4) });
+        f.pic('hat-pot', x, y - r * 2, { sx: 1.05, sy: 1.05, rot: 0.14 * sin(a * 16) * (a < 2.75 ? 1 : exp(-(a - 2.75) * 3)), a: 1 - seg(a, 4.1, 4.4) });
       };
       if (a < 0.95) {
         const up = a < 0.25 ? ease(a / 0.25) : 1 - seg(a, 0.42, 0.62) ** 2;
@@ -1329,13 +1200,15 @@
 
   // Until one can see one's face in it.
   scene('am-panes', {
-    glass: true,
+    glass: true, // (the window has to be shut for it)
+    lead: 6,
+    first: [[0.05, 'rattle', 0, 0.6], [0.5, 'squeegee', 0, 0.7], [1.35, 'squeegee', 1, 0.7], [2.2, 'squeegee', 0, 0.7]],
     d: 4.3,
     noise: [[0, 'squeegee', 0], [0.45, 'squish'], [0.9, 'squeegee', 1], [1.5, 'squeak', 1], [1.9, 'squeegee', 0], [2.35, 'squeegee', 1], [2.95, 'pop', 1], [3.1, 'boing', 1, 0.7], [3.4, 'giggle', 0]],
     say: { en: ['Very clean.', 'So clean that he did not see it.'], pl: ['Bardzo czysta szyba.', 'Tak czysta, że jej nie widać.'] },
     loop(f) {
       // down in rows, and what is behind the rubber is clean
-      const k = beat(f, 16),
+      const k = beat(f, 6),
         row = floor(k * 4),
         q = k * 4 - row,
         x = row % 2 ? lerp(150, 18, ease(q)) : lerp(18, 150, ease(q)),
@@ -1355,8 +1228,9 @@
       const [x, y, r] = f.body('wow').face,
         on = over(seg(a, 0.25, 0.48)) * (1 - ease(seg(a, 2.9, 3.15))),
         slide = ease(seg(a, 1.3, 2.8)),
-        z = lerp(1, 2.7, on),
-        Y = lerp(y, 48 + 40 * slide, on),
+        // (one foot from the glass is not the same as with one's nose on it)
+        z = lerp(1, 1.6, on),
+        Y = lerp(y, 46 + 34 * slide, on),
         X = lerp(x, CX + 3 * sin(a * 5) * slide, on);
       f.room();
       f.me(a < 3.2 ? 'wow' : 'glad', { on: 'face', x: X - x, y: Y - y, s: z, sx: 1 + 0.12 * on, sy: 1 - 0.06 * on, rot: 0.1 * sin(a * 3) * on * slide, free: true });
@@ -1375,79 +1249,31 @@
     }
   });
 
-  // Breakfast at forty fathoms.
-  scene('am-dive', {
-    d: 6,
-    noise: [[0, 'pop', 2], [0.1, 'splash'], [0.5, 'glub'], [1.0, 'bubble', 0], [1.4, 'bubble', 2], [1.8, 'quack', 0, 0.8], [2.4, 'glub', 0, 0.8], [2.9, 'honk', 2, 0.6], [3.7, 'pop', 0], [3.75, 'gargle', 0], [4.4, 'slurp', 1], [4.9, 'thud'], [5.0, 'squish'], [5.3, 'giggle', 0]],
-    say: { en: ['Dive! Dive!', 'Who pulled out the plug?'], pl: ['Zanurzenie!', 'A kto wyciągnął korek?'] },
-    loop(f) {
-      const k = swing(f, 2);
-      f.room();
-      f.me('rest', { rot: 0.015 * k, wear: ([x, y]) => f.pic('hat-diver', x, y - 1, { sx: 1, sy: 1, rot: 0.03 * k }) });
-      const [x, y] = f.b.face;
-      fizz(f, 5, x + 12, y - 12, 14, 34, 3.6);
-      f.pic('mug', 100, 72 - 7 * hill(seg(beat(f, 8), 0.1, 0.4)), { rot: -0.3 * hill(seg(beat(f, 8), 0.1, 0.4)) });
-    },
-    oops(f, a) {
-      const full = ease(seg(a, 0.1, 1.5)) * (1 - ease(seg(a, 3.75, 4.85))),
-        top = lerp(128, 26, full),
-        out = seg(a, 3.75, 4.85),
-        fl = full * (1 + 0.1 * sin(a * 3)),
-        b = f.b;
-      f.room();
-      f.me(a < 0.4 || out > 0 ? 'wow' : 'glad', {
-        on: 'mid',
-        y: -16 * fl,
-        x: 6 * sin(a * 2) * full,
-        rot: out > 0 && out < 1 ? ease(out) * TAU : 0.09 * sin(a * 2.4) * full,
-        s: out > 0 && out < 1 ? 1 - 0.25 * hill(out) : 1,
-        ...(a > 4.85 ? plop(a - 4.85, 0.3) : {}),
-        free: full > 0.3,
-        wear: ([x, y]) => f.pic('hat-diver', x, y - 1, {})
-      });
-      if (full > 0.02) {
-        // the water, and whoever came in with it
-        const p = seg(a, 1.6, 3.6);
-        if (p > 0 && p < 1) f.pic('penguin-slide', lerp(200, -40, p), 96 + 6 * sin(a * 5), { sx: -1.1, sy: 1.1, rot: 0.1 * sin(a * 4) });
-        fizz(f, 10, 84, 122, 150, 100 * full, 4.5);
-        f.g.fade(-4, top, W + 8, H - top + 4, [0.12, 0.42, 0.62], 0.42, [0.03, 0.16, 0.42], 0.66, 0);
-        for (let i = 0; i < 12; i++) f.bit('dent', -4 + i * 16 + 5 * sin(a * 3 + i), top + 1.4 * sin(a * 5 + i * 1.7), 13, [1.1, 1.5, 1.7], 0.6);
-        f.pic('toy-duck', 128 + 8 * sin(a * 1.3) - 50 * out, top + 5 + 1.5 * sin(a * 4), { sx: 1.35, sy: 1.35, rot: 0.14 * sin(a * 3) + out * 6 });
-      }
-      f.shout(pl() ? 'BUL BUL!' : 'GLUG GLUG!', 128, 92, 17, a - 0.55, 1.0, { c: BLUE });
-      f.shout(pl() ? 'SIORB!' : 'SLURP!', CX, 44, 22, a - 3.8, 0.9, { c: GREEN });
-      void b;
-    }
-  });
-
   /* ---------- who does what ---------- */
 
-  // The first one is what they do every morning; the others when they feel like it.
   QH.MORNING = {
-    accordion: ['am-panes', 'am-toast', 'am-brush'],
-    astronomer: ['am-moon'],
-    bass: ['am-late', 'am-pancake', 'am-hen'],
-    broom: ['am-idle'],
-    cello: ['am-milk', 'am-brush', 'am-toast'],
-    clock: ['am-alarm', 'am-hats'],
-    cradle: ['am-baby'],
-    dog: ['am-sausage'],
-    fish: ['am-fish'],
-    ghost: ['am-ghost'],
-    glasses: ['am-hats', 'am-toast'],
-    gramophone: ['am-pancake', 'am-hats'],
-    knitter: ['am-lift', 'am-hen', 'am-toast'],
-    leak: ['am-rain', 'am-brush', 'am-pancake'],
-    morse: ['am-dive', 'am-toast'],
-    novelist: ['am-coffee', 'am-brush', 'am-hen'],
-    piano: ['am-wig', 'am-toast', 'am-hats'],
-    pingpong: ['am-pillows'],
-    plants: ['am-plant', 'am-hen', 'am-brush'],
-    shower: ['am-shave', 'am-hats'],
-    snorer: ['am-snore'],
-    tap: ['am-gym', 'am-pancake', 'am-hats'],
-    tent: ['am-tent'],
-    trumpet: ['am-gargle', 'am-brush', 'am-hen']
+    accordion: 'am-panes',
+    astronomer: 'am-moon',
+    bass: 'am-late',
+    cello: 'am-milk',
+    clock: 'am-alarm',
+    cradle: 'am-baby',
+    dog: 'am-sausage',
+    fish: 'am-fish',
+    ghost: 'am-ghost',
+    glasses: 'am-toast',
+    gramophone: 'am-pancake',
+    knitter: 'am-wool',
+    leak: 'am-rain',
+    morse: 'am-brush',
+    novelist: 'am-coffee',
+    piano: 'am-wig',
+    pingpong: 'am-pillows',
+    plants: 'am-plant',
+    shower: 'am-shave',
+    snorer: 'am-snore',
+    tap: 'am-gym',
+    tent: 'am-tent',
+    trumpet: 'am-gargle'
   };
-  void CY;
 })(typeof window !== 'undefined' ? window : globalThis);

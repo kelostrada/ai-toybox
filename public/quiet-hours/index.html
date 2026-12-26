@@ -13,14 +13,14 @@
 <meta property="og:title" content="Quiet hours">
 <meta property="og:description" content="You forgot your keys. Throw a snowball at a window. Somebody might let you in.">
 <meta property="og:url" content="https://api.kelostrada.pl/ai/quiet-hours/">
-<meta property="og:image" content="https://api.kelostrada.pl/ai/quiet-hours/card.jpg?v=2eecae1">
+<meta property="og:image" content="https://api.kelostrada.pl/ai/quiet-hours/card.jpg?v=5a7879b">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A miniature apartment house on a snowy night, a puppet behind every lit window. Two girls stand outside with snowballs.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f2f6b'/%3E%3Cpath d='M7 25V12q9-7 18 0v13z' fill='%23ffd074'/%3E%3Cpath d='M16 8v17M7 16.5h18' stroke='%231f2f6b' stroke-width='2.5'/%3E%3Cpath d='M5.5 26h21' stroke='%23fff6e6' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="apple-touch-icon" href="icon.png?v=2eecae1">
-<link rel="manifest" href="manifest.json?v=2eecae1">
+<link rel="apple-touch-icon" href="icon.png?v=5a7879b">
+<link rel="manifest" href="manifest.json?v=5a7879b">
 <link rel="preload" href="fonts/quiet-voice.woff2" as="font" type="font/woff2" crossorigin>
 <style>
   /* Subsets of Sofia Sans Condensed and Sorts Mill Goudy; see fonts/OFL.txt */
@@ -88,8 +88,23 @@
   .night.asleep #controls #sun { display: grid; }
   .night.asleep #controls #hush { display: none; }
   .tutti #bells, .tutti #hush, .open #bells, .dawn #bells, .dawn #hush, .morning #bells, .morning #hush, .dawn #gift { display: none; }
-  #mute .off, .mute #mute .on, #lean .out, .near #lean .in { display: none; }
-  .mute #mute .off, .near #lean .out { display: inline; }
+  #mute .off, .mute #mute .on, .nearest #lean .in { display: none; }
+  .mute #mute .off { display: inline; }
+  /* three dots: how close one is */
+  #lean .d { fill: currentColor; stroke: none; opacity: .32; transition: opacity .2s; }
+  #lean .d0, .near #lean .d1, .nearest #lean .d2 { opacity: 1; }
+
+  /* From close by: there is more on this side. */
+  #more i { position: fixed; width: 46px; height: 46px; opacity: 0; pointer-events: none; transition: opacity .35s, transform .35s; color: var(--cream); filter: drop-shadow(0 1px 5px rgba(8, 14, 44, .85)); }
+  .day #more i { color: #fffdf6; filter: drop-shadow(0 1px 4px rgba(30, 44, 96, .8)); }
+  #more svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  #more i.on { opacity: .45; }
+  #more i.go { opacity: 1; }
+  #more i:nth-child(1) { left: 12px; top: calc(50% - 23px); } #more i.go:nth-child(1) { transform: translateX(-5px) scale(1.18); }
+  #more i:nth-child(2) { right: 12px; top: calc(50% - 23px); } #more i.go:nth-child(2) { transform: translateX(5px) scale(1.18); }
+  #more i:nth-child(3) { top: 10px; left: calc(50% - 23px); } #more i.go:nth-child(3) { transform: translateY(-4px) scale(1.18); }
+  #more i:nth-child(4) { bottom: 10px; left: calc(50% - 23px); } #more i.go:nth-child(4) { transform: translateY(4px) scale(1.18); }
+  @media (max-aspect-ratio: 1000/1000) { #more { display: none; } }
 
   .plain { display: none; position: fixed; inset: 36% 24px auto; margin: 0; text-align: center; font: italic 400 23px/1.3 var(--voice); }
   .blind .plain, noscript .plain { display: block; }
@@ -118,7 +133,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #caption.in p, #caption.in #plaque, #controls #enter, #controls #again { animation: none; }
-    #controls button, #caption { transition: none; }
+    #controls button, #caption, #more i { transition: none; }
   }
 </style>
 </head>
@@ -126,6 +141,7 @@
 <h1 id="title">Quiet hours</h1>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div id="flats" role="group" aria-label="Twenty-four windows"></div>
+<div id="more" aria-hidden="true"><i><svg viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 15l8-8 8 8"/></svg></i><i><svg viewBox="0 0 24 24"><path d="M4 9l8 8 8-8"/></svg></i></div>
 <div class="street">
   <div id="caption" aria-live="polite"><span id="plaque" hidden></span><p><span id="who"></span><span id="line"></span></p></div>
   <div id="controls">
@@ -135,7 +151,7 @@
     <button type="button" id="bells"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M5.400 16.800c1.700-1.700 1.600-3.900 1.700-6.200.1-3.200 2.100-5.200 4.900-5.200s4.800 2 4.900 5.200c.1 2.300 0 4.500 1.700 6.200z"/><path d="M12 5.300V3.400M10.200 19.500a2 2 0 0 0 3.600 0M2.600 9.300c.2-1.700.8-3 2-4.200M21.400 9.300c-.2-1.700-.8-3-2-4.200"/></svg></button>
     <button type="button" id="hush"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M18.600 14.800A7.800 7.800 0 0 1 9 5a7.900 7.900 0 1 0 9.600 9.800z"/><path d="M14.200 4.200h4.200l-4.200 4.600h4.200M19.200 10.400h2.200l-2.200 2.500h2.200" stroke-width="1.700"/></svg></button>
     <button type="button" id="sun"><svg viewBox="0 0 24 24"><circle class="f" fill-opacity=".3" cx="12" cy="12" r="4.300"/><path d="M12 2.800v2.200M12 19v2.200M2.800 12H5M19 12h2.200M5.500 5.500l1.500 1.500M17 17l1.500 1.500M18.500 5.500L17 7M7 17l-1.500 1.500"/></svg></button>
-    <button type="button" id="lean"><svg viewBox="0 0 24 24"><circle class="f" fill-opacity=".2" cx="10.300" cy="10.300" r="6.500"/><path d="M15.200 15.200l5.400 5.400M7.500 10.300h5.600"/><path class="in" d="M10.300 7.500v5.600"/></svg></button>
+    <button type="button" id="lean"><svg viewBox="0 0 24 24"><circle class="f" fill-opacity=".2" cx="10.600" cy="8" r="6"/><path d="M15.100 12.500l4.300 4.300M8 8h5.200"/><path class="in" d="M10.600 5.400v5.200"/><circle class="d d0" cx="6.600" cy="21.400" r="1.900"/><circle class="d d1" cx="12" cy="21.400" r="1.900"/><circle class="d d2" cx="17.400" cy="21.400" r="1.900"/></svg></button>
     <button type="button" id="mute"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".25" d="M3.600 9.400h3.600L12 5.200v13.600l-4.800-4.200H3.600z"/><path class="on" d="M15.400 9a4.400 4.400 0 0 1 0 6M18 6.400a8 8 0 0 1 0 11.200"/><path class="off" d="M15.600 9.600l5 5M20.600 9.600l-5 5"/></svg></button>
     <button type="button" id="tongue">PL</button>
   </div>
@@ -144,7 +160,7 @@
 <noscript><p class="plain">Quiet hours needs JavaScript to draw the house and play the music.</p></noscript>
 
 <script>
-  window.QH = { TAG: '?v=2eecae1' };
+  window.QH = { TAG: '?v=5a7879b' };
   // Thirty scripts, and one may get lost on a bad line. Then start again: what has arrived already need not come twice.
   addEventListener('error', (e) => {
     if (e.target.tagName !== 'SCRIPT' || !/^js\//.test(e.target.getAttribute('src')) || QH.lost) return;
@@ -157,38 +173,38 @@
   }, true);
 </script>
 <!-- the music -->
-<script src="js/score.js?v=2eecae1"></script>
-<script src="js/synth.js?v=2eecae1"></script>
-<script src="js/fx.js?v=2eecae1"></script>
-<script src="js/fx2.js?v=2eecae1"></script>
-<script src="js/reader.js?v=2eecae1"></script>
-<script src="js/engine.js?v=2eecae1"></script>
+<script src="js/score.js?v=5a7879b"></script>
+<script src="js/synth.js?v=5a7879b"></script>
+<script src="js/fx.js?v=5a7879b"></script>
+<script src="js/fx2.js?v=5a7879b"></script>
+<script src="js/reader.js?v=5a7879b"></script>
+<script src="js/engine.js?v=5a7879b"></script>
 <!-- the house and everybody in it -->
-<script src="js/puppet.js?v=2eecae1"></script>
-<script src="js/cast.js?v=2eecae1"></script>
-<script src="js/plan.js?v=2eecae1"></script>
-<script src="js/gl.js?v=2eecae1"></script>
-<script src="js/art-index.js?v=2eecae1"></script>
-<script src="js/art.js?v=2eecae1"></script>
-<script src="js/bits.js?v=2eecae1"></script>
-<script src="js/flats.js?v=2eecae1"></script>
-<script src="js/windows.js?v=2eecae1"></script>
-<script src="js/silly.js?v=2eecae1"></script>
-<script src="js/sky.js?v=2eecae1"></script>
-<script src="js/stage.js?v=2eecae1"></script>
-<script src="js/street.js?v=2eecae1"></script>
+<script src="js/puppet.js?v=5a7879b"></script>
+<script src="js/cast.js?v=5a7879b"></script>
+<script src="js/plan.js?v=5a7879b"></script>
+<script src="js/gl.js?v=5a7879b"></script>
+<script src="js/art-index.js?v=5a7879b"></script>
+<script src="js/art.js?v=5a7879b"></script>
+<script src="js/bits.js?v=5a7879b"></script>
+<script src="js/flats.js?v=5a7879b"></script>
+<script src="js/windows.js?v=5a7879b"></script>
+<script src="js/silly.js?v=5a7879b"></script>
+<script src="js/sky.js?v=5a7879b"></script>
+<script src="js/stage.js?v=5a7879b"></script>
+<script src="js/street.js?v=5a7879b"></script>
 <!-- everything else -->
-<script src="js/play.js?v=2eecae1"></script>
-<script src="js/props.js?v=2eecae1"></script>
-<script src="js/treats.js?v=2eecae1"></script>
-<script src="js/visitors.js?v=2eecae1"></script>
+<script src="js/play.js?v=5a7879b"></script>
+<script src="js/props.js?v=5a7879b"></script>
+<script src="js/treats.js?v=5a7879b"></script>
+<script src="js/visitors.js?v=5a7879b"></script>
 <!-- the day after -->
-<script src="js/morning.js?v=2eecae1"></script>
-<script src="js/secret.js?v=2eecae1"></script>
-<script src="js/commute.js?v=2eecae1"></script>
-<script src="js/daystreet.js?v=2eecae1"></script>
-<script src="js/day.js?v=2eecae1"></script>
+<script src="js/morning.js?v=5a7879b"></script>
+<script src="js/osgood.js?v=5a7879b"></script>
+<script src="js/daystreet.js?v=5a7879b"></script>
+<script src="js/walkers.js?v=5a7879b"></script>
+<script src="js/day.js?v=5a7879b"></script>
 <!-- the night -->
-<script src="js/main.js?v=2eecae1"></script>
+<script src="js/main.js?v=5a7879b"></script>
 </body>
 </html>

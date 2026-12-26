@@ -79,8 +79,9 @@
     hold = 0,
     rest = null,
     peek = null;
+  const tag = (o) => o.flat + '|' + o.title + '|' + o.line;
   function put(o) {
-    const key = o.flat + '|' + o.title + '|' + o.line;
+    const key = tag(o);
     if (key === shown) return;
     shown = key;
     plaque.textContent = o.flat || '';
@@ -139,32 +140,21 @@
   const visitors = QH.visitors(play, add, game);
   // everything that happens after seven (day.js)
   Object.assign(game, {
-    silly: null,
     settle: (k) => settle(k),
     inBed,
     comeOut: () => comeOut(),
     night: () => again(),
-    prank: (id, name, t) => prank(id, name, t),
-    toss: (x, y, v, then) => toss(x, y, v, then)
+    gag: (id, t) => gag(id, t),
+    toss: (x, y, v, then) => toss(x, y, v, then),
+    // nobody is reading anything just now
+    quiet: () => clock() >= hold
   });
-  const silly = (game.silly = {
-    stage, play,
-    get awake() {
-      return day.on ? day.homes() : [...perf.awake];
-    },
-    // Somebody to change places with.
-    partner(id) {
-      const T = clock(),
-        l = this.awake.filter((o) => o !== id && !stage.windows[o].away && !stage.windows[o].busy(T) && stage.art.has(o + (day.on ? ':mini-rest' : ':cut-rest'), 3));
-      return l.length ? QH.pick(l) : null;
-    }
-  });
-  if (QH.commute) QH.commute(play, add);
-  if (QH.daystreet) QH.daystreet(play, add);
+  QH.daystreet(play, add);
+  QH.walkers(play, add, game);
   const day = QH.daytime(play, add, game);
-  // whoever has left through the window
+  // what does not stay inside its room
   stage.on('front', (g, art, t) => {
-    for (const w of stage.order) if (w.fun || w.life) w.outside(g, art, t);
+    for (const w of stage.order) if (w.fun) w.outside(g, art, t);
   });
 
   /* ---------- waking and hushing ---------- */
@@ -184,7 +174,6 @@
     engine.play('curtain', { at: T + 0.18, pan: pan(id) });
     if (!w.sealed) engine.play('rattle', { at: T + 0.32, pan: pan(id), v: 0.55 });
     flats[id].setAttribute('aria-pressed', 'true');
-    stage.art.want('r-' + id + '-fun', 4);
     count(T);
   }
   function dim(id, T, quiet) {
@@ -210,76 +199,35 @@
     }
     if (n === 24 && phase === 'night') finale(T);
   }
-  // Somebody is awake, and has been poked again.
+  // The joke that belongs to a room, with its noises, and a word about it. Returns how long it takes.
   const ALIAS = { snore: 'snooze' };
+  function gag(id, t) {
+    const w = stage.windows[id],
+      d = w.tickle(t);
+    if (!d) return 0;
+    for (const [a, k, m] of w.joke.sound || []) engine.play(ALIAS[k] || k, { at: t + a, pan: pan(id), m });
+    const l = QH.gagLine(id, w.away);
+    say({ flat: w.q.flat, title: l[0], line: l[1] }, max(5, d + 2));
+    return d;
+  }
+  // Somebody is awake, and has been poked again.
   function tickle(id, x, y) {
     const w = stage.windows[id],
-      q = stage.L.cells[id],
+      q = w.q,
       t = clock(),
-      name = w.away || w.busy(t) ? '' : QH.sillyFor(w, silly);
+      d = gag(id, t);
     touched = id;
-    if (name) return prank(id, name, t);
-    const d = w.tickle(t);
     if (w.away) here(t);
     if (!d) {
       // still busy with the last one
       w.lag += 5;
-      if (w.fun) {
-        w.fun.bump = t;
-        play.noise('boing', q.x + 84, { m: 3, v: 0.45 });
-      } else play.note('marimba', q.x + 84, 60, floor(((x === undefined ? 84 : x) / OW) * 7), { v: 0.7 });
+      play.note('marimba', q.x + 84, 60, floor(((x === undefined ? 84 : x) / OW) * 7), { v: 0.7 });
       return;
     }
-    for (const [a, k, m] of w.joke.sound || []) engine.play(ALIAS[k] || k, { at: t + a, pan: pan(id), m });
-    const l = QH.gagLine(id, w.away);
-    say({ flat: q.flat, title: l[0], line: l[1] }, max(5, d + 2));
     play.notes(q.x + (x === undefined ? 84 : x), q.y + min(60, y === undefined ? 40 : y), 2);
-    enough(t + d);
-  }
-  // Now and then a word about how to get rid of them again.
-  function enough(t) {
+    // Now and then a word about how to get rid of them again.
     told.gags = (told.gags || 0) + 1;
-    if (told.gags === 2 || told.gags === 9) at(t + 2.2, () => phase === 'night' && say('hold', 6));
-  }
-
-  /* ---------- something silly (silly.js) ---------- */
-
-  function prank(id, name, t) {
-    const w = stage.windows[id],
-      q = stage.L.cells[id],
-      def = QH.SKITS[name],
-      l = QH.funLine(name);
-    if (def.face) {
-      // this one needs a snowball
-      const [fx, fy] = stage.art.pt(id + ':cut-rest', 'face') || [84, 50];
-      w.due = t + 1.2;
-      w.due = toss(q.x + fx, q.y + fy, 0.8, (T) => {
-        w.due = 0;
-        if (w.awake && !w.away && !w.busy(T)) act(id, name, T);
-      });
-      stock(def, null);
-    } else {
-      const o = name === 'swap' ? silly.partner(id) : null;
-      act(id, name, t, o && { other: o });
-      // over there they are just as surprised
-      if (o) act(o, name, t, { other: id, still: true });
-    }
-    say({ flat: q.flat, title: l[0], line: l[1] }, max(5, def.d + 2));
-    enough(t + def.d);
-  }
-  const stock = (def, f) => engine.stock((typeof def.noise === 'function' ? (f ? def.noise(f) : []) : def.noise).map(([, k, m]) => [k, m]), 1);
-  function act(id, name, t, o) {
-    const w = stage.windows[id],
-      def = QH.SKITS[name],
-      f = new QH.Fun(w, name, t, silly, o),
-      on = (a, fn) => at(t + a, () => w.fun === f && fn());
-    w.gag = null;
-    w.fun = f;
-    for (const [a, fn] of def.cues || []) on(a, () => fn(f));
-    if (f.still) return;
-    // (a little ahead, so that they are on time)
-    for (const [a, k, m, v] of typeof def.noise === 'function' ? def.noise(f) : def.noise) on(a - 0.1, () => engine.play(k, { at: t + a, pan: pan(id), m, v }));
-    stock(def, f);
+    if (told.gags === 2 || told.gags === 9) at(t + d + 2.2, () => phase === 'night' && say('hold', 6));
   }
   // You are looking for him up there, and he is standing in the door.
   function here(t) {
@@ -371,10 +319,12 @@
     p.o = play.find(p.x, p.y, p.X, p.Y, wide ? 17 / stage.cam.z : 0);
     return p;
   };
+  let aim = null; // what was touched last
   // Touch it. Returns what a finger that stays down can go on doing.
   function poke(p) {
     const { o, x, y, X, Y } = p,
       t = clock();
+    aim = o.kind === 'window' ? { x: x - o.x + OW / 2, y: y - o.y + QH.dim.OH / 2 } : { x, y };
     switch (o.kind) {
       case 'window':
         if (day.on) {
@@ -525,7 +475,7 @@
       perf.setFinale(false, clock());
       // he leaves the light on, and the broom in charge
       stage.windows.broom.away = true;
-      stage.windows.broom.gag = stage.windows.broom.fun = null;
+      stage.windows.broom.gag = null;
       street.doorWant = 1;
       stage.lamp.hall.want = 1;
       street.grump = 1;
@@ -582,7 +532,7 @@
     const o = stage.windows.broom;
     at(t + 10.4, () => {
       o.away = false;
-      o.gag = o.fun = null;
+      o.gag = null;
       if (!perf.awake.has('broom')) return;
       const u = clock();
       perf.sleep('broom', u);
@@ -666,8 +616,10 @@
   }
   // By day it takes a tram and a sunset to get there; whoever presses twice is there at once.
   function another() {
-    if (day.on) day.evening(clock());
-    else again();
+    if (!day.on) return again();
+    // (the 24 is something one wants to see)
+    stage.back();
+    day.evening(clock());
   }
   function again() {
     agenda = [];
@@ -675,7 +627,7 @@
     if (day.on) day.stop();
     phase = 'night';
     ringing = 0;
-    told = { half: 1, gags: told.gags };
+    told = { half: 1, gags: told.gags, near: told.near };
     stage.back();
     perf.setFinale(false, clock());
     street.reset();
@@ -726,10 +678,12 @@
     engine.start();
     lately = clock();
     const [sx, sy] = spot(e),
-      p = look(sx, sy, e.pointerType === 'touch'),
-      a = { sx, sy, x0: sx, y0: sy, p, t: lately, far: 0, mode: '', kind: e.pointerType };
+      touch = e.pointerType === 'touch',
+      p = look(sx, sy, touch),
+      a = { sx, sy, x0: sx, y0: sy, t: lately, far: 0, mode: '', touch };
     add.moon.look = [p.X, p.Y];
     hands.set(e.pointerId, a);
+    if (touch) mouse.on = false;
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch (err) {
@@ -737,18 +691,19 @@
     }
     if (hands.size === 2) {
       const [q, r] = [...hands.values()];
-      pinch = { d: max(40, hypot(q.sx - r.sx, q.sy - r.sy)), z: stage.goal.z, wx: stage.cam.wx((q.sx + r.sx) / 2), wy: stage.cam.wy((q.sy + r.sy) / 2), on: false };
+      pinch = { d: max(40, hypot(q.sx - r.sx, q.sy - r.sy)), z: stage.goal.z, level: stage.level, wx: stage.cam.wx((q.sx + r.sx) / 2), wy: stage.cam.wy((q.sy + r.sy) / 2), on: false };
     } else if (hands.size > 2) pinch = null;
-    // From close by a finger may also want to look around, so there it counts when it is lifted.
-    if (stage.close) {
-      a.pan = { x: stage.goal.x, y: stage.goal.y };
-      a.mode = p.o.kind === 'window' && perf.awake.has(p.o.id) ? 'window' : '';
-    } else a.mode = poke(p);
+    // From close by one can also take hold of the picture and pull. A finger might only be about
+    // to do that, so there it counts when it is lifted.
+    if (stage.close) a.pan = { x: stage.goal.x, y: stage.goal.y };
+    if (touch && a.pan) a.mode = p.o.kind === 'window' && perf.awake.has(p.o.id) ? 'window' : 'wait';
+    else a.mode = poke(p);
     a.id = p.o.id;
   });
   canvas.addEventListener('pointermove', (e) => {
     const [sx, sy] = spot(e),
       a = hands.get(e.pointerId);
+    if (e.pointerType !== 'touch') mouse.move(sx, sy);
     if (!a) {
       if (e.pointerType !== 'touch') over(sx, sy);
       return;
@@ -766,7 +721,9 @@
       }
       if (pinch.on) {
         const z = clamp((pinch.z * k) / pinch.k, stage.rest.z, stage.zmax());
-        stage.look(pinch.wx - ((q.sx + r.sx) / 2 - stage.vw / 2) / z, pinch.wy - ((q.sy + r.sy) / 2 - stage.vh / 2) / z, z);
+        pinch.x = (q.sx + r.sx) / 2;
+        pinch.y = (q.sy + r.sy) / 2;
+        stage.look(pinch.wx - (pinch.x - stage.vw / 2) / z, pinch.wy - (pinch.y - stage.vh / 2) / z, z);
         leave();
         return;
       }
@@ -775,11 +732,17 @@
     if (a.pan) {
       a.sx = sx;
       a.sy = sy;
-      if (a.far > 9 && hands.size === 1 && a.mode !== 'done') {
-        leave();
-        canvas.style.cursor = 'grabbing';
-        stage.look(a.pan.x - (sx - a.x0) / stage.goal.z, a.pan.y - (sy - a.y0) / stage.goal.z, stage.goal.z);
+      if (a.far < (a.touch ? 13 : 24) || hands.size > 1 || a.mode === 'done') return;
+      if (!a.pull) {
+        // (from here on, so that nothing jumps)
+        a.pull = true;
+        a.x0 = sx;
+        a.y0 = sy;
+        a.pan = { x: stage.goal.x, y: stage.goal.y };
       }
+      leave();
+      canvas.style.cursor = 'grabbing';
+      stage.look(a.pan.x - (sx - a.x0) / stage.goal.z, a.pan.y - (sy - a.y0) / stage.goal.z, stage.goal.z);
       return;
     }
     if (a.mode === 'done') return;
@@ -800,58 +763,186 @@
   const lift = (e) => {
     const a = hands.get(e.pointerId);
     hands.delete(e.pointerId);
+    if (pinch && pinch.on) settleDown();
     if (hands.size < 2) pinch = null;
     if (!a) return;
     // (a phone only allows sound once the finger has been lifted)
     engine.start();
     if (a.id && stage.windows[a.id]) stage.windows[a.id].press = 0;
     if (e.type === 'pointercancel') return;
-    if (a.pan && a.far < 10 && a.mode !== 'done') {
-      const [sx, sy] = spot(e);
-      poke(look(sx, sy, e.pointerType === 'touch'));
+    if (a.touch && a.pan && a.far < 13 && a.mode !== 'done') {
+      const p = look(...spot(e), true),
+        q = p.o.kind === 'window' && stage.L.cells[p.o.id];
+      poke(p);
+      // half of it is somewhere outside the picture
+      if (q && stage.close) stage.reveal(q.x, q.y, q.x + OW, q.y + QH.dim.OH);
     }
-    if (e.pointerType === 'touch') leave();
+    if (a.touch) leave();
     else over(...spot(e));
   };
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
-  canvas.addEventListener('pointerleave', leave);
+  // Two fingers can stop anywhere. The picture then goes to the nearest of its three places.
+  function settleDown() {
+    const { steps } = stage,
+      z = stage.goal.z,
+      far = Math.log(z / pinch.z);
+    let level = [0, 1, 2].reduce((a, b) => (abs(Math.log(z / steps[b])) < abs(Math.log(z / steps[a])) ? b : a));
+    if (level === pinch.level && abs(far) > 0.18) level = clamp(level + (far > 0 ? 1 : -1), 0, 2);
+    stage.zoom(level, pinch.x, pinch.y);
+    pinch = null;
+  }
   // A finger that stays on a lit window puts whoever lives there back to bed.
   function press(t) {
     for (const a of hands.values()) {
       if (a.mode !== 'window' || !a.id) continue;
-      const w = stage.windows[a.id],
-        u = (t - a.t) / LONG;
+      const w = stage.windows[a.id];
+      // (two fingers want to come closer, and nobody to go to bed)
+      if (hands.size > 1) a.t = t;
+      const u = (t - a.t) / LONG;
       if (a.far > 14 || !perf.awake.has(a.id) || (phase !== 'night' && phase !== 'open')) {
         w.press = 0;
-        a.mode = 'done';
+        a.mode = a.pan && a.far < 13 ? 'wait' : a.pan ? '' : 'done';
         continue;
       }
       w.press = clamp((u - 0.35) / 0.65, 0, 1);
       if (u >= 1) {
         a.mode = 'done';
-        w.gag = w.fun = null;
+        w.gag = null;
         goodnight(a.id);
       }
     }
+  }
+
+  /* ---------- closer, and around the corner ---------- */
+
+  // Near the edge of the picture the mouse pushes it along, as far as there is something to see.
+  const mouse = {
+    on: false,
+    x: 0,
+    y: 0,
+    calm: 0, // until then, and until it moves again, it pushes nothing
+    from: [0, 0],
+    out: 0, // it has left the window. It meant to go on
+    since: 0,
+    vx: 0,
+    vy: 0,
+    seen: 0,
+    move(x, y) {
+      if (clock() < this.calm) this.from = [x, y];
+      else if (hypot(x - this.from[0], y - this.from[1]) > 4) this.calm = 0;
+      Object.assign(this, { on: true, x, y, out: 0 });
+    },
+    // The picture has just jumped: what one was pointing at should not run away.
+    rest(secs) {
+      this.calm = clock() + secs;
+      this.from = [this.x, this.y];
+      this.vx = this.vy = 0;
+    },
+    step(t, dt) {
+      const { vw, vh, box, goal: g } = stage,
+        near = stage.close && !pinch,
+        mx = clamp(vw * 0.13, 56, 190),
+        my = clamp(vh * 0.13, 56, 140),
+        hw = vw / (2 * g.z),
+        hh = vh / (2 * g.z),
+        // where there is more
+        more = near ? [g.x - hw > box.x0 + 2, g.x + hw < box.x1 - 2, g.y - hh > box.y0 + 2, g.y + hh < box.y1 - 2] : [false, false, false, false],
+        how = (d, m) => Math.pow(clamp(1 - d / m, 0, 1), 1.4),
+        here = this.on && near && !this.calm && !hands.size && (!this.out || t < this.out),
+        p = here ? [how(this.x, mx), how(vw - this.x, mx), how(this.y, my), how(vh - this.y, my)].map((v, i) => (more[i] ? v : 0)) : [0, 0, 0, 0],
+        ax = p[1] - p[0],
+        ay = p[3] - p[2];
+      if (!ax && !ay) this.since = t;
+      const go = t - this.since > 0.14 ? 0.6 * max(vw, vh * 1.2) : 0,
+        k = 1 - exp(-dt / 0.16);
+      this.vx += (ax * go - this.vx) * k;
+      this.vy += (ay * go - this.vy) * k;
+      if (abs(this.vx) + abs(this.vy) > 4) stage.look(g.x + (this.vx * dt) / g.z, g.y + (this.vy * dt) / g.z, g.z);
+      else this.vx = this.vy = 0;
+      // and what is under it now is something else
+      if (this.on && !this.out && !hands.size && t > this.seen && stage.still < 0.2) {
+        this.seen = t + 0.1;
+        over(this.x, this.y);
+      }
+      arrows(this.on ? more : [false, false, false, false], p);
+    }
+  };
+  // Four arrows say where there is more.
+  const sides = [...document.querySelectorAll('#more i')];
+  let pointing = '';
+  function arrows(more, p) {
+    const key = more.map((m, i) => (m ? (p[i] > 0.02 ? 2 : 1) : 0)).join('');
+    if (key === pointing) return;
+    pointing = key;
+    sides.forEach((b, i) => (b.className = ['', 'on', 'on go'][+key[i]]));
+  }
+  canvas.addEventListener('pointerleave', (e) => {
+    leave();
+    if (e.pointerType === 'touch') return;
+    // over a button it does nothing. Outside the window it goes on for a moment
+    if (e.relatedTarget) return void (mouse.on = false);
+    const [x, y] = spot(e),
+      { vw, vh } = stage,
+      d = [x, vw - x, y, vh - y],
+      i = d.indexOf(min(...d));
+    mouse.x = i === 0 ? 0 : i === 1 ? vw : clamp(x, 0, vw);
+    mouse.y = i === 2 ? 0 : i === 3 ? vh : clamp(y, 0, vh);
+    mouse.out = clock() + 2.5;
+  });
+  addEventListener('blur', () => (mouse.on = false));
+
+  // One notch of the wheel, or one stroke on the pad, is one step.
+  const wheel = { t: -9, from: -9, sum: 0, n: 0, low: 0, done: false, wait: 0 };
+  function roll(d, sure, enough) {
+    const t = clock(),
+      m = abs(d);
+    if (t - wheel.t > 0.15 || d > 0 !== wheel.sum > 0) Object.assign(wheel, { sum: 0, n: 0, done: false });
+    wheel.t = t;
+    if (wheel.done) {
+      // what is left of the last stroke does not count, until somebody pushes again
+      if (sure ? t - wheel.from > 0.28 : t - wheel.from > 0.36 && m > wheel.low * 1.6 + 5) Object.assign(wheel, { sum: 0, n: 0, done: false });
+      else wheel.low = min(wheel.low, m);
+      if (wheel.done) return 0;
+    }
+    wheel.sum += d;
+    wheel.n++;
+    if (!sure && abs(wheel.sum) < enough) return 0;
+    Object.assign(wheel, { from: t, low: m, done: true });
+    return d < 0 ? 1 : -1;
   }
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
       const [x, y] = spot(e),
-        g = stage.goal;
-      if (!e.ctrlKey && stage.close && abs(e.deltaX) > abs(e.deltaY)) {
-        stage.look(g.x + e.deltaX / g.z, g.y, g.z);
-        return;
-      }
-      const z = clamp(g.z * exp(-clamp(e.deltaY, -160, 160) * (e.ctrlKey ? 0.012 : 0.0024)), stage.rest.z, stage.zmax()),
-        wx = (x - stage.vw / 2) / g.z + g.x,
-        wy = (y - stage.vh / 2) / g.z + g.y;
-      stage.look(wx - (x - stage.vw / 2) / z, wy - (y - stage.vh / 2) / z, z);
+        g = stage.goal,
+        unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1,
+        dx = e.deltaX * unit,
+        dy = e.deltaY * unit,
+        step = (way) => way && closer(stage.level + way, x, y);
+      lately = clock();
+      if (!e.ctrlKey && stage.close && abs(dx) > abs(dy)) return void stage.look(g.x + dx / g.z, g.y, g.z);
+      if (!dy) return;
+      step(roll(dy, e.deltaMode > 0 || abs(dy) >= 90, e.ctrlKey ? 9 : 22));
+      // (some wheels turn very softly: one single small notch is one as well)
+      clearTimeout(wheel.wait);
+      if (!wheel.done && !e.ctrlKey) wheel.wait = setTimeout(() => !wheel.done && wheel.n < 3 && abs(wheel.sum) > 3 && step(wheel.sum < 0 ? 1 : -1), 90);
     },
     { passive: false }
   );
+  // (x, y) on the screen is what somebody is interested in
+  function closer(level, x, y) {
+    level = clamp(level, 0, 2);
+    if (level === stage.level) return;
+    stage.zoom(level, x, y);
+    nearer();
+  }
+  // There is more than one can see now. Somebody has to say so, once.
+  function nearer() {
+    mouse.rest(0.5);
+    if (stage.close && !told.near) at(clock() + 1.2, () => stage.close && !told.near && ((told.near = 1), say(mouse.on ? 'edge' : 'drag', 6)));
+  }
   for (const k of ['contextmenu', 'gesturestart', 'dblclick', 'selectstart']) document.addEventListener(k, (e) => e.preventDefault());
   document.addEventListener('touchmove', (e) => e.cancelable && e.preventDefault(), { passive: false });
 
@@ -891,12 +982,16 @@
 
   /* ---------- the buttons ---------- */
 
+  // Closer, very close, and back again: towards what was touched last, if that can still be seen.
   function lean() {
-    if (stage.close) stage.back();
-    else {
-      stage.leanIn(stage.hover || stage.focus || touched);
-      hold = 0;
-    }
+    const level = (stage.level + 1) % 3,
+      { goal: g, vw, vh } = stage,
+      q = stage.L.cells[stage.focus || touched],
+      o = (!stage.focus && aim) || { x: q.x + OW / 2, y: q.y + QH.dim.OH / 2 },
+      seen = abs(o.x - g.x) < (vw * 0.46) / g.z && abs(o.y - g.y) < (vh * 0.44) / g.z;
+    if (seen) stage.centre(level, o.x, o.y);
+    else stage.zoom(level);
+    nearer();
   }
   let calling = 0;
   function surprise() {
@@ -909,7 +1004,12 @@
       return;
     }
     calling = t + 1.6;
-    if (visitors.surprise(true)) return;
+    if (visitors.surprise(true)) {
+      // not two at a time. And one has to be able to see it
+      calling = t + clamp(visitors.busy - t, 1.6, 7);
+      stage.back();
+      return;
+    }
     play.sparks(stage.L.W * 0.5, stage.L.GY - 60, 18, null, 130);
     play.noise('pop', stage.L.W * 0.5, { m: 2 });
   }
@@ -946,7 +1046,7 @@
       };
     name('bells', ui.bells);
     name('hush', ui.hush);
-    name('lean', stage.close ? ui.step : ui.lean);
+    name('lean', stage.level === 2 ? ui.step : ui.lean);
     name('again', ui.again);
     name('sun', ui.sun);
     name('enter', ui.enter);
@@ -976,12 +1076,20 @@
     if (k === 'escape') return stage.back();
     if (k === 'm') return mute(!engine.muted);
     if (k === 'z') return lean();
+    if (k === '+' || k === '=') return closer(stage.level + 1);
+    if (k === '-') return closer(stage.level - 1);
     if (k === 's') {
       engine.start();
       return surprise();
     }
     const d = { arrowleft: [0, -1], arrowright: [0, 1], arrowup: [-1, 0], arrowdown: [1, 0] }[k];
     if (!d) return;
+    if (!id && stage.close) {
+      const g = stage.goal;
+      stage.look(g.x + (d[1] * 0.2 * stage.vw) / g.z, g.y + (d[0] * 0.2 * stage.vh) / g.z, g.z);
+      mouse.rest(0.3);
+      return e.preventDefault();
+    }
     const L = stage.L,
       q = L.cells[id || touched],
       r = clamp(q.row + (id ? d[0] : 0), 0, L.rows - 1),
@@ -1014,7 +1122,9 @@
           stage.focus = touched = id;
           peek = glance(id);
           hold = 0;
-          if (stage.close) stage.leanIn(id);
+          if (!stage.close) return;
+          stage.leanIn(id);
+          mouse.rest(0.3);
         });
         b.addEventListener('blur', leave);
         b.addEventListener('blur', () => (stage.focus = null));
@@ -1062,6 +1172,7 @@
     last = now;
     while (agenda.length && agenda[0].t <= now) QH.safe(agenda.shift().fn);
     sunrise(now, dt);
+    mouse.step(now, dt);
     stage.follow(dt, calm.matches);
     const n = up(),
       s = readers.astronomer;
@@ -1119,11 +1230,13 @@
       if (stage.there) idle();
       if (n > 2) burnt = now;
       const b = document.body.classList,
-        want = [phase, now > burnt + 2.5 ? 'asleep' : '', day.eve ? 'eve' : '', stage.dawn > 0.5 ? 'day' : '', stage.close ? 'near' : '', engine.muted ? 'mute' : '', stage.there ? 'here' : ''].filter(Boolean).join(' ');
+        want = [phase, now > burnt + 2.5 ? 'asleep' : '', day.eve ? 'eve' : '', stage.dawn > 0.5 ? 'day' : '', stage.close ? 'near' : '', stage.level === 2 ? 'nearest' : '', engine.muted ? 'mute' : '', stage.there ? 'here' : ''].filter(Boolean).join(' ');
       if (want !== mood) {
         mood = want;
         b.value = want;
         label();
+        // (whoever has gone back again need not be told how to look around)
+        if (!stage.close && ['edge', 'drag'].some((k) => shown === tag(words(k)))) hold = 0;
       }
       $('bells').disabled = n === 24;
       $('hush').disabled = n === 0;
@@ -1132,7 +1245,7 @@
       // costumes of people who were only passing by
       stage.art.tidy((name) => /^s-(carol|santa|critters|wonders|bakery|girlplay)$/.test(name), day.on ? 6 : 2, 50);
       // what only the night needs, and what only the day does
-      stage.art.tidy((name) => (day.on ? /^r-[a-z]+$/ : /^(day-|s-(wheels|morning|daystreet)$)/).test(name), 0, 40);
+      stage.art.tidy((name) => (day.on ? /^r-[a-z]+$/ : /^(day-|s-(wheels|morning|daystreet|walk[123])$)/).test(name), 0, 40);
     }
   }
 
@@ -1197,7 +1310,7 @@
   }
   // For anybody who opens the console to see what is under the floorboards: try QH.debug.ring().
   QH.debug = {
-    perf, engine, stage, street, readers, play, add, visitors, day, knock, tickle, prank: (id, name) => prank(id, name, clock()), goodnight, ring, hush, again, finale, goHome, comeOut, light, dim, at, say, surprise, lean, game,
+    perf, engine, stage, street, readers, play, add, visitors, day, knock, tickle, gag: (id) => gag(id, clock()), scene: (id) => day.act(id, QH.MORNING[id], clock()), goodnight, ring, hush, again, finale, goHome, comeOut, light, dim, at, say, surprise, lean, closer, mouse, game,
     tap(x, y) {
       return poke(look(stage.cam.sx(x), stage.cam.sy(y)));
     },

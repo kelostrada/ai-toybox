@@ -1,19 +1,19 @@
 /* Quiet Hours: the day after.
 
    At seven quiet hours are over, and Mr. Osgood has been waiting for that all
-   night. Everybody gets up (morning.js) and goes to work, one after the other
-   and each in their own way (commute.js). While they are out their flats are not
-   as empty as they should be (secret.js), and other things come along the street
-   than by night (daystreet.js). When you have had enough, the tram brings them
-   all home again. */
+   night. Everybody gets up, and then the house is quite calm: they sit in their
+   rooms, and only when somebody touches a window does something happen in there,
+   what they do every morning (morning.js) or the joke from last night (flats.js),
+   in turns. Now and then one of them goes for a walk, and leaves an empty room
+   (walkers.js). Meanwhile things come along the street, one at a time (daystreet.js). */
 (function (root) {
   'use strict';
   const QH = root.QH,
     P = QH.P,
     h = QH.hash;
-  const { lerp, clamp, ease } = P;
-  const { sin, cos, PI, floor, ceil, min, max, abs, exp, hypot, random } = Math;
-  const { pick, between, INKS, wob } = QH;
+  const { clamp } = P;
+  const { sin, PI, floor, ceil, min, max, abs, random } = Math;
+  const { INKS } = QH;
   const BEAT = QH.BAR / 4;
   // a little too far, and back
   const over = (k) => {
@@ -25,23 +25,26 @@
   const SHEETS = [
     ['day-rooms', 2],
     ['day-folk', 2],
-    ['s-wheels', 3],
     ['s-morning', 3],
-    ['s-daystreet', 3]
+    ['s-daystreet', 3],
+    ['s-wheels', 4],
+    ['s-walk1', 4],
+    ['s-walk2', 4],
+    ['s-walk3', 4]
   ];
+  // Whose joke needs the dark.
+  const NIGHT = { astronomer: 1, broom: 1 };
 
-  // `game` is what main.js lends: prank, toss, say, silly, comeOut, inBed, night
+  // `game` is what main.js lends: gag, toss, settle, comeOut, inBed, night
   QH.daytime = function (play, add, game) {
     const { stage, street, engine } = play,
-      { flock } = play,
-      { silly } = game;
+      { flock } = play;
 
     const D = (add.day = {
-      silly,
-      on: false, // from the cockerel until the tram has gone
+      on: false, // from the cockerel until the lamps go on
       eve: 0, // since when it has been getting dark
       calm: false, // everybody is up
-      flat: {}, // id -> { id, where: bed, home, leaving, out, coming; since, until, taps }
+      flat: {}, // id -> { id, where: bed, home, dressing, out, up (on the stairs); since }
       line: [], // what happens when
 
       at(t, fn) {
@@ -65,17 +68,15 @@
         this.eve = 0;
         this.calm = false;
         this.line = [];
-        this.next = 1e12;
         for (const w of stage.order) {
           w.day = { open: false };
           w.life = w.fun = w.gag = null;
           w.awake = w.away = false;
           w.lamp = 0;
-          this.flat[w.id] = { id: w.id, where: 'bed', since: t, until: 0, taps: 0 };
+          this.flat[w.id] = { id: w.id, where: 'bed', since: t, last: '', heap: 0 };
         }
         // (he has been up for hours)
         this.flat.broom.where = 'out';
-        this.flat.broom.until = 1e12;
         const T = ceil((t + 0.6) / BEAT) * BEAT;
         this.at(T, () => rooster.come(T));
         this.at(T + 1.2, () => rooster.crow(play.clock()));
@@ -93,14 +94,12 @@
         const n = ceil(line.length / 2);
         this.at(first + n * BEAT, () => {
           stage.windows.broom.day.open = stage.windows.broom.awake = true;
-          this.live('broom', 'secret');
         });
         this.at(first + 2 * BEAT, () => game.inBed() && game.comeOut());
         this.at(first + 4 * BEAT, () => engine.band(['drum', 'oom'], play.clock()));
         this.at(first + 8 * BEAT, () => engine.band(['drum', 'oom', 'pah'], play.clock()));
         this.at(first + n * BEAT, () => {
           this.calm = true;
-          this.next = play.clock() + 9;
           engine.perf.setParade(false, play.clock());
           engine.band(['drum', 'oom', 'pah', 'tune'], play.clock());
           play.say('up', 7);
@@ -129,43 +128,29 @@
         w.hit = t;
         w.day.open = true;
         play.noise('curtain', w.q.x + 84, { v: 0.7 });
+        this.live(id);
         this.act(id, 'am-up', t);
-        this.at(t + 1.3, () => f.where === 'home' && this.live(id, 'home'));
       },
 
       /* ---------- what goes on in the flats ---------- */
 
-      act(id, name, t, o) {
+      // Whoever is at home sits there, and that is all.
+      live(id) {
         const w = stage.windows[id];
-        if (!QH.SKITS[name]) return null;
-        w.fun = new QH.Fun(w, name, t, silly, o);
-        QH.stockSkit && QH.stockSkit(play, w.fun);
-        return w.fun;
+        w.life = new QH.Fun(w, 'am-idle', play.clock(), play);
       },
-      // Something that goes on and on: whoever is at home does what they do every morning, and when nobody is ...
-      live(id, what) {
+      // Until somebody wants to see something.
+      act(id, name, t) {
         const w = stage.windows[id],
-          f = this.flat[id],
-          home = what === 'home',
-          l = (home ? QH.MORNING : QH.SECRETS) || {},
-          names = (l[id] || l.any || []).filter((n) => QH.SKITS[n]);
-        w.day.glass = false;
-        if (!names.length) return (w.life = home ? new QH.Fun(w, 'am-idle', play.clock(), silly) : null);
-        // the first thing in the morning is always the same; what goes on when they are out is not
-        const k = home ? 'habit' : 'secret',
-          was = f[k],
-          n = names.length;
-        f[k] = was === undefined ? (home ? 0 : floor(random() * 7)) : was + 1;
-        // (if possible not the same as somewhere else in the house; but nobody has the same breakfast twice running)
-        const on = new Set(stage.order.filter((o) => o !== w && o.life).map((o) => o.life.name));
-        for (let i = 0; i < (home && was !== undefined ? n - 1 : n); i++)
-          if (!on.has(names[(f[k] + i) % n])) {
-            f[k] += i;
-            break;
-          }
-        w.life = new QH.Fun(w, names[f[k] % n], play.clock(), silly);
-        w.day.glass = !!w.life.def.glass;
-        return w.life;
+          x = w.q.x + 84,
+          f = new QH.Fun(w, name, t, play),
+          { def } = f,
+          l = typeof def.noise === 'function' ? def.noise(f) : def.noise;
+        w.fun = f;
+        engine.stock(l.map(([, k, m]) => [k, m]), 1);
+        // (a little ahead, so that they are on time)
+        for (const [a, k, m, v] of l) play.in(a - 0.1, () => w.fun === f && play.noise(k, x, { at: t + a, m, v }));
+        return f;
       },
       homes() {
         const t = play.clock();
@@ -184,136 +169,63 @@
           t = play.clock(),
           x = q.x + clamp(dx === undefined ? 84 : dx, 14, 154),
           y = q.y + clamp(dy === undefined ? 60 : dy, 16, 106);
+        w.point = t;
         if (this.eve || f.where === 'bed') {
           // still asleep. Not for long
-          const T = game.toss(x, y, 1, (u) => {
+          game.toss(x, y, 1, (u) => {
             w.splat(x - q.x, y - q.y, u, floor(u * 60) % 999);
             street.crumbs(x, y, u, 10);
             if (!this.eve) this.rise(id, u);
           });
-          void T;
           return;
         }
-        if (f.where === 'home') {
-          if (w.busy(t)) {
-            w.lag += 5;
-            for (const k of [w.fun, w.life]) if (k) k.bump = t;
-            play.noise('boing', x, { m: 3, v: 0.45 });
-            return;
-          }
-          // their own joke, one of the others, their own again ...
-          if (f.taps++ % 2 === 0 && this.oops(id, t, x - q.x, y - q.y)) return;
-          for (let i = 0; i < 2; i++) {
-            const n = QH.sillyFor(w, silly);
-            if (n) return game.prank(id, n, t);
-          }
-          this.oops(id, t, x - q.x, y - q.y);
+        if (f.where !== 'home') return this.empty(id, x, y);
+        if (w.busy(t)) {
+          // one thing at a time
+          w.lag += 5;
+          if (w.fun) w.fun.bump = t;
+          play.noise('boing', x, { m: 3, v: 0.45 });
           return;
         }
-        // nobody at home ... or is there?
-        if (w.busy(t)) return void ((w.lag += 5), play.noise('boing', x, { m: 3, v: 0.45 }));
-        if (this.oops(id, t, x - q.x, y - q.y)) return;
+        play.notes(x, y, 2);
+        // the joke from last night every other time (as soon as the picture of it has come)
+        const own = QH.MORNING[id],
+          night = !NIGHT[id] && stage.art.has(id, 1) && (f.last === 'day' || !own) && game.gag(id, t);
+        f.last = night ? 'night' : 'day';
+        if (night) return;
+        const { def } = this.act(id, own, t),
+          say = def.say[QH.lang];
+        play.say({ flat: q.flat, title: say[0], line: say[1] }, def.d + 1.5);
+      },
+      // Nobody at home. It is still a window.
+      empty(id, x, y) {
+        const w = stage.windows[id],
+          f = this.flat[id];
         game.toss(x, y, 0.8, (u) => {
           street.crumbs(x, y, u, 10, 60);
-          if (w.life || f.where !== 'out') return;
-          w.fun = QH.SKITS['am-nobody'] ? new QH.Fun(w, 'am-nobody', u, silly, { X: x - q.x, Y: y - q.y }) : null;
-          play.noise('squeak', x, { m: floor(random() * 3), in: 0.4 });
+          w.lag += 3;
+          // (there may be somebody in there after all, or the window may be shut)
+          if (w.fun) w.fun.bump = u;
+          else if (w.sash < 0.5) w.splat(x - w.q.x, y - w.q.y, u, floor(u * 60) % 999);
+          else if (f.where === 'out' || f.where === 'up') add.walkers.hit(id, u, x - w.q.x, y - w.q.y);
         });
-      },
-      // Whatever is going on in there goes wrong.
-      oops(id, t, dx, dy) {
-        const w = stage.windows[id],
-          f = this.flat[id],
-          l = w.life;
-        if (!l || !l.def.tap || l.def.tap(l, t, dx, dy) === false) return false;
-        const say = l.def.say && l.def.say[QH.lang];
-        if (say && say[0]) play.say({ flat: w.q.flat, title: say[0], line: say[1] }, max(5, (l.def.last || 0) + 1.5));
-        play.notes(w.q.x + dx, w.q.y + dy, 2);
-        // the third time it would only be half as funny
-        const home = f.where === 'home';
-        if (l.n >= 2 && l.def.last && ((home ? QH.MORNING : QH.SECRETS)[id] || []).length > 1) {
-          const next = t + l.def.last - 0.12;
-          if (home) play.noise('poof', w.q.x + 84, { at: next, v: 0.6 }), (l.next = next);
-          this.at(t + l.def.last + 0.1, () => {
-            if (w.life !== l) return;
-            const n = this.live(id, home ? 'home' : 'secret');
-            if (home) Object.assign(n, { next, seed: l.seed });
-          });
-        }
-        return true;
+        play.say(this.about(id), 5);
       },
       // What the caption says about a flat.
       about(id) {
         const { flat } = stage.L.cells[id],
           f = this.flat[id],
           T = QH.T.day[id] || ['', ''],
-          name = QH.T.flats[id][0];
-        if (f.where === 'bed') return { flat, title: name, line: QH.T.flats[id][2] };
-        return { flat, title: name, line: f.where === 'home' ? T[0] : T[1] };
+          S = QH.T.say,
+          line = { bed: QH.T.flats[id][2], home: T[0], dressing: S[id === 'dog' ? 'lead' : 'dressing'][1], out: T[1], up: S.stairs[1] };
+        return { flat, title: QH.T.flats[id][0], line: line[f.where] };
       },
-
-      /* ---------- off to work, and home again ---------- */
-
-      leave(id, t) {
-        const f = this.flat[id],
-          w = stage.windows[id];
-        if (f.where !== 'home') return false;
-        f.where = 'leaving';
-        f.since = t;
-        w.life = null;
-        this.act(id, 'am-bye', t);
-        this.at(t + 1.7, () => {
-          if (f.where === 'leaving' || f.where === 'out') this.at(play.clock() + between(1.5, 5), () => f.where !== 'home' && !this.eve && this.live(id, 'secret'));
-        });
-        // (not everybody needs a door)
-        if (!(QH.ROLE[id] || {}).wall) this.door(t + 2.1, 1.7);
-        this.at(t + 2.5, () => {
-          if (this.eve) return;
-          add.commute.go(id, play.clock());
-          play.say(this.about(id), 6);
-        });
-        return true;
-      },
-      // They have gone round the corner.
-      gone(id) {
-        const f = this.flat[id];
-        f.where = 'out';
-        f.since = play.clock();
-        f.until = f.since + between(45, 100);
-      },
-      // And there they are again.
-      back(id, t) {
-        const f = this.flat[id];
-        if (f.where !== 'out') return false;
-        f.where = 'coming';
-        f.since = t;
-        add.commute.come(id, t);
-        return true;
-      },
-      home(id, how) {
-        const f = this.flat[id],
-          w = stage.windows[id],
-          t = play.clock();
-        f.where = 'home';
-        f.since = t;
-        const l = w.life;
-        w.life = null;
-        // whoever was in there has to be quick
-        if (l && l.def.flee) {
-          w.fun = l;
-          l.def.flee(l, t);
-          l.d = t - l.t + 1.1;
-          this.at(t + 1.1, () => f.where === 'home' && (this.act(id, 'am-back', play.clock()), this.live(id, 'home')));
-        } else {
-          this.act(id, how || 'am-back', t);
-          this.live(id, 'home');
-        }
-      },
+      // The front door, for as long as somebody needs it.
       door(t, secs) {
         this.at(t, () => {
           if (!street.doorWant) play.noise('latch', stage.L.door.x + 34, { v: 0.7 });
           street.doorWant = 1;
-          this.open = play.clock() + secs;
+          this.open = max(this.open || 0, play.clock() + secs);
         });
         this.at(t + secs + 0.05, () => {
           if (play.clock() < this.open || !street.doorWant) return;
@@ -324,27 +236,11 @@
 
       /* ---------- a step of the day ---------- */
 
-      step(t, dt) {
+      step(t) {
         while (this.line.length && this.line[0].t <= t) QH.safe(this.line.shift().fn);
         if (!this.on) return;
-        if (this.eve || !this.calm || t < this.next) return;
-        // One more on the way, or one more on the way back.
-        const c = add.commute,
-          crowd = c ? c.list.length : 9,
-          room = stage.L.wide ? 3 : 2;
-        if (crowd >= room) return void (this.next = t + 1.2);
-        const homes = this.homes().filter((id) => t - this.flat[id].since > 9),
-          outs = stage.L.order.filter((id) => this.flat[id].where === 'out' && t > this.flat[id].until),
-          n = this.count('home');
-        if (homes.length && (n > 9 || (n > 4 && random() < 0.5))) {
-          // whoever has been touched may stay a little longer
-          homes.sort((a, b) => this.flat[a].since + (this.flat[a].taps ? 8 : 0) - this.flat[b].since - (this.flat[b].taps ? 8 : 0) + (random() - 0.5) * 6);
-          this.leave(homes[0], t);
-          this.next = t + (n > 14 ? between(4.6, 6.4) : between(8, 13));
-        } else if (outs.length) {
-          this.back(pick(outs), t);
-          this.next = t + between(7, 12);
-        } else this.next = t + 3;
+        // whoever is being looked at looks back
+        if (stage.hover) stage.windows[stage.hover].point = t;
       },
 
       /* ---------- a finger on the sky ---------- */
@@ -379,23 +275,24 @@
         play.say('eve', 7);
         game.settle('eve');
         street.doorWant = 0;
+        this.open = 0;
         sun.face('yawn', t, 2);
         play.noise('yawn', 0, { m: 0 });
         engine.band(['oom', 'tune'], t);
-        const T = add.tram ? add.tram.bring(t, stage.L.order.filter((id) => this.flat[id].where !== 'home' && this.flat[id].where !== 'bed')) : t + 5;
-        // one window after the other
+        // whoever is still out comes home first
+        const T = (this.till = add.tram ? add.tram.bring(t) : t + 4);
+        // and then they draw the curtains, one after the other
         const l = stage.L.order.slice().sort((a, b) => this.rank(a) - this.rank(b));
         l.forEach((id, i) =>
-          this.at(T + i * 0.13, () => {
+          this.at(T + i * 0.16, () => {
             const w = stage.windows[id];
             w.day.open = false;
-            w.life = w.fun = null;
             w.awake = false;
             if (i % 3 === 0) play.noise('curtain', w.q.x + 84, { v: 0.5 });
           })
         );
         this.at(T + 1, () => engine.band([], play.clock()));
-        this.at(T + 24 * 0.13 + 1.4, () => this.night());
+        this.at(T + 24 * 0.16 + 1.4, () => this.night());
       },
       night() {
         this.stop();
@@ -416,13 +313,13 @@
           w.cur = w.was = 1;
         }
         rooster.t = 0;
-        if (add.commute) add.commute.clear();
+        if (add.walkers) add.walkers.clear();
         if (add.daystreet) add.daystreet.clear();
         this.drummer = null;
       },
       // How light it is: 1, and in the evening less and less.
       get light() {
-        return this.eve ? clamp(1 - (play.clock() - this.eve - 1.5) / 9, 0, 1) : 1;
+        return this.eve ? clamp(1 - (play.clock() - this.eve - 1.5) / (this.till - this.eve + 5), 0, 1) : 1;
       }
     });
 
@@ -491,6 +388,16 @@
       }
     });
     play.wall.unshift(rooster);
+
+    // Somebody has turned the tablet round, and the house has another shape: the same people, but new windows.
+    play.wall.push({
+      kind: 'day',
+      plant(L, fresh) {
+        if (!D.on || fresh === false) return;
+        for (const id in D.flat) if (D.flat[id].where === 'home') D.live(id);
+        if (D.osgood) D.osgood.plant();
+      }
+    });
 
     /* ---------- the sun ---------- */
 
@@ -571,12 +478,6 @@
     });
     play.high.unshift(sun);
 
-    void cos;
-    void exp;
-    void hypot;
-    void wob;
-    void lerp;
-    void ease;
     return D;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

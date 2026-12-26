@@ -115,6 +115,7 @@ void main() {
   vec3 c = texture(uTex, vUv + d * vec2(-1., -1.)).rgb + texture(uTex, vUv + d * vec2(1., -1.)).rgb
          + texture(uTex, vUv + d * vec2(-1., 1.)).rgb + texture(uTex, vUv + d).rgb;
   c = min(c * .25, vec3(6.));
+  c = mix(vec3(0.), c, greaterThanEqual(c, vec3(0.)));
   float l = max(c.r, max(c.g, c.b));
   o = vec4(c * max(0., l - uP.z) / max(l, .0001), 1.);
 }`;
@@ -491,6 +492,9 @@ void main() {
     }
     // Four corners in order, with their places in the picture.
     face(t, x0, y0, u0, v0, x1, y1, u1, v1, x2, y2, u2, v2, x3, y3, u3, v3, r, g, b, a, lit, add) {
+      // (what is not a number would light up half the house)
+      const sum = x0 + y0 + x1 + y1 + x2 + y2 + x3 + y3 + r + g + b + a;
+      if (sum !== sum) return;
       if (this.now !== t) {
         this.flush();
         this.now = t;

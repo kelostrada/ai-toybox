@@ -6,7 +6,7 @@
 house    final/out/*.png          -> public/quiet-hours/art/{house,ground,spill,light}-<kind>.webp
 sprites  final/s/*.png            -> public/quiet-hours/art/s-<file>.webp, one sheet per file in sprites/
 rooms    final/<room>/*.png       -> public/quiet-hours/art/r-<room>.webp (small, for the whole house) and public/quiet-hours/art/r-<room>-hi.webp (for leaning in)
-fun      what cutouts.py made      -> public/quiet-hours/art/r-<room>-fun.webp (the room without them, and them without the room)
+fun      what cutouts.py made      -> public/quiet-hours/art/r-<room>-fun.webp (whoever lives there, without the room)
 days     what daylight.py made     -> public/quiet-hours/art/day-rooms.webp (all of them, small), public/quiet-hours/art/d-<room>-hi.webp (one each, big) and public/quiet-hours/art/day-folk.webp (everybody who lives here once more, small)
 index    gathers art/packed/*.json into public/quiet-hours/js/art-index.js
 """
@@ -123,6 +123,11 @@ def cut(base, fr, box, ppu):
 LO = 2.5
 
 
+def whole(im, x, y, ppu, k):
+    """A small patch that starts on a whole pixel, so that it does not shimmer over the picture underneath."""
+    q = 1 / k; x0, y0 = int(np.floor(x / q) * q), int(np.floor(y / q) * q); big = Image.new('RGBA', (int(np.ceil((x + im.width - x0) / q) * q + 0.5), int(np.ceil((y + im.height - y0) / q) * q + 0.5)), (0, 0, 0, 0)); big.paste(im, (x - x0, y - y0)); return resize(big, k), dict(ox=round(x0 / ppu, 3), oy=round(y0 / ppu, 3), k=LO)
+
+
 def rooms(names):
     for r in names or sorted(d for d in os.listdir(j('final')) if os.path.exists(j('final', d, 'base.png'))):
         D = j('final', r); M = json.load(open(j('out', r + '.json'))); base = Image.open(os.path.join(D, 'base.png')).convert('RGB'); B = np.asarray(base); ppu = base.width / 168
@@ -133,8 +138,7 @@ def rooms(names):
                 p = os.path.join(D, f'{L}-{i}.png'); c = cut(B, np.asarray(Image.open(p).convert('RGB')), M['cut'].get(L), ppu)
                 if c is None: same.append(f'{L}-{i}'); continue
                 im, x, y = c; hi.add(f'{r}@{L}-{i}', im, ox=round(x / ppu, 3), oy=round(y / ppu, 3), k=round(ppu, 4))
-                # the small one starts on a whole pixel, so that it does not shimmer over the picture underneath
-                q = 1 / k; x0, y0 = int(np.floor(x / q) * q), int(np.floor(y / q) * q); big = Image.new('RGBA', (int(np.ceil((x + im.width - x0) / q) * q + 0.5), int(np.ceil((y + im.height - y0) / q) * q + 0.5)), (0, 0, 0, 0)); big.paste(im, (x - x0, y - y0)); lo.add(f'{r}:{L}-{i}', resize(big, k), ox=round(x0 / ppu, 3), oy=round(y0 / ppu, 3), k=LO)
+                a, e = whole(im, x, y, ppu, k); lo.add(f'{r}:{L}-{i}', a, **e)
         lo.save(80); hi.save(80)
         if same: print('  same as at rest:', ' '.join(same))
 
@@ -144,10 +148,8 @@ FUN = 6
 
 def fun(names):
     for r in names or sorted(os.path.basename(f)[:-9] for f in glob.glob(j('out', '*-cut.json'))):
-        D = j('final', r); info = json.load(open(j('out', r + '-cut.json'))); B = np.asarray(Image.open(os.path.join(D, 'base.png')).convert('RGB')); ppu = B.shape[1] / 168; s = Sheet(f'r-{r}-fun', 1400, 5)
-        for i in range(info['gone']):
-            im, x, y = cut(B, np.asarray(Image.open(os.path.join(D, f'gone-{i}.png')).convert('RGB')), None, ppu); s.add(f'{r}:gone-{i}', resize(im, FUN / ppu), ox=round(x / ppu, 3), oy=round(y / ppu, 3), k=FUN)
-        for n, face in [(f'cut-{k}', v['face']) for k, v in info['cuts'].items()] + [('front', [])] * info['front']:
+        D = j('final', r); info = json.load(open(j('out', r + '-cut.json'))); s = Sheet(f'r-{r}-fun', 1400, 5)
+        for n, face in [(f'cut-{k}', v['face']) for k, v in info['cuts'].items()]:
             im = Image.open(os.path.join(D, n + '.png')).convert('RGBA'); real = im.width / 168; im = resize(im, min(1, FUN / real)); k = im.width / 168; im, x, y = trim(im); s.add(f'{r}:{n}', im, ox=round(x / k, 3), oy=round(y / k, 3), k=round(k, 4), **({'pts': {'face': face[0]}} if face else {}))
         s.save(82)
 
@@ -163,6 +165,10 @@ def days(names):
         f = os.path.join(D, 'day-front.png')
         if os.path.exists(f):
             for s, z, k in ((lo, ':', LO), (hi, '@', ppu)): a, x, y = trim(resize(Image.open(f).convert('RGBA'), k / ppu)); s.add(f'day{z}{r}:front', a, ox=round(x / k, 3), oy=round(y / k, 3), k=round(k, 4))
+        # the bed, the bath, the tent: what stays behind when they have gone out
+        f = os.path.join(D, 'day-left.png')
+        if os.path.exists(f):
+            p, x, y = cut(np.asarray(im.convert('RGB')), np.asarray(Image.open(f).convert('RGB')), None, ppu); hi.add(f'day@{r}:left', p, ox=round(x / ppu, 3), oy=round(y / ppu, 3), k=round(ppu, 4)); a, e = whole(p, x, y, ppu, LO / ppu); lo.add(f'day:{r}:left', a, **e)
         if not names or r in names: hi.save(80)
         for k, v in json.load(open(j('out', r + '-cut.json')))['cuts'].items():
             a = Image.open(os.path.join(D, f'cut-{k}.png')).convert('RGBA'); a, x, y = trim(resize(a, MINI * 168 / a.width)); folk.add(f'{r}:mini-{k}', a, ox=round(x / MINI, 3), oy=round(y / MINI, 3), k=MINI)
