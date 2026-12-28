@@ -27,7 +27,7 @@ try {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => {
-    if (m.type() === 'error' || /quiet hours/i.test(m.text())) errors.push(m.text().slice(0, 256));
+    if (m.type() === 'error' || /quiet hours|GL_INVALID|WebGL: INVALID_/i.test(m.text())) errors.push(m.text().slice(0, 256));
   });
   page.on('request', r => { if (/^https?:/.test(r.url())) errors.push(r.url()); });
   const evaluate = fn => page.evaluate(fn);
@@ -39,6 +39,12 @@ try {
   }, id);
   const shot = name => process.env.QH_SHOTS && page.screenshot({ path: join(process.env.QH_SHOTS, name + '.png') });
 
+  if (process.env.QH_SDR) await page.addInitScript(() => {
+    const get = WebGL2RenderingContext.prototype.getExtension;
+    WebGL2RenderingContext.prototype.getExtension = function (name) {
+      return name.includes('color_buffer') ? null : get.call(this, name);
+    };
+  });
   await page.goto(pathToFileURL(join(app, manifest.main)).href);
   await until(() => window.QH?.debug?.stage.veil === 0 && QH.debug.engine.ready);
   assert.ok(await evaluate(() => QH.debug.engine.tv && QH.debug.engine.ahead >= 0.7));
@@ -64,6 +70,47 @@ try {
   await page.waitForTimeout(500);
   await shot('house');
   console.log('OK  offline artwork, worker, 24 rooms, Polish captions');
+  const cached = await evaluate(async () => {
+    const { stage } = QH.debug, { g } = stage;
+    let patches = 0, full = 0, presented = 0, stale = null;
+    const snapshot = () => {
+      const { gl, picture: { w, h, f } } = g;
+      const pixels = new Uint8Array(w * h * 4);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+      return pixels;
+    };
+    const original = g.backdrop;
+    g.backdrop = function (o, repaint) {
+      if (repaint) full++;
+      else patches += this.dirty;
+      original.call(this, o, repaint);
+      presented++;
+      if (stale === null && !repaint && this.dirty && full > 0) {
+        // The same layers composed all at once must match the patched image,
+        // apart from one level of dithering and subpixel rounding.
+        const partial = snapshot();
+        original.call(this, o, true);
+        const all = snapshot();
+        stale = 0;
+        for (let i = 0; i < all.length; i++) if (Math.abs(partial[i] - all[i]) > 3) stale++;
+      }
+    };
+    const first = stage.frame;
+    try {
+      for (let i = 0; i < 32; i++) await new Promise(requestAnimationFrame);
+    } finally {
+      g.backdrop = original;
+    }
+    return { full, patches, presented, frames: stage.frame - first, stale, hdr: g.hdr, error: g.gl.getError() };
+  });
+  assert.equal(cached.error, 0);
+  assert.equal(cached.stale, 0, JSON.stringify(cached));
+  if (process.env.QH_SDR) assert.equal(cached.hdr, false);
+  assert.ok(cached.presented > 0 && cached.presented === cached.frames);
+  assert.ok(cached.full > 0 && cached.full < cached.frames && cached.patches > 0, JSON.stringify(cached));
+  console.log('OK  retained picture refreshes individual windows and presents every frame');
 
   const counter = page.locator('#tv-fps');
   await until(() => /^[1-9]\d* FPS$/.test(document.getElementById('tv-fps')?.textContent));
@@ -74,6 +121,10 @@ try {
   await key('0');
   assert.ok(await counter.isVisible());
   console.log('OK  frame rate visible, click-through and switchable with Blue or 0');
+  await key('9');
+  const sample = page.locator('#tv-sample');
+  assert.ok(await sample.isVisible());
+  assert.equal(await sample.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
 
   const pos = await centre('tap');
   await page.mouse.move(...pos);
@@ -149,6 +200,10 @@ try {
   await evaluate(() => history.back());
   await until(() => !QH.debug.stage.close && !history.state?.near && QH.debug.stage.still > 0.1);
   console.log('OK  three distances, edge pan, drag and webOS history Back');
+  await page.waitForFunction(() => /[\d.]+ FPS · [\d–]+p\np95 [\d.]+ ms/.test(document.getElementById('tv-sample').textContent), null, { timeout: 20000 });
+  console.log('OK  15-second sample from the app', (await sample.textContent()).replace('\n', ', '));
+  await key('9');
+  assert.ok(await sample.isHidden());
 
   await page.mouse.move(...await centre('novelist'));
   await key('ArrowRight');

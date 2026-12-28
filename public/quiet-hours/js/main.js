@@ -323,6 +323,8 @@
   function poke(p) {
     const { o, x, y, X, Y } = p,
       t = clock();
+    if (['sky', 'moon', 'first', 'sun', 'town', 'cloud', 'door', 'home', 'bakery'].includes(o.kind)) stage.skyUntil = t + 1.4;
+    else if (o.kind !== 'window' && o.kind !== 'ground') stage.wallUntil = t + 0.9;
     aim = o.kind === 'window' ? { x: x - o.x + OW / 2, y: y - o.y + QH.dim.OH / 2 } : { x, y };
     switch (o.kind) {
       case 'window':

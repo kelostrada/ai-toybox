@@ -703,10 +703,26 @@
       this.frame++;
       this.watchPace(dt);
       const { g, art, cam, L, light, dpr, dawn, map } = this;
+      g.draws = g.quads = 0;
       art.step(t, this.frame < 3);
-      let live = 0;
+      const px = cam.z * dpr;
+      let live = 0, priority = 0, overlay = null;
       for (const w of this.order) {
         if (w.step(t, dt)) live++;
+        w.seen = this.visible(w.q);
+        if (w.seen) {
+          w.share = px > 3 || this.level ? this.share(w.q) : 1;
+          // In close-up a neighbouring room can be just a few pixels wide.
+          // Spend each upload on the most overdue visible effect, weighted
+          // by its area. Newly lit rooms always get their initial texture.
+          if (QH.tv && this.level && !w.day && (w.awake ? w.R.air : w.R.dark)) {
+            const score = (t - w.when) * w.share * (w.awake ? 1 : 0.35);
+            if (score > priority) {
+              overlay = w;
+              priority = score;
+            }
+          }
+        }
         if (this.fuse < 1) {
           w.lamp *= this.fuse;
           w.level *= this.fuse;
@@ -720,53 +736,104 @@
         s.out = s.level * this.fuse;
       }
       this.sign.fuse = this.fuse;
-      if (light.update(dawn, this.wash, this.spots)) g.light(light);
-      this.expose(dawn);
-      this.sky.prepareLights(g, t, dawn);
+      const lighting = light.update(dawn, this.wash, this.spots);
+      if (lighting) g.light(light);
+      if (lighting || this.loaded !== art.done || map.sum < 0) this.expose(dawn);
       this.spots.length = 0;
 
-      const px = cam.z * dpr,
-        // (only from very close is it worth fetching the best pictures)
-        fine = px > 3.3 && cam.z > this.steps[1] * 1.25 && this.still > 0.12;
-      g.begin(g.scene, 1, 1, 0, 0, [0.01, 0.016, 0.045]);
-      this.page();
-      this.sky.draw(g, art, cam, dawn, t);
-      this.world();
-      this.run('sky', t, dt);
-      this.run('behind', t, dt);
-      // snow, as far as one can see
+      // Only from very close is it worth fetching the best pictures.
+      const fine = px > 3.3 && cam.z > this.steps[1] * 1.25 && this.still > 0.12;
       const kind = L.kind,
         there = this.walls(kind).every((n) => art.has(n, 0));
       this.there = there;
-      const { x0, x1, y1 } = this.box;
-      g.rect(x0 - 50, L.GY - 60, x1 - x0 + 100, y1 - L.GY + 400, SNOW, 1, 2);
-      art.draw('ground-' + kind, 0, 0, { lit: 2 });
-      // (the picture ends somewhere, the snow does not)
-      const e = art.at['ground-' + kind],
-        end = e ? e[6] + e[4] / e[7] : 0;
-      if (e && end < y1) g.fade(x0 - 50, end - 60, x1 - x0 + 100, 60.5, SNOW, 0, SNOW, 1, 0, 2);
+      const moving = this.lastScene !== g.scene || this.cx !== cam.x || this.cy !== cam.y || this.cz !== cam.z;
+      const fresh = moving || this.loaded !== art.done || this.detail !== fine || this.layout !== L;
+      this.lastScene = g.scene;
+      this.cx = cam.x;
+      this.cy = cam.y;
+      this.cz = cam.z;
+      this.loaded = art.done;
+      this.detail = fine;
+      this.layout = L;
+
+      // Stagger the distant scenery, the illuminated facade and the tiny
+      // canvas effects. Immediately refresh when a player touches a prop.
+      const stride = this.idle ? 4 : QH.tv ? 8 : 6;
+      const phase = this.frame % stride;
+      const skyDue = fresh || phase === 0 || (this.sky.path.length && !this.sky.pathEnd) || t < this.skyUntil;
+      const wallDue = fresh || map.sum !== this.lastSpill || phase === stride / 2 || t < this.wallUntil;
+      if (!g.retained || skyDue) {
+        this.sky.prepareLights(g, t, dawn);
+        g.begin(g.scene, 1, 1, 0, 0, [0.01, 0.016, 0.045]);
+        const elapsed = g.retained && this.lastSky ? min(0.15, t - this.lastSky) : dt;
+        this.page();
+        this.sky.draw(g, art, cam, dawn, t);
+        this.world();
+        this.run('sky', t, elapsed);
+        this.run('behind', t, elapsed);
+        // snow, as far as one can see
+        const { x0, x1, y1 } = this.box;
+        g.rect(x0 - 50, L.GY - 60, x1 - x0 + 100, y1 - L.GY + 400, SNOW, 1, 2);
+        art.draw('ground-' + kind, 0, 0, { lit: 2 });
+        // (the picture ends somewhere, the snow does not)
+        const e = art.at['ground-' + kind],
+          end = e ? e[6] + e[4] / e[7] : 0;
+        if (e && end < y1) g.fade(x0 - 50, end - 60, x1 - x0 + 100, 60.5, SNOW, 0, SNOW, 1, 0, 2);
+        if (g.retained) {
+          this.run('inside', t, elapsed);
+          g.flush();
+          this.lastSky = t;
+        }
+      }
+      if (g.retained) {
+        g.dirty = 0;
+        g.cleanRooms = fresh;
+        g.begin(g.rooms, 1, 1, 0, 0, fresh ? [0, 0, 0, 0] : null);
+        this.world();
+      }
       // Only the canvas overlays (steam, a night light) take turns. The
       // characters still move every frame. Keep canvases stable during zoom.
       const close = this.level === 2;
       g.effectScale = QH.tv ? (close ? 1.5 : this.level ? 1 : 0.8) : close ? 3.5 : this.level ? 2 : clamp(this.rest.z * dpr, 1, 1.6);
-      const active = QH.tv ? (close ? 3 : max(4, ceil(live / 2))) : close ? 2 : max(2, ceil(live / 4)),
-        sleeping = close ? 5 : QH.tv ? 24 : 10;
+      const active = close ? 2 : max(2, ceil(live / (g.retained ? 2 : 4))),
+        sleeping = close ? 5 : g.retained ? 24 : 10;
       this.order.forEach((w, i) => {
-        w.seen = this.visible(w.q);
         if (!w.seen) return;
-        w.share = px > 3 ? this.share(w.q) : 1;
         const q = w.q,
           a = light.at(q.x + 84, q.y + 40, true);
-        const turn = (this.frame + i) % (w.live ? active : sleeping) === 0;
-        QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, turn, fine && w.share > 0.5));
+        const turn = !w.day && (QH.tv
+          ? this.level ? w === overlay : (this.frame + i * 2) % 48 === 1
+          : (this.frame + i) % (w.live ? active : sleeping) === 0);
+        const interval = w.day ? (this.level ? 2 : 3) : (this.level ? 6 : 24);
+        const refresh = fresh || (this.frame + i) % interval === 0;
+        QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, turn, fine && w.share > 0.5, refresh));
       });
-      this.run('inside', t, dt);
-      art.draw(`house-${kind}-0`, 0, 0, { lit: 2 });
-      art.draw(`house-${kind}-1`, 0, 0, { lit: 2 });
-      // and the light of every lamp
-      const m = 3.4 * clamp(1 - dawn * 0.8, 0.1, 1);
-      if (there) g.quad(map.to.t, map.x0, map.y0, map.w, map.h, 0, 0, 1, 1, [m, m, m], 1, 6, 1);
-      this.run('wall', t, dt);
+      if (g.retained) g.flush();
+      else this.run('inside', t, dt);
+      if (!g.retained || wallDue) {
+        if (g.retained) {
+          g.begin(g.wall, 1, 1, 0, 0, [0, 0, 0, 0]);
+          this.world();
+        }
+        art.draw(`house-${kind}-0`, 0, 0, { lit: 2 });
+        art.draw(`house-${kind}-1`, 0, 0, { lit: 2 });
+        // and the light of every lamp
+        const m = 3.4 * clamp(1 - dawn * 0.8, 0.1, 1);
+        if (there) g.quad(map.to.t, map.x0, map.y0, map.w, map.h, 0, 0, 1, 1, [m, m, m], 1, 6, 1);
+        this.run('wall', t, g.retained && this.lastWall ? min(0.15, t - this.lastWall) : dt);
+        if (g.retained) {
+          g.flush();
+          this.lastWall = t;
+          this.lastSpill = map.sum;
+        }
+      }
+      // the curtain goes up when there is something to see
+      if (there && this.veil > 0) this.veil = max(0, this.veil - dt / 1.6);
+      const lens = { t, bloomDue: fresh || phase === stride / 2, exposure: 1.06 * (1 - 0.94 * ease(this.veil)), bloom: lerp(0.9, 0.35, dawn), dark: lerp(0.34, 0.1, dawn), over: lerp(0.5, 0.9, dawn), colour: 1.08 };
+      if (g.retained) {
+        g.backdrop(lens, skyDue || wallDue || this.veil > 0);
+        this.world();
+      }
       this.run('street', t, dt);
       this.run('front', t, dt);
       // from close by one would rather see the room than the snow
@@ -776,9 +843,8 @@
       // for somebody who has not found out yet
       if (this.hint) this.ring(this.hint, 0.5 - 0.5 * cos(t * 3.4));
       this.run('top', t, dt);
-      // the curtain goes up when there is something to see
-      if (there && this.veil > 0) this.veil = max(0, this.veil - dt / 1.6);
-      g.finish({ t, exposure: 1.06 * (1 - 0.94 * ease(this.veil)), bloom: lerp(0.9, 0.35, dawn), dark: lerp(0.34, 0.1, dawn), over: lerp(0.5, 0.9, dawn), colour: 1.08 });
+      if (g.retained) g.flush();
+      else g.finish(lens);
     }
     // Resize just the scene. The camera, pointer coordinates, lights, frame
     // counter and HTML controls are independent of the number of GPU pixels.
@@ -796,8 +862,8 @@
         return;
       }
       // Count even very slow frames. Wait for sustained headroom on the way back.
-      this.slow = this.pace > (QH.tv ? 41 : 29) ? this.slow + dt : max(0, this.slow - dt);
-      this.fast = !this.idle && this.pace < (QH.tv ? 28 : 20) ? this.fast + dt : 0;
+      this.slow = this.pace > (QH.tv ? 19 : 29) ? this.slow + dt : max(0, this.slow - dt);
+      this.fast = !this.idle && this.pace < (QH.tv ? 17 : 20) ? this.fast + dt : 0;
       const step = this.slow > 1.8 && this.quality > 0.8 ? -1 : this.fast > 8 && this.quality < 1 ? 1 : 0;
       if (!step) return;
       this.slow = this.fast = 0;

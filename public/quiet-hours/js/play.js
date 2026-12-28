@@ -125,9 +125,10 @@
       });
       s.on('wall', (g, art, t) => {
         for (const o of this.wall) o.draw && o.draw(g, art, t);
-        this.flock.draw('wall', g, art, t);
+        if (!g.retained) this.flock.draw('wall', g, art, t);
       });
       s.on('front', (g, art, t) => {
+        if (g.retained) this.flock.draw('wall', g, art, t);
         for (const o of this.wall) o.over_ && o.over_(g, art, t);
         for (const o of this.fly) o.draw(g, art, t);
         this.flock.draw('front', g, art, t);

@@ -19,8 +19,9 @@ If you already use a paired developer tool, install the `.ipk` in `build/` direc
 - Roll the wheel over the house to move between three distances. At either closer distance, point near an edge to look around. **Back** returns to the whole house. At the whole house, webOS handles Back.
 - Use the arrows and OK when the pointer is hidden. Go down past the bottom floor to reach the buttons. Up takes you back to the windows. The gift brings a surprise, the sun skips to morning and EN or PL switches languages.
 - The top-right number counts game frames per second. Press **Blue** or **0** on the remote, or **F** on a keyboard, to hide or show it.
+- Press **9** to time 15 seconds of normal play. The result shows average FPS, the render height or range, and the 95th percentile frame interval. A p95 of 17 ms means that 95% of the intervals took 17 ms or less. Press **9** again to dismiss the result or cancel a measurement. Leaving the app cancels it too.
 
-The TV draws the house at 720, 810 or 900 lines on a 1080p screen according to frame times. Captions, controls and pointer coordinates stay at full resolution. The actors move every frame while small effects such as steam and the lights in sleeping rooms take turns updating.
+The TV draws the house at 720, 810 or 900 lines on a 1080p screen according to frame times. Captions, controls and pointer coordinates stay at full resolution. The renderer keeps the sky, rooms and facade in GPU memory. It checks each resident's pose every frame and runs the lighting pass over just the changed rectangles between background updates. Snow, street actors and the pointer are drawn over that picture every frame. Distant scenery, light bloom and tiny canvas effects have separate update schedules. A camera move or a newly loaded sheet refreshes the whole picture.
 
 The TV requests an 85 ms audio buffer and schedules the music 750 ms ahead. It uses a short, damped echo for the courtyard. Live taps still play as soon as the device allows. When checking sound under load, listen to the TV itself as well as checking the scheduler counters. A successful scheduling test cannot detect a crackle at the speakers.
 
@@ -35,5 +36,21 @@ node test.mjs
 ```
 
 The test extracts the IPK with `ar` and `tar`, opens it in installed Google Chrome with networking disabled, and simulates remote input at 1080p and 720p. Set `QH_SHOTS` to an existing directory to save screenshots. Check the pointer, long press, scrolling, sound, Back and returning from Home on a real TV as well.
+
+### Compare packaged builds
+
+Run [bench.mjs](bench.mjs) with one or more local IPKs. Without arguments it uses the current build. It starts the real game and audio engine with 23 rooms awake, waits for warmup, and locks the render size at 1280 × 720 for a fair comparison. Output includes the measured resolution, active room count, total elapsed time, frame intervals, draw duration, frames over 25 ms and audio scheduling counters. A GPU readback at each end includes any outstanding work in the elapsed time.
+
+```sh
+QH_RATE=70 QH_SECONDS=15 node bench.mjs build/*_1.0.2_all.ipk build/*_1.0.3_all.ipk
+QH_GPU=swiftshader QH_SERIAL=1 node bench.mjs
+QH_SCENE=concert QH_SECONDS=9 node bench.mjs
+QH_VSYNC=1 QH_HEIGHT=900 node bench.mjs
+QH_SDR=1 node test.mjs
+```
+
+By default the benchmark measures uncapped throughput. `QH_RATE` slows the Chrome renderer's main thread. `QH_GPU=swiftshader` exercises a software GPU. `QH_SERIAL=1` forces every frame to complete before continuing, including the cost of reading a pixel. `QH_VSYNC=1` leaves browser pacing enabled. `QH_SCENE` accepts `house`, `concert`, `zoom` or `day`. The concert starts with all 24 rooms active and then follows the normal game clock. `QH_SDR=1` in the smoke test exercises the TV path without floating-point render targets.
+
+These are comparative Chrome tests. For a hardware check, use the on-screen FPS meter on the LG with the same scene and resolution. A 60 Hz display has 16.67 ms per frame. Check slow frames as well as the average and listen for audible gaps.
 
 The builder stages only the game, its art, licensed fonts and TV controls. It packages each WebP sheet as a separate local script so WebGL can use it from an opaque file origin. It bundles the original audio worker and its imports into a Blob. All TV changes happen in the package. The website remains independent.

@@ -44,10 +44,60 @@ void main() {
   vMode = aMode;
   vPos = aPos;
 }`;
+  // The lens and the sprites in front of the retained picture use the
+  // same shoulder, saturation and sRGB transfer.
+  const TONE = `
+vec3 tone(vec3 c, vec2 uv, float dark, float saturation) {
+  vec2 v = (uv - .5) * vec2(1., .86);
+  c *= 1. - dark * smoothstep(.25, .95, dot(v,v) * 2.3);
+  vec3 h = max(c - .72, 0.);
+  c = min(c, vec3(.72)) + .28 * (1. - exp(-h / .28));
+  c = mix(vec3(dot(c, vec3(.26, .64, .1))), c, saturation);
+  return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
+}`;
+  const COLOUR = (display) => display ? TONE + `
+uniform vec4 uScreen;
+vec4 colour(vec3 c, float a, float add) {
+  c = tone(c * uScreen.x, gl_FragCoord.xy * uScreen.zw, uScreen.y, 1.08);
+  return vec4(c * a, a * (1. - add));
+}` : `
+vec4 colour(vec3 c, float a, float add) { return vec4(c * a, a * (1. - add)); }`;
+
+  // A static seed per flake. A gust can bring three sheets of snow through
+  // at once without streaming hundreds of transformed rectangles per frame.
+  const SNOW = HEAD + `
+layout(location=0) in vec3 aSeed;
+layout(location=1) in vec2 aSway;
+uniform vec4 uWind, uCamera, uSize, uGrid;
+uniform sampler2D uAll;
+out vec4 vFlake;
+void main() {
+  float z = aSeed.z;
+  vec2 p = (aSeed.xy + float(gl_InstanceID) * vec2(.37, .61)) * uSize.xy;
+  p.x += uWind.x * (.5 + z) + sin(uWind.z * aSway.y + aSway.x) * 9. * z;
+  p.y += uWind.y * (18. + 34. * z);
+  p = mod(p - uCamera.xy * z, uSize.xy) - .5 * uSize.xy;
+  vec2 clip = p * uSize.zw;
+  gl_Position = vec4(clip.x, uCamera.z * clip.y, 0., 1.);
+  gl_PointSize = (1. + 1.7 * z) * uCamera.w;
+  vec3 light = textureLod(uAll, uGrid.xy + p * uGrid.zw, 0.).rgb;
+  float opacity = (.4 + .6 * z) * (gl_InstanceID == 0 ? 1. : uWind.w);
+  vFlake = vec4(vec3(2.1, 2.1, 2.) * light, opacity);
+}`;
+  const FLAKE = (display) => HEAD + COLOUR(display) + `
+in vec4 vFlake;
+out vec4 o;
+void main() {
+  float r = length(gl_PointCoord * 2. - 1.);
+  float a = mix(.9, .75, min(1., r / .55));
+  a = mix(a, .18, clamp((r - .55) / .25, 0., 1.));
+  o = colour(vFlake.rgb, a * clamp((1. - r) * 5., 0., 1.) * vFlake.a, 0.);
+}`;
+
   // What aMode.x means: 0 its own light, 1 lit by every lamp, 2 lit by the sky only (house and ground, which
   // get their lamplight from the light passes), 3 a soft glow, 4 a sharper one, 5 a thin soft line, 6 a picture
   // that is linear light already.
-  const FS =
+  const FS = (display) =>
     HEAD +
     `in vec2 vUv;
 in vec4 vCol;
@@ -60,6 +110,7 @@ uniform vec4 uGrid;
 uniform vec4 uCoat;
 uniform vec3 uHat;
 out vec4 o;
+${COLOUR(display)}
 vec3 toLinear(vec3 c) { return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 void main() {
   float m = vMode.x;
@@ -79,7 +130,7 @@ void main() {
       a = smoothstep(1., .35, d);
     }
     a *= vCol.a;
-    o = vec4(vCol.rgb * a, a * (1. - vMode.y));
+    o = colour(vCol.rgb, a, vMode.y);
     return;
   }
   // Recover some fine edges in the painted sheets at the middle zoom.
@@ -98,7 +149,7 @@ void main() {
   vec2 u = (vPos - uGrid.xy) * uGrid.zw;
   vec3 L = m < .5 ? vec3(1.) : m < 1.5 ? textureLod(uAll, u, 0.).rgb : textureLod(uSky, u, 0.).rgb;
   float a = t.a * vCol.a;
-  o = vec4(c * vCol.rgb * L * a, a * (1. - vMode.y));
+  o = colour(c * vCol.rgb * L, a, vMode.y);
 }`;
   const QUAD = `#version 300 es
 out vec2 vUv;
@@ -107,16 +158,35 @@ void main() {
   vUv = p * .5 + .5;
   gl_Position = vec4(p, 0., 1.);
 }`;
-  const DOWN =
+  // The retained picture is in screen coordinates. Redraw only the tiles
+  // that changed, using the exact same lens as the full frame.
+  const TILES = `#version 300 es
+uniform vec4 uBox[24];
+out vec2 vUv;
+void main() {
+  vec4 b = uBox[gl_InstanceID];
+  vUv = mix(b.xy, b.zw, vec2(gl_VertexID & 1, gl_VertexID >> 1));
+  gl_Position = vec4(vUv * 2. - 1., 0., 1.);
+}`;
+  const PLATES = `
+uniform sampler2D uRooms;
+uniform sampler2D uWall;
+vec3 layers(vec2 p) {
+  vec4 a = texture(uRooms, p), b = texture(uWall, p);
+  vec3 base = a.rgb + (1. - a.a) * texture(uTex, p).rgb;
+  return b.rgb + (1. - b.a) * base;
+}`;
+  const DOWN = (layers) =>
     HEAD +
     `in vec2 vUv;
 uniform sampler2D uTex;
 uniform vec4 uP;
 out vec4 o;
+${layers ? PLATES : ''}
 void main() {
   vec2 d = uP.xy;
-  vec3 c = texture(uTex, vUv + d * vec2(-1., -1.)).rgb + texture(uTex, vUv + d * vec2(1., -1.)).rgb
-         + texture(uTex, vUv + d * vec2(-1., 1.)).rgb + texture(uTex, vUv + d).rgb;
+  vec3 c = ${layers ? '4. * layers(vUv)' : `texture(uTex, vUv + d * vec2(-1., -1.)).rgb + texture(uTex, vUv + d * vec2(1., -1.)).rgb
+         + texture(uTex, vUv + d * vec2(-1., 1.)).rgb + texture(uTex, vUv + d).rgb`};
   c = min(c * .25, vec3(6.));
   c = mix(vec3(0.), c, greaterThanEqual(c, vec3(0.)));
   float l = max(c.r, max(c.g, c.b));
@@ -134,7 +204,7 @@ void main() {
     + (texture(uTex, vUv + d * 3.294117).rgb + texture(uTex, vUv - d * 3.294117).rgb) * .0945
     + (texture(uTex, vUv + d * 5.176470).rgb + texture(uTex, vUv - d * 5.176470).rgb) * .0104, 1.);
 }`;
-  const LENS =
+  const LENS = (layers) =>
     HEAD +
     `in vec2 vUv;
 uniform sampler2D uTex;
@@ -143,22 +213,17 @@ uniform sampler2D uB2;
 uniform vec4 uP;
 uniform vec4 uQ;
 out vec4 o;
+${layers ? PLATES : ''}
 float rnd(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uP.w) * 43758.5453); }
-vec3 enc(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+${TONE}
 void main() {
   vec2 u = vec2(vUv.x, 1. - vUv.y);
-  vec3 c = texture(uTex, u).rgb * uP.x + (texture(uB1, u).rgb * .55 + texture(uB2, u).rgb * .75) * uP.y;
-  vec2 v = (vUv - .5) * vec2(1., .86);
-  c *= 1. - uP.z * smoothstep(.25, .95, dot(v, v) * 2.3);
-  // up to three quarters it is what it is, above that it bends towards white
-  vec3 h = max(c - .72, 0.);
-  c = min(c, vec3(.72)) + .28 * (1. - exp(-h / .28));
-  float l = dot(c, vec3(.26, .64, .1));
-  c = mix(vec3(l), c, uQ.x);
-  o = vec4(enc(c) + (rnd(gl_FragCoord.xy) - .5) / 255., 1.);
+  vec3 c = ${layers ? 'layers(u)' : 'texture(uTex, u).rgb'} * uP.x + (texture(uB1, u).rgb * .55 + texture(uB2, u).rgb * .75) * uP.y;
+  o = vec4(tone(c, vUv, uP.z, uQ.x) + (rnd(gl_FragCoord.xy) - .5) / 255., 1.);
 }`;
 
   const STRIDE = 10,
+    RUN = 5,
     MANY = 3000;
 
   class Gl {
@@ -199,10 +264,25 @@ void main() {
         for (const n of names) u[n] = gl.getUniformLocation(p, n);
         return { p, u };
       };
-      this.main = prog(VS, FS, ['uView', 'uTex', 'uAll', 'uSky', 'uGrid', 'uCoat', 'uHat']);
-      this.down = prog(QUAD, DOWN, ['uTex', 'uP']);
+      const common = ['uView', 'uTex', 'uAll', 'uSky', 'uGrid', 'uCoat', 'uHat'];
+      this.main = prog(VS, FS(false), common);
+      this.down = prog(QUAD, DOWN(false), ['uTex', 'uP']);
       this.blur = prog(QUAD, BLUR, ['uTex', 'uP']);
-      this.lens = prog(QUAD, LENS, ['uTex', 'uB1', 'uB2', 'uP', 'uQ']);
+      // Some TV browsers expose only sRGB render targets. They can still
+      // retain the house. Keep the low-memory path for older mobile GPUs.
+      this.retained = this.hdr || !!QH.tv;
+      const inputs = ['uTex', 'uB1', 'uB2', 'uP', 'uQ'];
+      this.lens = prog(QUAD, LENS(false), inputs);
+      if (this.retained) {
+        const layers = ['uRooms', 'uWall'];
+        this.actor = prog(VS, FS(true), [...common, 'uScreen']);
+        this.mix = prog(TILES, LENS(true), [...inputs, ...layers, 'uBox']);
+        this.small = prog(QUAD, DOWN(true), ['uTex', 'uP', ...layers]);
+        this.tiles = new Float32Array(24 * 4);
+      }
+      const uniforms = ['uAll', 'uWind', 'uCamera', 'uSize', 'uGrid', 'uScreen'];
+      this.flakes = prog(SNOW, FLAKE(this.retained), uniforms);
+      this.flakeVAO = null;
       this.vao = gl.createVertexArray();
       gl.bindVertexArray(this.vao);
       this.vbo = gl.createBuffer();
@@ -285,13 +365,14 @@ void main() {
       this.held = null;
     }
     // Somewhere to draw that is not the screen.
-    target(w, h, filter) {
+    target(w, h, filter, display = false) {
       const gl = this.gl,
         t = gl.createTexture(),
         f = gl.createFramebuffer();
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, t);
-      if (this.hdr) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+      if (display) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      else if (this.hdr) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
       else gl.texStorage2D(gl.TEXTURE_2D, 1, gl.SRGB8_ALPHA8, w, h);
       const q = filter === 'near' ? gl.NEAREST : gl.LINEAR;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, q);
@@ -304,7 +385,7 @@ void main() {
         this.hdr = false;
         gl.deleteTexture(t);
         gl.deleteFramebuffer(f);
-        return this.target(w, h, filter);
+        return this.target(w, h, filter, display);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       this.held = null;
@@ -320,8 +401,14 @@ void main() {
       this.canvas.width = w;
       this.canvas.height = h;
       this.wh = [w, h];
-      for (const k of ['scene', 'b1', 'b1x', 'b2', 'b2x']) this.forget(this[k]);
+      for (const k of ['scene', 'b1', 'b1x', 'b2', 'b2x', 'rooms', 'wall', 'picture']) this.forget(this[k]);
       this.scene = this.target(w, h, 'near');
+      if (this.retained) {
+        this.rooms = this.target(w, h, 'near');
+        this.wall = this.target(w, h, 'near');
+        this.picture = this.target(w, h, 'near', true);
+        this.screen = { w, h, f: null };
+      }
       const a = max(2, ceil(w / 4)),
         b = max(2, ceil(h / 4));
       this.b1 = this.target(a, b);
@@ -380,15 +467,16 @@ void main() {
       gl.viewport(0, 0, w, h);
       gl.disable(gl.SCISSOR_TEST);
       if (clear) {
-        gl.clearColor(clear[0], clear[1], clear[2], 1);
+        gl.clearColor(clear[0], clear[1], clear[2], clear[3] ?? 1);
         gl.clear(gl.COLOR_BUFFER_BIT);
       }
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      gl.useProgram(this.main.p);
+      this.program = to === this.screen ? this.actor : this.main;
+      gl.useProgram(this.program.p);
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-      const u = this.main.u;
+      const u = this.program.u;
       gl.uniform1i(u.uTex, 0);
       gl.uniform1i(u.uAll, 1);
       gl.uniform1i(u.uSky, 2);
@@ -402,10 +490,9 @@ void main() {
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform4f(u.uCoat, 0, 0, 0, 0);
       gl.uniform3f(u.uHat, 0, 0, 0);
-      this.dyed = false;
+      this.dress = this.applied = this.crop = null;
       this.size = [w, h];
-      this.draws = 0;
-      this.quads = 0;
+      if (!this.retained) this.draws = this.quads = 0;
       this.now = null;
       this.held = null;
       this.n = this.from = this.runs.length = 0;
@@ -418,26 +505,26 @@ void main() {
       const [w, h] = this.size;
       this.eye = [zx, zy, ox, oy];
       // targets are upside down for WebGL and for us alike, so only the picture on the glass is turned over, by the lens
-      this.gl.uniform4f(this.main.u.uView, (2 * zx) / w, (2 * zy) / h, (2 * ox) / w - 1, (2 * oy) / h - 1);
+      const flip = this.program === this.actor ? -1 : 1;
+      this.gl.uniform4f(this.program.u.uView, (2 * zx) / w, flip * (2 * zy) / h, (2 * ox) / w - 1, flip * ((2 * oy) / h - 1));
     }
     // From now on nothing shows outside this part of the view. clip() with nothing takes it away again.
     clip(x, y, w, h) {
-      const { gl } = this;
-      this.flush();
+      this.endRun();
       if (x === undefined) {
-        gl.disable(gl.SCISSOR_TEST);
+        this.crop = null;
         return;
       }
       const [zx, zy, ox, oy] = this.eye,
         x0 = floor(x * zx + ox),
         y0 = floor(y * zy + oy);
-      gl.enable(gl.SCISSOR_TEST);
-      gl.scissor(x0, y0, max(0, ceil((x + w) * zx + ox) - x0), max(0, ceil((y + h) * zy + oy) - y0));
+      const y1 = ceil((y + h) * zy + oy);
+      this.crop = [x0, this.program === this.actor ? this.size[1] - y1 : y0, max(0, ceil((x + w) * zx + ox) - x0), max(0, y1 - y0)];
     }
-    // Keep texture changes in painter's order. Only changes to the view,
-    // clip or uniforms need to send the accumulated geometry to the GPU.
+    // Record clipping and costumes alongside texture changes. All the
+    // residents share a single vertex upload, even with separate scissors.
     endRun() {
-      if (this.n > this.from) this.runs.push(this.now, this.from, this.n - this.from);
+      if (this.n > this.from) this.runs.push(this.now, this.from, this.n - this.from, this.dress, this.crop);
       this.from = this.n;
     }
     flush() {
@@ -448,11 +535,31 @@ void main() {
       // it was still reading the previous draw. Stream just the used slice.
       gl.bufferData(gl.ARRAY_BUFFER, this.v, gl.STREAM_DRAW, 0, this.n * 4 * STRIDE);
       gl.activeTexture(gl.TEXTURE0);
-      for (let i = 0; i < runs.length; i += 3) {
+      let crop = null;
+      for (let i = 0; i < runs.length; i += RUN) {
+        const dress = runs[i + 3], box = runs[i + 4];
+        if (this.applied !== dress) {
+          const u = this.program.u;
+          if (dress) {
+            const [a, b] = dress;
+            gl.uniform4f(u.uCoat, a[0] / 0.62, a[1] / 0.62, a[2] / 0.62, 1);
+            gl.uniform3f(u.uHat, b[0] / 0.72, b[1] / 0.72, b[2] / 0.72);
+          } else gl.uniform4f(u.uCoat, 0, 0, 0, 0);
+          this.applied = dress;
+        }
+        if (crop !== box) {
+          if (!box) gl.disable(gl.SCISSOR_TEST);
+          else {
+            if (!crop) gl.enable(gl.SCISSOR_TEST);
+            gl.scissor(box[0], box[1], box[2], box[3]);
+          }
+          crop = box;
+        }
         if (this.held !== runs[i]) gl.bindTexture(gl.TEXTURE_2D, (this.held = runs[i]));
         gl.drawElements(gl.TRIANGLES, runs[i + 2] * 6, gl.UNSIGNED_SHORT, runs[i + 1] * 6 * 2);
         this.draws++;
       }
+      if (crop) gl.disable(gl.SCISSOR_TEST);
       this.quads += this.n;
       this.n = this.from = runs.length = 0;
     }
@@ -480,23 +587,16 @@ void main() {
     replay(batch) {
       if (this.n + batch.count > MANY) this.flush();
       this.v.set(batch.vertices, this.n * 4 * STRIDE);
-      for (let i = 0; i < batch.runs.length; i += 3) {
+      for (let i = 0; i < batch.runs.length; i += RUN) {
         this.use(batch.runs[i]);
         this.n += batch.runs[i + 2];
       }
     }
     // Pure green becomes this coat, pure blue this hat (see art/briefs/f.md). dye() with nothing goes back to normal.
     dye(coat, hat) {
-      if (!coat && !this.dyed) return;
-      this.flush();
-      this.dyed = !!coat;
-      const u = this.main.u;
-      if (coat) {
-        const a = lin(coat),
-          b = lin(hat);
-        this.gl.uniform4f(u.uCoat, a[0] / 0.62, a[1] / 0.62, a[2] / 0.62, 1);
-        this.gl.uniform3f(u.uHat, b[0] / 0.72, b[1] / 0.72, b[2] / 0.72);
-      } else this.gl.uniform4f(u.uCoat, 0, 0, 0, 0);
+      if (!coat && !this.dress) return;
+      this.endRun();
+      this.dress = coat ? [lin(coat), lin(hat)] : null;
     }
     push() {
       this.stack.push(this.m);
@@ -641,22 +741,91 @@ void main() {
       gl.uniform4f(p.u.uP, x, y, z, w);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
+    snow(snow, view, t, n, k, size) {
+      if (!n) return;
+      this.flush();
+      const { gl, flakes, gridAt } = this, { cam, rest, vw, vh, dpr } = view;
+      if (!this.flakeVAO) {
+        this.flakeVAO = gl.createVertexArray();
+        gl.bindVertexArray(this.flakeVAO);
+        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(snow.f.flatMap(f => [f.x, f.y, f.z, f.k, f.s])), gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
+      } else gl.bindVertexArray(this.flakeVAO);
+      gl.useProgram(flakes.p);
+      const u = flakes.u;
+      gl.uniform1i(u.uAll, 1);
+      gl.uniform4f(u.uGrid, (cam.x - gridAt[0]) * gridAt[2], (cam.y - gridAt[1]) * gridAt[3], gridAt[2] / cam.z, gridAt[3] / cam.z);
+      gl.uniform4f(u.uWind, snow.shift, snow.fall * k, t, min(1, snow.thick * 1.6));
+      gl.uniform4f(u.uCamera, (cam.x - rest.x) * cam.z * 0.5, (cam.y - rest.y) * cam.z * 0.5, this.retained ? -1 : 1, size * 2.5 * dpr);
+      gl.uniform4f(u.uSize, vw * 1.1, vh * 1.08, 2 / vw, 2 / vh);
+      if (this.retained) gl.uniform4f(u.uScreen, this.exposure, this.dark, 1 / this.wh[0], 1 / this.wh[1]);
+      gl.drawArraysInstanced(gl.POINTS, 0, n, snow.thick > 0.03 ? 3 : 1);
+      this.draws++;
+      gl.bindVertexArray(this.vao);
+      gl.useProgram(this.program.p);
+    }
+    damage(x, y, w, h) {
+      const [zx, zy, ox, oy] = this.eye, [width, height] = this.wh;
+      const i = this.dirty++ * 4;
+      // Room gutters do not overlap. Clear each rectangle before its first
+      // quad is queued, so transparent arch edges and splats cannot build up.
+      const left = floor(x * zx + ox), top = floor(y * zy + oy);
+      const right = ceil((x + w) * zx + ox), bottom = ceil((y + h) * zy + oy);
+      if (!this.cleanRooms) {
+        const { gl } = this;
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(left, top, right - left, bottom - top);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.disable(gl.SCISSOR_TEST);
+      }
+      this.tiles[i] = left / width;
+      this.tiles[i + 1] = 1 - bottom / height;
+      this.tiles[i + 2] = right / width;
+      this.tiles[i + 3] = 1 - top / height;
+    }
+    backdrop(o, repaint) {
+      const gl = this.gl, [w, h] = this.wh;
+      if (repaint) {
+        this.dirty = 1;
+        this.tiles.set([0, 0, 1, 1]);
+      }
+      if (this.dirty) this.finish(o);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.picture.f);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+      gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      this.begin(this.screen, 1, 1, 0, 0);
+      this.exposure = o.exposure;
+      this.dark = o.dark;
+      gl.uniform4f(this.actor.u.uScreen, o.exposure, o.dark, 1 / w, 1 / h);
+    }
     finish(o) {
       const gl = this.gl,
         { scene, b1, b1x, b2, b2x } = this;
       this.flush();
       gl.disable(gl.BLEND);
       gl.bindVertexArray(this.none);
-      this.pass(this.down, b1, scene, 1 / scene.w, 1 / scene.h, o.over === undefined ? 0.55 : o.over, 0);
-      this.pass(this.blur, b1x, b1, 1 / b1.w, 0, 0, 0);
-      this.pass(this.blur, b1, b1x, 0, 1 / b1.h, 0, 0);
-      this.pass(this.down, b2, b1, 1 / b1.w, 1 / b1.h, 0, 0);
-      this.pass(this.blur, b2x, b2, 1.6 / b2.w, 0, 0, 0);
-      this.pass(this.blur, b2, b2x, 0, 1.6 / b2.h, 0, 0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (this.retained) {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, this.rooms.t);
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(gl.TEXTURE_2D, this.wall.t);
+      }
+      if (!this.retained || o.bloomDue) {
+        if (this.retained) this.plates(this.small);
+        this.bloom(o);
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.retained ? this.picture.f : null);
       gl.viewport(0, 0, this.wh[0], this.wh[1]);
-      const { p, u } = this.lens;
-      gl.useProgram(p);
+      const lens = this.retained ? this.mix : this.lens;
+      const { p, u } = lens;
+      if (this.retained) this.plates(lens);
+      else gl.useProgram(p);
       [scene, b1, b2].forEach((q, i) => {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, q.t);
@@ -666,8 +835,26 @@ void main() {
       gl.uniform1i(u.uB2, 2);
       gl.uniform4f(u.uP, o.exposure || 1, o.bloom === undefined ? 1 : o.bloom, o.dark || 0, (o.t || 0) % 61);
       gl.uniform4f(u.uQ, o.colour === undefined ? 1.06 : o.colour, 0, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (this.retained) {
+        gl.uniform4fv(u.uBox, this.tiles, 0, this.dirty * 4);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dirty);
+      } else gl.drawArrays(gl.TRIANGLES, 0, 3);
       this.held = null;
+    }
+    plates({ p, u }) {
+      const gl = this.gl;
+      gl.useProgram(p);
+      gl.uniform1i(u.uRooms, 3);
+      gl.uniform1i(u.uWall, 4);
+    }
+    bloom(o) {
+      const { scene, b1, b1x, b2, b2x } = this;
+      this.pass(this.retained ? this.small : this.down, b1, scene, 1 / scene.w, 1 / scene.h, o.over === undefined ? 0.55 : o.over, 0);
+      this.pass(this.blur, b1x, b1, 1 / b1.w, 0, 0, 0);
+      this.pass(this.blur, b1, b1x, 0, 1 / b1.h, 0, 0);
+      this.pass(this.down, b2, b1, 1 / b1.w, 1 / b1.h, 0, 0);
+      this.pass(this.blur, b2x, b2, 1.6 / b2.w, 0, 0, 0);
+      this.pass(this.blur, b2, b2x, 0, 1.6 / b2.h, 0, 0);
     }
   }
   QH.Gl = Gl;

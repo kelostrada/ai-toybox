@@ -60,6 +60,14 @@
       this.tex = { t: null, w: 0, h: 0 };
       this.when = -9;
       this.shown = 0;
+      this.poses = [];
+      this.record = (part, i) => {
+        const n = this.count;
+        if (this.poses[n] !== part || this.poses[n + 1] !== i) this.changed = true;
+        this.poses[n] = part;
+        this.poses[n + 1] = i;
+        this.count += 2;
+      };
       this.share = 1;
       this.glow = this.R.glow.map((v) => QH.lin1(v / 255));
       const m = max(...this.glow, 0.001);
@@ -136,8 +144,16 @@
       const w = ceil(W * ps),
         hh = ceil(H * ps);
       if (!this.pic) {
-        this.pic = document.createElement('canvas');
-        this.ctx = this.pic.getContext('2d', { willReadFrequently: ps < 3.4 });
+        // WebGL is the only consumer. Requesting CPU readback here forces
+        // an extra transfer for every little light, even when it fits on GPU.
+        if (typeof OffscreenCanvas === 'function') {
+          this.pic = new OffscreenCanvas(w, hh);
+          this.ctx = this.pic.getContext('2d');
+        }
+        if (!this.ctx) {
+          this.pic = document.createElement('canvas');
+          this.ctx = this.pic.getContext('2d');
+        }
       }
       const c = this.ctx;
       if (this.pic.width !== w || this.pic.height !== hh) {
@@ -163,7 +179,29 @@
     /* `s` is this resident's Reader, already moved to now; `amb` the light outside, `px` how many
        pixels a unit is on the screen, `turn` whether it is this window's turn to repaint its steam,
        `fine` whether one is close enough for the best pictures there are. */
-    draw(g, art, s, t, amb, dawn, px, turn, fine) {
+    draw(g, art, s, t, amb, dawn, px, turn, fine, refresh) {
+      if (g.retained) {
+        // Check the actual animation cells every tick, including the first
+        // and last frames of a gesture. A sustained note often holds a pose.
+        this.count = 0;
+        this.changed = false;
+        if (!this.day && (this.awake || this.lamp > 0.01) && art.has(this.id, this.awake ? 1 : 4)) {
+          s.gag = this.gag && t >= this.gag.t ? clamp((t - this.gag.t) / this.gag.d, 0, 1) : -1;
+          s.away = this.away;
+          this.R.pose(s, this.record);
+        }
+        const changed = this.changed || this.count !== this.poses.length || this.prevLamp !== this.lamp ||
+          this.prevCur !== this.cur || this.prevSash !== this.sash || this.prevDay !== this.day;
+        this.poses.length = this.count;
+        const splashing = this.splats.length && t - this.splats[this.splats.length - 1].t < 0.5;
+        if (!refresh && !changed && !turn && !this.gag && !this.fun && !splashing &&
+            t - this.glance > 1 && t - this.hit > 1.4 && t - this.off > 1.4) return;
+        g.damage(this.q.x - 8, this.q.y - 20, W + 16, H + 28);
+        this.prevLamp = this.lamp;
+        this.prevCur = this.cur;
+        this.prevSash = this.sash;
+        this.prevDay = this.day;
+      }
       if (this.day) return this.sunlit(g, art, s, t, amb, dawn, fine);
       const { q, R, id, lamp, cur, sash } = this,
         x = q.x,
@@ -185,7 +223,9 @@
         art.draw(id + k, x, y, lit);
         if (q.arch) this.vault(g, art, id + k, lit.tint);
         if (this.awake || lamp > 0.01) {
-          R.pose(s, (l, i) => art.draw(id + sep + l + '-' + i, x, y, lit));
+          if (g.retained) {
+            for (let j = 0; j < this.count; j += 2) art.draw(id + sep + this.poses[j] + '-' + this.poses[j + 1], x, y, lit);
+          } else R.pose(s, (l, i) => art.draw(id + sep + l + '-' + i, x, y, lit));
           if (R.air && this.awake) {
             if (turn || this.shown !== 1) this.paint(g, s, t, ps, 'air');
             if (this.shown === 1) g.quad(this.tex.t, x, y, W, H, 0, 0, 1, 1, [e, e, e], 1, 0, 0);

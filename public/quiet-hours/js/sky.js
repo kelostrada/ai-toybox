@@ -141,6 +141,7 @@
       s.x = roomy ? min(vw - s.r * 1.5, vw - gap * 0.5) : max(s.r * 1.7, vw * 0.18);
       s.y = roomy ? max(s.r * 1.9, vh * 0.2) : max(s.r * 1.8, top * 0.46);
       this.phase = QH.moonPhase(Date.now());
+      for (const s of this.stars) s.covered = s.x > rest.sx(48) && s.x < rest.sx(L.W - 48) && s.y > rest.sy(0);
       this.town = this.streets();
       this.night = null;
     }
@@ -180,7 +181,7 @@
         dpr = this.stage.dpr,
         q = this.drift(cam),
         hor = rest.sy(L.GY),
-        dt = min(0.1, t - (this.last || t));
+        dt = min(0.2, t - (this.last || t));
       this.last = t;
       g.view(dpr * q.k, dpr * q.k, dpr * q.x, dpr * q.y);
       const c = SKY.map((f) => f(d)),
@@ -209,6 +210,7 @@
         cool = [0.75, 0.85, 1.15],
         warm = [1.15, 0.9, 0.55];
       this.stars.forEach((s, i) => {
+        if (s.covered && !this.stage.level && this.stage.still && !s.held) return;
         const tw = 0.5 + 0.5 * sin(t * (0.7 + (s.k % 7) * 0.22) + s.k),
           e = t - s.hit,
           pop = e >= 0 && e < 3 ? exp(-e * 1.4) : 0,
@@ -439,6 +441,7 @@
             pop = e >= 0 && e < 2 ? exp(-e * 2.4) : 0,
             v = (q.on ? 0.85 : 0) + pop;
           this.panes.push([X, Y, q, i, s.i]);
+          if (!this.stage.level && this.stage.still && X > 50 && X < this.L.W - 50 && Y > 0) continue;
           if (v * dark > 0.02) {
             g.rect(X - 3.5 * k, Y - 5 * k, 7 * k, 10 * k, LAMPLIT, min(1, v) * dark, 0, 0);
             g.glow(X, Y, 15 * k * (1 + pop), LAMPLIT, 0.16 * v * dark);
@@ -500,7 +503,7 @@
     }
     // Flakes take the colour of whatever light they are falling past.
     draw(g, view, cam, t, amount, dt) {
-      const { vw, vh, rest } = view,
+      const { rest } = view,
         k = pow(cam.z / rest.z, 0.5),
         n = floor(this.f.length * min(1, amount * (0.62 + 0.38 * min(1, this.gust)))),
         wind = 7 * sin(t * 0.11) + 4 * sin(t * 0.37);
@@ -509,23 +512,8 @@
       this.lift *= exp(-dt / 0.9);
       this.thick = max(this.lift, this.thick * exp(-dt / 3.5));
       this.fall += dt * (1 + this.gust * 1.4 - this.lift * 22);
-      const pw = vw * 1.1,
-        ph = vh * 1.08,
-        size = k * min(1.3, max(0.85, rest.z * 1.2)),
-        c = [2.1, 2.1, 2];
-      for (let i = 0, all = this.thick > 0.03 ? n * 3 : n; i < all; i++) {
-        const f = this.f[i % n],
-          more = floor(i / n),
-          fall = (18 + 34 * f.z) * k;
-        let x = (f.x + more * 0.37) * pw + (this.shift * (0.5 + f.z) + sin(t * f.s + f.k) * 9 * f.z) - (cam.x - rest.x) * cam.z * f.z * 0.5,
-          y = (f.y + more * 0.61) * ph + this.fall * fall - (cam.y - rest.y) * cam.z * f.z * 0.5;
-        x = (((x % pw) + pw) % pw) - vw * 0.05;
-        y = (((y % ph) + ph) % ph) - vh * 0.04;
-        const r = ((1 + 1.7 * f.z) * size) / cam.z,
-          X = cam.wx(x),
-          Y = cam.wy(y);
-        QH.bits.draw(g, 'dent', X - r * 1.25, Y - r * 1.25, r * 2.5, r * 2.5, c, (0.4 + 0.6 * f.z) * (more ? min(1, this.thick * 1.6) : 1), { lit: 1 });
-      }
+      const size = k * min(1.3, max(0.85, rest.z * 1.2));
+      g.snow(this, view, t, n, k, size);
     }
   }
   QH.Snow = Snow;

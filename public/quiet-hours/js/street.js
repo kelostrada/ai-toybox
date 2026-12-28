@@ -593,7 +593,7 @@
       this.drawIvy(g, art, t);
       this.drawBells(g);
       this.drawScarf(g, art, t);
-      if (this.cat.y <= L.GY + 2) this.cat.draw(g, art, t);
+      if (!g.retained && this.cat.y <= L.GY + 2) this.cat.draw(g, art, t);
       void st;
     }
     drawBells(g) {
@@ -690,6 +690,8 @@
     /* ---------- out in the snow ---------- */
 
     crowd(g, art, t) {
+      // A cat crossing the cornice moves independently of the brickwork.
+      if (g.retained && this.cat.y <= this.L.GY + 2) this.cat.draw(g, art, t);
       const dawn = this.stage.dawn,
         dark = [0.03, 0.045, 0.16].map((v) => v * (1 + dawn * 3));
       for (const [x, y, r, t0] of this.dents) {
