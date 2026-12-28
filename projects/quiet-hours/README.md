@@ -10,6 +10,10 @@ In the street there is an ice-cream van, a snow plough, a penguin in goal, a fam
 
 There are three distances: the whole house, closer, and very close. The magnifying glass, the wheel, a pinch or <kbd>Z</kbd> goes from one to the next. Once you are closer, move the mouse to the edge, pull the picture along with a finger or use the arrow keys to see what is next door. <kbd>Esc</kbd> goes back to the whole house, <kbd>S</kbd> brings a surprise and <kbd>M</kbd> turns the sound off. The house speaks English and Polish. It picks the browser's language, and `?lang=pl` or `?lang=en` picks for you.
 
+## Play on LG TV
+
+The [webOS edition](webos/) runs offline and supports the Magic Remote’s pointer, wheel and arrow keys.
+
 ## Run locally
 
 There is nothing to build, but the pictures only load from a web server. From the repository root:

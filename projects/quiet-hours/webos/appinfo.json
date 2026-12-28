@@ -1,0 +1,14 @@
+{
+  "id": "pl.kelostrada.quiethours",
+  "version": "1.0.0",
+  "type": "web",
+  "title": "Quiet Hours",
+  "vendor": "Kelostrada",
+  "main": "index.html",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "bgColor": "#0a1230",
+  "iconColor": "#0a1230",
+  "requiredACG": [],
+  "resolution": "1920x1080"
+}

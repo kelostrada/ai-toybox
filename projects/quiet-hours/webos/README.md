@@ -1,0 +1,34 @@
+# Quiet Hours on LG TV
+
+The webOS edition packages [the same game](../../../public/quiet-hours) as the website, including the night, the day and all 24 neighbours. Once installed it plays offline. It needs a recent webOS TV with WebGL 2 and Web Audio. The target is a 16∶9 display with a 1920 × 1080 app surface.
+
+## Install from a Mac
+
+1. Have Node.js 20 or newer with npm on the Mac. Connect the Mac and TV to the same network.
+2. On the TV, open [Developer Mode](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app). Leave **Dev Mode Status** on. For a first pairing, enable **Key Server**.
+3. Double-click [install.command](install.command) in Finder, or run `./install.command` in this directory. Enter the TV’s IPv4 address. If LG’s CLI asks for the case-sensitive passphrase, type it in Terminal.
+4. After installation, switch off **Key Server** and open **Quiet Hours** from LG Home. Leave **Dev Mode Status** enabled. LG removes developer apps when Developer Mode expires or is disabled.
+
+The installer uses LG’s webOS CLI, downloading it through npm if needed. It reuses a working CLI pairing at the address you enter, or adds a separate TV profile. It installs only `pl.kelostrada.quiethours`. It does not start the app, change the default device or manage Developer Mode renewals.
+
+If you already use a paired developer tool, install the `.ipk` in `build/` directly. The installer uses the existing package when available. Run the build again after changing the game.
+
+## Play with the Magic Remote
+
+- Point anywhere and press the wheel (**OK**). A snowball wakes a neighbour. Press again for their joke. Hold OK on a lit window to say good night.
+- Roll the wheel over the house to move between three distances. At either closer distance, point near an edge to look around. **Back** returns to the whole house. At the whole house, webOS handles Back.
+- Use the arrows and OK when the pointer is hidden. Go down past the bottom floor to reach the buttons. Up takes you back to the windows. The gift brings a surprise, the sun skips to morning and EN or PL switches languages.
+
+## Build and check
+
+From this directory, with Node.js 20+ and the [webOS CLI](https://webostv.developer.lge.com/develop/tools/cli-dev-guide) on your path, run `node build.mjs`. Alternatively, npm can run the CLI without a global install. macOS uses the built-in `sips` utility for the launcher icons. Other systems need ImageMagick 7.
+
+```sh
+npm exec --yes --package=@webos-tools/cli@3.2.6 -- node build.mjs
+npm install --no-save --no-package-lock playwright-core@1.66.1
+node test.mjs
+```
+
+The test extracts the IPK with `ar` and `tar`, opens it in installed Google Chrome with networking disabled, and simulates remote input at 1080p and 720p. Set `QH_SHOTS` to an existing directory to save screenshots. Check the pointer, long press, scrolling, sound, Back and returning from Home on a real TV as well.
+
+The builder stages only the game, its art, licensed fonts and TV controls. It packages each WebP sheet as a separate local script so WebGL can use it from an opaque file origin. It bundles the original audio worker and its imports into a Blob. All TV changes happen in the package. The website remains independent.

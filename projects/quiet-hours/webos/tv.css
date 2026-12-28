@@ -1,0 +1,32 @@
+/* Leave room for the street, make the enamel signs readable from the sofa. */
+:root { --key: 3.95vw; }
+.street { padding: 3vw 3.4vw 1.65vw; gap: 2vw; }
+#controls { gap: .85vw; }
+#controls button { position: relative; font-size: 1.35vw; border-radius: .95vw; }
+#controls button:hover:not(:disabled), .five-way #controls button:focus {
+  outline: .2vw solid var(--words);
+  outline-offset: .22vw;
+  transform: translateY(-.26vw);
+}
+#controls button:hover:not(:disabled)::after, .five-way #controls button:focus::after {
+  content: attr(aria-label);
+  position: absolute;
+  bottom: calc(100% + .8vw);
+  right: -.2vw;
+  white-space: nowrap;
+  font: 700 1.32vw/1.1 var(--sign);
+  color: #fff1d6;
+  background: #101c43ed;
+  border: .08vw solid #fdf7e66b;
+  border-radius: .55vw;
+  padding: .44vw .72vw;
+  pointer-events: none;
+}
+.five-way #controls button:not(:focus):hover::after { display: none; }
+.five-way #controls button:not(:focus):hover { outline: none; transform: none; }
+#caption { min-height: var(--key); max-width: 53vw; gap: 1vw; }
+#plaque { font-size: 1.55vw; padding: .76vw .65vw; min-width: 1.9vw; }
+#who { font-size: 1.34vw; }
+#line { font-size: 1.85vw; }
+#plaque[hidden] + p #who { font-size: 2.1vw; }
+#plaque[hidden] + p #line { font-size: 1.35vw; }
