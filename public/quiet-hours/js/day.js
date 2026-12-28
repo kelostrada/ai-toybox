@@ -33,10 +33,7 @@
     ['s-walk2', 4],
     ['s-walk3', 4]
   ];
-  // Whose joke needs the dark.
-  const NIGHT = { astronomer: 1, broom: 1 };
-
-  // `game` is what main.js lends: gag, toss, settle, comeOut, inBed, night
+  // `game` is what main.js lends: toss, settle, comeOut, inBed, night
   QH.daytime = function (play, add, game) {
     const { stage, street, engine } = play,
       { flock } = play;
@@ -68,13 +65,14 @@
         this.on = true;
         this.eve = 0;
         this.calm = false;
+        this.hover = null;
         this.line = [];
         for (const w of stage.order) {
           w.day = { open: false };
           w.life = w.fun = w.gag = null;
           w.awake = w.away = false;
           w.lamp = 0;
-          this.flat[w.id] = { id: w.id, where: 'bed', since: t, last: '', heap: 0 };
+          this.flat[w.id] = { id: w.id, where: 'bed', since: t, again: 0, heap: 0 };
         }
         // (he has been up for hours)
         this.flat.broom.where = 'out';
@@ -181,21 +179,23 @@
           return;
         }
         if (f.where !== 'home') return this.empty(id, x, y);
-        if (w.busy(t)) {
-          // one thing at a time
-          w.lag += 5;
-          if (w.fun) w.fun.bump = t;
-          play.noise('boing', x, { m: 3, v: 0.45 });
+        // A second knock should leave them free to finish what they're doing.
+        // The snow on the sill falls from the spot that was actually touched.
+        if (w.busy(t) || t < f.again) {
+          if (t - (w.knock ?? -1) < 0.18) return;
+          w.knock = t;
+          w.lookX = x - q.x;
+          w.glance = t;
+          street.crumbs(x, q.y + QH.dim.OH, t, 5, 35);
+          play.noise('patter', x, { v: 0.25 });
           return;
         }
         play.notes(x, y, 2);
-        // the joke from last night every other time (as soon as the picture of it has come)
-        const own = QH.MORNING[id],
-          night = !NIGHT[id] && stage.art.has(id, 1) && (f.last === 'day' || !own) && game.gag(id, t);
-        f.last = night ? 'night' : 'day';
-        if (night) return;
-        const { def } = this.act(id, own, t),
+        // Stay in the same daylight room. Give them a moment to look back
+        // after the story before asking them to do it all over again.
+        const { def } = this.act(id, QH.MORNING[id], t),
           say = def.say[QH.lang];
+        f.again = t + def.d + 2.4;
         play.say({ flat: q.flat, title: say[0], line: say[1] }, def.d + 1.5);
       },
       // Nobody at home. It is still a window.
@@ -240,8 +240,17 @@
       step(t) {
         while (this.line.length && this.line[0].t <= t) QH.safe(this.line.shift().fn);
         if (!this.on) return;
-        // whoever is being looked at looks back
-        if (stage.hover) stage.windows[stage.hover].point = t;
+        // A pointer parked here keeps the neighbour at home, without making
+        // them hold a grin until the remote moves again.
+        if (stage.hover) {
+          const w = stage.windows[stage.hover];
+          w.point = t;
+          if (stage.hover !== this.hover) {
+            w.glance = t;
+            w.lookX = stage.hoverX ?? 84;
+          }
+        }
+        this.hover = stage.hover;
       },
 
       /* ---------- a finger on the sky ---------- */

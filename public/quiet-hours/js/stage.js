@@ -62,7 +62,7 @@
   QH.track = track;
   const AMB = track([0, [0.082, 0.122, 0.3]], [0.25, [0.15, 0.125, 0.27]], [0.55, [0.47, 0.33, 0.39]], [1, [0.74, 0.76, 0.8]]);
   const SUN = [0.62, 0.27, 0.075];
-  const CELL = 9;
+  const CELL = 16;
 
   class Light {
     constructor(L, x0, y0, x1, y1) {
@@ -95,6 +95,24 @@
       const q = { name, rgb, at: Uint32Array.from(at), amt: Float32Array.from(amt), level: 0 };
       this.src.push(q);
       return q;
+    }
+    // The light on people and snow stays the same while only the people move.
+    // Remember the previous frame's values, including the last flash fading out.
+    update(dawn, wash, spots) {
+      let dirty = this.dawn !== dawn || this.hadSpots || spots.length ||
+        this.red !== wash[0] || this.green !== wash[1] || this.blue !== wash[2];
+      this.dawn = dawn;
+      this.hadSpots = spots.length > 0;
+      [this.red, this.green, this.blue] = wash;
+      for (const q of this.src) {
+        const level = q.out === undefined ? q.level : q.out;
+        if (q.prev !== level || q.colour !== q.rgb) dirty = true;
+        q.prev = level;
+        q.colour = q.rgb;
+      }
+      if (!dirty) return false;
+      this.compose(dawn, wash, spots);
+      return true;
     }
     // `wash` is added everywhere (northern lights, fireworks), `spots` are sudden little lights.
     compose(dawn, wash, spots) {
@@ -289,6 +307,7 @@
       this.write(words);
     }
     write(words) {
+      this.cache = null;
       const { x, y, h: hh } = this.L.sign,
         gap = 0.25;
       let at = 0;
@@ -333,6 +352,19 @@
       return a >= 0 && a < 1.6 ? max(on, exp(-a * 1.6)) + 0.9 * exp(-a * 5) : on;
     }
     draw(g, t, dawn) {
+      // Hundreds of bent pieces, normally identical from one frame to the
+      // next. Keep the tubes sharp at any zoom. Flicker and taps stay live.
+      if (this.fuse !== 1 || (dawn > 0 && dawn < 1)) return this.tubes(g, t, dawn);
+      let key = dawn;
+      for (let i = 0; i < this.on.length; i++) {
+        if (t - this.poked[i] < 1.6 || (this.on[i] !== 0 && this.on[i] !== 1)) return this.tubes(g, t, dawn);
+        key = key * 2 + this.on[i];
+      }
+      if (this.cache && this.key === key && this.cache.white === g.white) return g.replay(this.cache);
+      this.cache = g.record(() => this.tubes(g, t, dawn));
+      this.key = key;
+    }
+    tubes(g, t, dawn) {
       const { x0, w, y0, h: hh, L } = this,
         foot = L.sign.y + 12,
         k = 1 - 0.45 * dawn;
@@ -389,8 +421,9 @@
       this.frame = 0;
       this.snowing = 1;
       this.pace = 16;
-      this.quality = 1;
+      this.quality = QH.tv ? 0.9 : 1;
       this.slow = 0;
+      this.fast = 0;
       this.wash = [0, 0, 0];
       this.fuse = 1; // 0 while a fuse has blown
       this.spots = [];
@@ -414,9 +447,9 @@
       this.vw = vw;
       this.vh = vh;
       this.asked = dpr;
-      const cap = 5.2e6;
-      this.dpr = dpr = min(dpr, 2, sqrt(cap / (vw * vh))) * this.quality;
-      this.g.resize(ceil(vw * dpr), ceil(vh * dpr));
+      const cap = QH.tv ? 1600 * 900 : 2.5e6;
+      this.maxDpr = min(dpr, 2, sqrt(cap / (vw * vh)));
+      this.setQuality(this.quality);
       // The words need the same room whatever size the house is. `head` is for the sign, `foot` for whoever is in the street.
       const wide = vw > vh,
         words = wide ? clamp(vh * 0.088, 42, 78) : 128,
@@ -541,7 +574,7 @@
         y0 = -110,
         x1 = L.W + 170,
         y1 = GY + 196,
-        k = min(1.25, this.g.maxTex / (x1 - x0));
+        k = min(QH.tv ? 0.42 : 0.65, this.g.maxTex / (x1 - x0));
       if (!this.map || this.map.kind !== L.kind) {
         this.g.forget(this.map && this.map.to);
         this.map = { kind: L.kind, x0, y0, k, w: x1 - x0, h: y1 - y0, to: this.g.target(ceil((x1 - x0) * k), ceil((y1 - y0) * k)), sum: -1 };
@@ -667,13 +700,13 @@
 
     // `reader(id)` hands over the Reader for a flat, already moved to now.
     draw(t, dt, reader) {
-      const { g, art, cam, L, light, dpr, dawn, map } = this;
       this.frame++;
-      this.pace += (min(80, dt * 1000) - this.pace) * 0.04;
       this.watchPace(dt);
+      const { g, art, cam, L, light, dpr, dawn, map } = this;
       art.step(t, this.frame < 3);
+      let live = 0;
       for (const w of this.order) {
-        w.step(t, dt);
+        if (w.step(t, dt)) live++;
         if (this.fuse < 1) {
           w.lamp *= this.fuse;
           w.level *= this.fuse;
@@ -687,14 +720,14 @@
         s.out = s.level * this.fuse;
       }
       this.sign.fuse = this.fuse;
-      light.compose(dawn, this.wash, this.spots);
-      g.light(light);
+      if (light.update(dawn, this.wash, this.spots)) g.light(light);
       this.expose(dawn);
+      this.sky.prepareLights(g, t, dawn);
       this.spots.length = 0;
 
       const px = cam.z * dpr,
         // (only from very close is it worth fetching the best pictures)
-        fine = px > 3.3 && cam.z > this.steps[1] * 1.25;
+        fine = px > 3.3 && cam.z > this.steps[1] * 1.25 && this.still > 0.12;
       g.begin(g.scene, 1, 1, 0, 0, [0.01, 0.016, 0.045]);
       this.page();
       this.sky.draw(g, art, cam, dawn, t);
@@ -712,14 +745,20 @@
       const e = art.at['ground-' + kind],
         end = e ? e[6] + e[4] / e[7] : 0;
       if (e && end < y1) g.fade(x0 - 50, end - 60, x1 - x0 + 100, 60.5, SNOW, 0, SNOW, 1, 0, 2);
-      // rooms
+      // Only the canvas overlays (steam, a night light) take turns. The
+      // characters still move every frame. Keep canvases stable during zoom.
+      const close = this.level === 2;
+      g.effectScale = QH.tv ? (close ? 1.5 : this.level ? 1 : 0.8) : close ? 3.5 : this.level ? 2 : clamp(this.rest.z * dpr, 1, 1.6);
+      const active = QH.tv ? (close ? 3 : max(4, ceil(live / 2))) : close ? 2 : max(2, ceil(live / 4)),
+        sleeping = close ? 5 : QH.tv ? 24 : 10;
       this.order.forEach((w, i) => {
         w.seen = this.visible(w.q);
         if (!w.seen) return;
         w.share = px > 3 ? this.share(w.q) : 1;
         const q = w.q,
           a = light.at(q.x + 84, q.y + 40, true);
-        QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, (this.frame + i) % (this.pace > 24 ? 3 : 2) === 0, fine));
+        const turn = (this.frame + i) % (w.live ? active : sleeping) === 0;
+        QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, turn, fine && w.share > 0.5));
       });
       this.run('inside', t, dt);
       art.draw(`house-${kind}-0`, 0, 0, { lit: 2 });
@@ -741,17 +780,28 @@
       if (there && this.veil > 0) this.veil = max(0, this.veil - dt / 1.6);
       g.finish({ t, exposure: 1.06 * (1 - 0.94 * ease(this.veil)), bloom: lerp(0.9, 0.35, dawn), dark: lerp(0.34, 0.1, dawn), over: lerp(0.5, 0.9, dawn), colour: 1.08 });
     }
-    // When the machine cannot keep up, draw a little coarser.
+    // Resize just the scene. The camera, pointer coordinates, lights, frame
+    // counter and HTML controls are independent of the number of GPU pixels.
+    setQuality(scale) {
+      this.quality = scale;
+      this.dpr = this.maxDpr * scale;
+      this.g.resize(Math.round(this.vw * this.dpr), Math.round(this.vh * this.dpr));
+    }
     watchPace(dt) {
-      if (dt > 0.09 || this.frame < 240 || document.hidden) return;
-      this.slow = this.pace > 27 ? this.slow + dt : max(0, this.slow - dt * 0.5);
-      if (this.slow > 5 && this.dpr > 0.85) {
-        this.quality *= max(0.8, 0.8 / this.dpr);
-        this.slow = 0;
-        this.frame = 0;
-        this.pace = 16;
-        this.resize(this.vw, this.vh, this.asked);
+      // Skipping a refresh on purpose doesn't mean we're falling behind.
+      const interval = dt * 1000 - (this.idle ? 1000 / 60 : 0);
+      this.pace += (clamp(interval, 0, 80) - this.pace) * 0.04;
+      if (!this.there || this.veil || document.hidden) {
+        this.slow = this.fast = 0;
+        return;
       }
+      // Count even very slow frames. Wait for sustained headroom on the way back.
+      this.slow = this.pace > (QH.tv ? 41 : 29) ? this.slow + dt : max(0, this.slow - dt);
+      this.fast = !this.idle && this.pace < (QH.tv ? 28 : 20) ? this.fast + dt : 0;
+      const step = this.slow > 1.8 && this.quality > 0.8 ? -1 : this.fast > 8 && this.quality < 1 ? 1 : 0;
+      if (!step) return;
+      this.slow = this.fast = 0;
+      this.setQuality((Math.round(this.quality * 10) + step) / 10);
     }
     ring(id, v) {
       const q = this.L.cells[id];

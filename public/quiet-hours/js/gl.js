@@ -35,7 +35,7 @@ layout(location=3) in vec2 aMode;
 uniform vec4 uView;
 out vec2 vUv;
 out vec4 vCol;
-out vec2 vMode;
+flat out vec2 vMode;
 out vec2 vPos;
 void main() {
   gl_Position = vec4(aPos * uView.xy + uView.zw, 0., 1.);
@@ -51,7 +51,7 @@ void main() {
     HEAD +
     `in vec2 vUv;
 in vec4 vCol;
-in vec2 vMode;
+flat in vec2 vMode;
 in vec2 vPos;
 uniform sampler2D uTex;
 uniform sampler2D uAll;
@@ -70,9 +70,10 @@ void main() {
   if (m > 2.5) {
     float a;
     if (m < 4.5) {
-      float d = min(1., length(vUv * 2. - 1.));
-      float q = 1. - d * d;
-      a = m < 3.5 ? q * q : q * q / (1. + 40. * d * d);
+      vec2 r = vUv * 2. - 1.;
+      float d2 = min(1., dot(r, r));
+      float q = 1. - d2;
+      a = m < 3.5 ? q * q : q * q / (1. + 40. * d2);
     } else {
       float d = abs(vUv.y * 2. - 1.);
       a = smoothstep(1., .35, d);
@@ -81,7 +82,9 @@ void main() {
     o = vec4(vCol.rgb * a, a * (1. - vMode.y));
     return;
   }
-  vec4 t = texture(uTex, vUv);
+  // Recover some fine edges in the painted sheets at the middle zoom.
+  vec4 t = texture(uTex, vUv, -.38);
+  if (t.a == 0.) { o = vec4(0.); return; }
   vec3 c = toLinear(min(vec3(1.), t.rgb / max(t.a, .002)));
   if (uCoat.a > 0.) {
     // half green, half blue and no red at all: those are their eyes
@@ -93,7 +96,7 @@ void main() {
     c = mix(c, m * vec3(.16, .5, 1.1), e);
   }
   vec2 u = (vPos - uGrid.xy) * uGrid.zw;
-  vec3 L = m < .5 ? vec3(1.) : m < 1.5 ? texture(uAll, u).rgb : texture(uSky, u).rgb;
+  vec3 L = m < .5 ? vec3(1.) : m < 1.5 ? textureLod(uAll, u, 0.).rgb : textureLod(uSky, u, 0.).rgb;
   float a = t.a * vCol.a;
   o = vec4(c * vCol.rgb * L * a, a * (1. - vMode.y));
 }`;
@@ -160,7 +163,7 @@ void main() {
 
   class Gl {
     constructor(canvas) {
-      const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+      const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'default', preserveDrawingBuffer: false });
       if (!gl) throw new Error('no webgl2');
       this.gl = gl;
       this.canvas = canvas;
@@ -168,6 +171,8 @@ void main() {
         f16 = gl.getExtension('EXT_color_buffer_half_float');
       this.hdr = !!(f32 || f16);
       this.v = new Float32Array(MANY * 4 * STRIDE);
+      this.runs = [];
+      this.from = 0;
       this.n = 0;
       this.now = null;
       this.stack = [];
@@ -202,7 +207,7 @@ void main() {
       gl.bindVertexArray(this.vao);
       this.vbo = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
-      gl.bufferData(gl.ARRAY_BUFFER, this.v.byteLength, gl.DYNAMIC_DRAW);
+      // The first flush supplies the storage for this attribute layout.
       [2, 2, 4, 2].reduce((at, n, i) => {
         gl.enableVertexAttribArray(i);
         gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE * 4, at * 4);
@@ -246,7 +251,7 @@ void main() {
     // Put a canvas into a texture that is used again and again.
     refill(tex, canvas) {
       const gl = this.gl;
-      this.flush();
+      if (tex.t && (this.now === tex.t || this.runs.includes(tex.t))) this.flush();
       gl.activeTexture(gl.TEXTURE0);
       if (!tex.t) {
         tex.t = gl.createTexture();
@@ -271,7 +276,7 @@ void main() {
     }
     drop(tex) {
       if (!tex || !tex.t) return;
-      if (this.now === tex.t) {
+      if (this.now === tex.t || this.runs.includes(tex.t)) {
         // (some of it may still be waiting to be drawn)
         this.flush();
         this.now = null;
@@ -403,7 +408,7 @@ void main() {
       this.quads = 0;
       this.now = null;
       this.held = null;
-      this.n = 0;
+      this.n = this.from = this.runs.length = 0;
       this.m = [1, 0, 0, 1, 0, 0];
       this.stack.length = 0;
       this.view(zx, zy, ox, oy);
@@ -429,29 +434,62 @@ void main() {
       gl.enable(gl.SCISSOR_TEST);
       gl.scissor(x0, y0, max(0, ceil((x + w) * zx + ox) - x0), max(0, ceil((y + h) * zy + oy) - y0));
     }
+    // Keep texture changes in painter's order. Only changes to the view,
+    // clip or uniforms need to send the accumulated geometry to the GPU.
+    endRun() {
+      if (this.n > this.from) this.runs.push(this.now, this.from, this.n - this.from);
+      this.from = this.n;
+    }
     flush() {
       if (!this.n) return;
-      const gl = this.gl;
-      if (this.held !== this.now) {
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, this.now);
-        this.held = this.now;
+      const { gl, runs } = this;
+      this.endRun();
+      // Reusing offset zero of a large allocation stalled the LG GPU while
+      // it was still reading the previous draw. Stream just the used slice.
+      gl.bufferData(gl.ARRAY_BUFFER, this.v, gl.STREAM_DRAW, 0, this.n * 4 * STRIDE);
+      gl.activeTexture(gl.TEXTURE0);
+      for (let i = 0; i < runs.length; i += 3) {
+        if (this.held !== runs[i]) gl.bindTexture(gl.TEXTURE_2D, (this.held = runs[i]));
+        gl.drawElements(gl.TRIANGLES, runs[i + 2] * 6, gl.UNSIGNED_SHORT, runs[i + 1] * 6 * 2);
+        this.draws++;
       }
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.v, 0, this.n * 4 * STRIDE);
-      gl.drawElements(gl.TRIANGLES, this.n * 6, gl.UNSIGNED_SHORT, 0);
-      this.draws++;
       this.quads += this.n;
-      this.n = 0;
+      this.n = this.from = runs.length = 0;
     }
     use(t) {
       if (this.now !== t) {
-        this.flush();
+        this.endRun();
         this.now = t;
+      }
+    }
+    // Keep a copy of static geometry in world coordinates. Only record a
+    // continuous stretch, with no view, clip, uniform or buffer changes.
+    record(draw) {
+      this.endRun();
+      const start = this.n, first = this.runs.length, draws = this.draws;
+      draw();
+      if (draws !== this.draws) return null;
+      this.endRun();
+      return {
+        white: this.white,
+        vertices: this.v.slice(start * 4 * STRIDE, this.n * 4 * STRIDE),
+        runs: this.runs.slice(first),
+        count: this.n - start
+      };
+    }
+    replay(batch) {
+      if (this.n + batch.count > MANY) this.flush();
+      this.v.set(batch.vertices, this.n * 4 * STRIDE);
+      for (let i = 0; i < batch.runs.length; i += 3) {
+        this.use(batch.runs[i]);
+        this.n += batch.runs[i + 2];
       }
     }
     // Pure green becomes this coat, pure blue this hat (see art/briefs/f.md). dye() with nothing goes back to normal.
     dye(coat, hat) {
+      if (!coat && !this.dyed) return;
       this.flush();
+      this.dyed = !!coat;
       const u = this.main.u;
       if (coat) {
         const a = lin(coat),
@@ -495,10 +533,7 @@ void main() {
       // (what is not a number would light up half the house)
       const sum = x0 + y0 + x1 + y1 + x2 + y2 + x3 + y3 + r + g + b + a;
       if (sum !== sum) return;
-      if (this.now !== t) {
-        this.flush();
-        this.now = t;
-      }
+      this.use(t);
       if (this.n >= MANY) this.flush();
       const v = this.v,
         m = this.m,

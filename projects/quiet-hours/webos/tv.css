@@ -30,3 +30,20 @@
 #line { font-size: 1.85vw; }
 #plaque[hidden] + p #who { font-size: 2.1vw; }
 #plaque[hidden] + p #line { font-size: 1.35vw; }
+#tv-fps {
+  position: fixed;
+  top: 3.5vh;
+  right: 3vw;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 5.25vw;
+  padding: .3vw 0;
+  border: 1px solid rgba(249, 242, 222, .38);
+  border-radius: .55vw;
+  background: rgba(11, 24, 55, .81);
+  color: #fff1d6;
+  font: 700 1.43vw/1.1 var(--sign);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}

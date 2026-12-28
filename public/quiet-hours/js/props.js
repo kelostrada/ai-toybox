@@ -1243,7 +1243,9 @@
     add.neon = {
       kind: 'neon',
       draw(g, art, t) {
-        stage.sign.draw(g, t, stage.dawn);
+        const { cam, sign, vw } = stage;
+        if (cam.sy(sign.y0 + sign.h + 24) < 0 || cam.sx(sign.x0 - 24) > vw || cam.sx(sign.x0 + sign.w + 24) < 0) return;
+        sign.draw(g, t, stage.dawn);
       },
       poke(i, t) {
         const s = stage.sign;

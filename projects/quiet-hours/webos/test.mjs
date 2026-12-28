@@ -41,6 +41,7 @@ try {
 
   await page.goto(pathToFileURL(join(app, manifest.main)).href);
   await until(() => window.QH?.debug?.stage.veil === 0 && QH.debug.engine.ready);
+  assert.ok(await evaluate(() => QH.debug.engine.tv && QH.debug.engine.ahead >= 0.7));
   await until(() => document.getElementById('line').textContent.includes('OK'));
   assert.equal(await evaluate(() => QH.lang), 'pl');
   assert.equal(await evaluate(() => document.querySelectorAll('.flat').length), 24);
@@ -63,6 +64,16 @@ try {
   await page.waitForTimeout(500);
   await shot('house');
   console.log('OK  offline artwork, worker, 24 rooms, Polish captions');
+
+  const counter = page.locator('#tv-fps');
+  await until(() => /^[1-9]\d* FPS$/.test(document.getElementById('tv-fps')?.textContent));
+  assert.ok(await counter.isVisible());
+  assert.equal(await counter.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+  await evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { keyCode: 406, bubbles: true })));
+  assert.ok(await counter.isHidden());
+  await key('0');
+  assert.ok(await counter.isVisible());
+  console.log('OK  frame rate visible, click-through and switchable with Blue or 0');
 
   const pos = await centre('tap');
   await page.mouse.move(...pos);
@@ -106,6 +117,25 @@ try {
     await page.waitForTimeout(400);
   }
   await shot('close');
+  // Simulate frames slower than 90 ms and a sustained recovery. Camera,
+  // pointer coordinates and the HTML surface must not change in either case.
+  const scaling = await evaluate(() => {
+    const s = QH.debug.stage;
+    const view = () => [s.goal.x, s.goal.y, s.level, s.cam.sx(646), innerWidth, innerHeight];
+    const before = view();
+    const pace = s.pace;
+    s.pace = 80;
+    for (let i = 0; i < 50; i++) s.watchPace(0.1);
+    const low = s.g.wh.slice();
+    s.pace = 16;
+    for (let i = 0; i < 1100; i++) s.watchPace(0.016);
+    s.pace = pace;
+    return { before, after: view(), low, high: s.g.wh.slice() };
+  });
+  assert.deepEqual(scaling.low, [1280, 720]);
+  assert.deepEqual(scaling.high, [1600, 900]);
+  assert.deepEqual(scaling.before, scaling.after);
+  console.log('OK  adaptive resolution keeps camera and pointer coordinates stable');
   const start = await evaluate(() => QH.debug.stage.goal.x);
   await page.mouse.move(1917, 450, { steps: 4 });
   await until(start => QH.debug.stage.goal.x > start + 30, start);
@@ -163,10 +193,34 @@ try {
   await until(() => !QH.debug.stage.close && !history.state?.near);
   await page.locator('#bells').click();
   await until(() => QH.debug.perf.awake.size === 24 && QH.debug.phase === 'tutti');
+  const { draws, uploads, error } = await evaluate(async () => {
+    const g = QH.debug.stage.g, gl = g.gl;
+    let uploads = 0;
+    const original = gl.bufferData;
+    gl.bufferData = function (...args) {
+      uploads++;
+      return original.apply(this, args);
+    };
+    await new Promise(requestAnimationFrame);
+    uploads = 0;
+    await new Promise(requestAnimationFrame);
+    gl.bufferData = original;
+    return { draws: g.draws, uploads, error: gl.getError() };
+  });
+  assert.equal(error, 0);
+  assert.ok(uploads > 0 && uploads < draws / 2, JSON.stringify({ uploads, draws }));
+  console.log('OK  ' + draws + ' draws with ' + uploads + ' vertex uploads in the concert frame');
   await page.mouse.move(30, 30);
   await page.waitForTimeout(3000);
   assert.ok(await evaluate(() => !QH.debug.stage.g.gl.isContextLost() && QH.debug.engine.ready));
   await shot('concert');
+  await evaluate(() => {
+    const { sky } = QH.debug.stage;
+    sky.aurora = sky.auroraWant = 1;
+  });
+  await until(() => QH.debug.stage.sky.curtain && QH.debug.stage.sign.cache);
+  await shot('northern-lights');
+  assert.equal(await evaluate(() => QH.debug.stage.g.gl.getError()), 0);
   console.log('OK  all 24 neighbours in the concert');
   await page.setViewportSize({ width: 1280, height: 720 });
   await until(() => QH.debug.stage.vw === 1280);
@@ -175,6 +229,19 @@ try {
   await page.mouse.click(...await centre('piano'));
   await page.waitForTimeout(1200);
   await shot('morning');
+  await until(() => QH.debug.day.flat.piano.where === 'home' && !QH.debug.stage.windows.piano.busy(QH.clock()));
+  await page.mouse.click(...await centre('piano'));
+  await until(() => QH.debug.stage.windows.piano.fun?.name === QH.MORNING.piano);
+  assert.ok(await evaluate(() => {
+    const { day, stage } = QH.debug, w = stage.windows.piano, scene = w.fun;
+    day.poke('piano', 27, 60);
+    if (w.fun !== scene || w.gag || w.lookX !== 27) return false;
+    w.fun = null;
+    day.flat.piano.again = 0;
+    day.poke('piano', 135, 60);
+    return w.fun?.name === QH.MORNING.piano && !w.gag;
+  }));
+  console.log('OK  repeat daytime taps preserve the scene and never switch to a night room');
   assert.ok(await evaluate(() => QH.debug.stage.art.sheets.some(s => s.name.startsWith('day-') && s.state === 2)));
   assert.ok(await evaluate(() => QH.debug.stage.art.sheets.every(s => s.state !== -1)));
   assert.deepEqual(errors, []);

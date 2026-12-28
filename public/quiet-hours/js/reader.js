@@ -20,6 +20,7 @@
     }
     // Move to time `t` (seconds). `since` is when this room woke up.
     at(t, since) {
+      const previousStart = this.since;
       this.t = t;
       this.since = since || 0;
       this.bar = Math.floor(t / BAR);
@@ -27,14 +28,29 @@
       this.beat = this.g / 6;
       this.up = t - this.since;
       const out = this.list;
+      if (!this.perf.awake.has(this.id)) {
+        this.current = null;
+        out.length = 0;
+        return this;
+      }
+      // The score replaces these arrays when a neighbour wakes or the
+      // arrangement changes. Between changes the event times stay fixed.
+      const bar = this.bar;
+      const before = bar * BAR >= this.since ? this.perf.events(this.id, bar - 1) : null;
+      const current = this.perf.events(this.id, bar);
+      const after = this.g > 17 ? this.perf.events(this.id, bar + 1) : null;
+      if (previousStart === this.since && this.cachedBar === bar && this.before === before && this.current === current && this.after === after) return this;
+      this.cachedBar = bar;
+      this.before = before;
+      this.current = current;
+      this.after = after;
       out.length = 0;
-      if (!this.perf.awake.has(this.id)) return this;
-      const last = this.g > 17 ? 1 : 0;
-      for (let k = -1; k <= last; k++) {
+      for (let k = -1; k <= 1; k++) {
         const b = this.bar + k,
           t0 = b * BAR;
         if (t0 + BAR < this.since) continue;
-        const ev = this.perf.events(this.id, b);
+        const ev = k < 0 ? before : k > 0 ? after : current;
+        if (!ev) continue;
         for (let i = 0; i < ev.length; i++) {
           const at = t0 + ev[i].g * SIX;
           if (at >= this.since - 0.05) out.push({ e: ev[i], at, i: b * 64 + i, t0 });

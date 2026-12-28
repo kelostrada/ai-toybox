@@ -73,6 +73,8 @@ The others open the page in Google Chrome. Install the driver once with `npm ins
 
 ```sh
 node projects/quiet-hours/test/browser.mjs        # plays with it; add --jokes, --day, --play 3 or --night for more
+node projects/quiet-hours/test/pacing.mjs         # idle, playing and hidden on 60 and 120 Hz screens
+node --test projects/quiet-hours/test/engine.mjs  # audio scheduling, sleep and resume, clock interruptions
 node projects/quiet-hours/tools/card.mjs          # the sharing picture
 ```
 

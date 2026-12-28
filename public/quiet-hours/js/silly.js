@@ -204,7 +204,7 @@
         v = 0.24 * jelly(this.now - this.bump, 23, 5.5);
       g.push();
       g.move(px + (q.x || 0), py + (q.y || 0));
-      g.turn(q.rot || 0);
+      g.turn((q.rot || 0) + (this.lean || 0));
       g.scale(s * (q.sx || 1) * (q.way || 1) * (1 + v), s * (q.sy || 1) * (1 - v));
       g.move(-px, -py);
       if (q.behind) q.behind(b.face, b);

@@ -121,7 +121,6 @@
       const c = lin(this.dress[0]),
         c2 = lin(this.dress[1]),
         T = this.base[0] * k;
-      g.now = null;
       QH.bits.draw(g, 'disc', this.x, this.y - T * 0.32, T * 0.42, T * 0.62, c, a, { rot: 0, lit: 1 });
       QH.bits.draw(g, 'disc', this.x, this.y - T * 0.76, T * 0.36, T * 0.4, c2, a, { rot: 0, lit: 1 });
     }

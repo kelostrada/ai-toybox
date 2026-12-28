@@ -89,6 +89,7 @@
     }
     forget() {
       this.night = null;
+      this.curtain = null;
     }
     // Everything here is measured in pixels of the page, as seen when nobody leans in.
     resize() {
@@ -188,7 +189,8 @@
       for (const p of c) for (let i = 0; i < 3; i++) p[i] += wash[i] * 0.1;
       for (let i = 0; i < 4; i++) g.fade(-60, y[i], vw + 120, y[i + 1] - y[i] + 0.5, c[i], 1, c[min(3, i + 1)], 1);
       const sa = clamp(1 - d * 2.4, 0, 1);
-      if (this.aurora > 0.003) this.lights3(g, t, this.aurora * sa);
+      if (this.aurora > 0.003 && sa && this.curtain)
+        g.quad(this.curtain.t, 0, 0, vw, vh, 0, 0, 1, 1, [1, 1, 1], this.aurora * sa, 6, 1);
       if (sa > 0) this.drawStars(g, t, sa);
       this.drawMoon(g, art, t, d);
       this.drawFirst(g, art, t, dt, d);
@@ -235,6 +237,21 @@
       }
     }
 
+    // The light is soft and moves slowly. Blend its overlapping bands on a
+    // small surface before the stars and the moon go on at full resolution.
+    prepareLights(g, t, dawn) {
+      if (this.aurora <= 0.003 || dawn >= 1 / 2.4) return;
+      const k = min(0.5, 400 / this.vw, 400 / this.vh),
+        w = round(this.vw * k), h = round(this.vh * k);
+      if (!this.curtain || this.curtain.w !== w || this.curtain.h !== h) {
+        g.forget(this.curtain);
+        this.curtain = g.target(w, h);
+      } else if (t >= this.litAt && t - this.litAt < 1 / 15) return;
+      this.litAt = t;
+      g.begin(this.curtain, w / this.vw, h / this.vh, 0, 0, [0, 0, 0]);
+      this.lights3(g, t, 1);
+      g.flush();
+    }
     // Curtains of green and violet, hung from nowhere.
     lights3(g, t, v) {
       const { vw, vh } = this,

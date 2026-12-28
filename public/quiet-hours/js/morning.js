@@ -44,8 +44,11 @@
           now = f.now;
         // what they need for it they pick up first, and afterwards they put it away
         if (!o.stays) {
-          f.sink = lead ? 66 * (1 - ease(seg(u, 0, 0.42))) : 0;
-          f.fade = 1 - seg(u, D - 0.3, D);
+          // Handheld props start just below the hand, never a whole storey
+          // below it (particularly noticeable with a cup or a toothbrush).
+          const pick = lead ? ease(seg(u, 0, 0.24)) : 1;
+          f.sink = 12 * (1 - pick);
+          f.fade = pick * (1 - ease(seg(u, D - 0.35, D)));
         }
         if (a < 0) {
           // (they are just through with one round of it when it happens)
@@ -157,8 +160,13 @@
   SKITS['am-idle'] = {
     d: 1e9,
     inside(f) {
-      const pose = f.now - f.w.point < 0.7 ? 'glad' : 'rest',
+      const a = f.now - f.w.glance,
+        look = ease(seg(a, 0, 0.24)) * (1 - ease(seg(a, 0.68, 1.12))),
+        pose = look > 0.7 ? 'glad' : 'rest',
         calm = CALM[f.id];
+      // The four sleepers already draw their own rooms and don't look up.
+      if (DEAF[f.id]) return calm(f);
+      f.lean = look * 0.055 * clamp((f.w.lookX - f.b.face[0]) / 54, -1, 1);
       f.room();
       if (calm) calm(f, pose);
       else f.me(pose, breath(f));
@@ -430,20 +438,20 @@
     say: { en: ['The fourth cup.', 'Chapters nine to thirty-one, all before breakfast.'], pl: ['Czwarta kawa.', 'Rozdziały od dziewiątego do trzydziestego. I to przed śniadaniem.'] },
     loop(f) {
       // two sips so far
-      const q = abs(sin(PI * beat(f, 3)  * 2)) ** 0.7;
+      const q = abs(sin(PI * beat(f, 3) * 2)) ** 0.7;
       f.room();
       f.me('rest', { rot: -0.06 * q, wear: ([x, y, r]) => f.pic('mug', lerp(x + r * 1.9, x + r * 1.15, q), lerp(y + r * 1.7, y + r * 0.62, q), { rot: -0.85 * q, sx: 1.05, sy: 1.05 }) });
     },
     oops(f, a) {
       const mad = a > 0.75 && a < 3.1,
         drink = hill(seg(a, 0, 0.7)),
-        drop = seg(a, 3.35, 3.65);
-      f.room({ x: mad ? 0.6 * sin(a * 90) : 0 });
+        drop = ease(seg(a, 3.35, 3.65)) * (1 - ease(seg(a, 4.5, 5))),
+        typing = mad ? sin((a - 0.75) * 24) : 0;
+      f.room();
       f.me(a < 0.7 ? 'rest' : a < 3.35 ? 'wow' : 'rest', {
-        x: mad ? 2.2 * sin(a * 88) : 0,
-        y: mad ? -1.5 * abs(sin(a * 60)) : 0,
-        rot: a < 0.75 ? -0.16 * drink : drop > 0 ? 0.42 * drop * drop + 0.03 * jelly(a - 3.65, 14, 4) : 0,
-        sy: 1 + (mad ? 0.05 * sin(a * 33) : 0),
+        x: 1.3 * typing,
+        y: -1.2 * abs(typing),
+        rot: a < 0.75 ? -0.16 * drink : 0.24 * drop + 0.03 * jelly(a - 3.65, 14, 4) + 0.021 * typing,
         wear: ([x, y, r]) => a < 0.75 && f.pic('mug', x + r * 1.1, y + r * 0.5, { rot: -1.5 * drink, sx: 1.2, sy: 1.2 })
       });
       // page after page after page
@@ -455,7 +463,7 @@
       }
       for (let i = 0; i < 4; i++) f.shout(pl() ? 'STUK STUK!' : 'CLACK CLACK!', CX + (i % 2 ? 30 : -30), 102 - 8 * i, 14, a - 0.9 - i * 0.52, 0.6, { c: [YELLOW, GREEN, BLUE, PINK][i] });
       f.shout('BAM!', 110, 40, 20, a - 3.65, 0.5, { c: RED });
-      if (a > 4.0) zeds(f, 104, 58, 3);
+      if (a > 4.0 && a < 4.7) zeds(f, 104, 58, 3);
     }
   });
 
@@ -607,13 +615,19 @@
     },
     oops(f, a) {
       const blow = a > 1.1 && a < 2.7,
+        stuck = hill(seg(a, 2.55, 3)) * sin((a - 2.55) * 30),
         puff = seg(a, 0.3, 1.05) * (1 - seg(a, 1.1, 1.3));
       f.room();
-      f.me(a < 1.1 ? 'rest' : a < 3 ? 'wow' : 'glad', { rot: blow ? 0.05 * sin(a * 44) - 0.05 : -0.12 * puff, sx: 1 + 0.07 * puff, sy: 1 + 0.03 * puff });
+      f.me(a < 1.1 ? 'rest' : a < 3 ? 'wow' : 'glad', { rot: blow ? 0.025 * sin(a * 24) - 0.05 : -0.12 * puff + 0.035 * stuck, sx: 1 + 0.04 * puff, sy: 1 + 0.03 * puff });
       if (f.w.sealed || a < 1.12) this.wet(f, a);
       const d = a - 3;
-      if (d > 0) f.pic('toy-duck', this.bell[0] + 46 * d, this.bell[1] - 90 * d + 210 * d * d * (d < 0.62 ? 1 : 0) + (d >= 0.62 ? 25 : 0), { sx: 1.6, sy: 1.6, rot: d < 0.62 ? d * 9 : 0, a: 1 - seg(d, 1.1, 1.4) });
-      else if (a > 2.55) f.me('wow', { sx: 1 + 0.05 * sin(a * 60), rot: 0.04 * sin(a * 50) });
+      if (d > 0) {
+        // One arc out of the horn, then a smaller bounce on the sill.
+        const k = seg(d, 0, 0.72), hop = seg(d, 0.72, 1.02),
+          x = this.bell[0] + 35 * k + 8 * hop,
+          y = lerp(this.bell[1], 116, k) - 154 * k * (1 - k) - 28 * hop * (1 - hop);
+        f.pic('toy-duck', x, y, { sx: 1.6, sy: 1.6, rot: TAU * k + 0.22 * jelly(d - 0.72, 19, 5), a: 1 - seg(d, 1.1, 1.4) });
+      }
       f.shout('GLU GLU GLU!', 118, 30, 14, a - 0.3, 0.8, { c: BLUE });
       f.shout(pl() ? 'CHLUST!' : 'SPLOOSH!', 112, 92, 22, a - 1.15, 0.9, { c: BLUE });
       f.shout(pl() ? 'KWAK!' : 'QUACK!', 124, 28, 20, a - 3.05, 0.9, { c: YELLOW });
@@ -725,19 +739,29 @@
       const n = turn(f, 1) & 3,
         k = beat(f, 1);
       f.room();
-      f.me(n & 1 ? 'glad' : 'wow', { y: -12 * hill(k), sy: 1 + 0.03 * hill(k) - 0.07 * exp(-k * 10), way: n & 1 ? -1 : 1 });
+      // Heel to toe, without flipping the entire dancer on each step.
+      const side = n & 1 ? -1 : 1;
+      f.me('glad', { x: 4 * side * hill(k), y: -8 * hill(k), rot: side * 0.08 * hill(k) });
       f.shout(String(n + 1), 36, 30, 19, k * 0.5, 0.45, { c: [YELLOW, GREEN, BLUE, PINK][n] });
     },
     oops(f, a) {
-      // cartwheels: over to the poster, and back again
+      // A running leap to the poster and a smaller one back. Each footfall
+      // takes the weight briefly before the next jump.
       const k = a < 1.45 ? seg(a, 0.2, 1.4) : seg(a, 1.45, 2.6),
         way = a < 1.45 ? 1 : -1;
       f.room();
-      if (a < 0.2) f.me('rest', { sy: 1 - 0.12 * hill(a / 0.4) });
-      else if (a < 2.6) f.who(f.id, floor(a * 7) & 1 ? 'glad' : 'wow', { on: 'mid', x: 30 * (way > 0 ? ease(k) : 1 - ease(k)), y: 3 - 9 * abs(sin(k * TAU)), rot: way * k * TAU });
-      else {
+      if (a < 0.2) f.me('rest', { sy: 1 - 0.08 * ease(a / 0.2) });
+      else if (a < 2.6) {
+        const flight = seg(k, 0, 0.68), height = 4 * flight * (1 - flight);
+        f.me(way > 0 ? 'wow' : 'glad', {
+          x: 30 * (way > 0 ? ease(flight) : 1 - ease(flight)),
+          y: -(way > 0 ? 21 : 16) * height,
+          rot: way * 0.14 * sin(flight * TAU),
+          sy: 1 - 0.08 * (1 - ease(seg(k, 0, 0.1))) - 0.08 * hill(seg(k, 0.68, 0.9))
+        });
+      } else {
         const q = a - 2.7;
-        f.me('glad', plop(a - 2.6, 0.24));
+        f.me('glad', { rot: 0.12 * hill(seg(a, 2.6, 3.5)) });
         f.shout('TA-DAM!', CX, 24, 22, q, 1.2, { c: YELLOW });
         if (q > 0 && q < 0.8) for (let i = 0; i < 10; i++) f.bit('star5', f.b.mid[0] + cos(i * 0.63) * (20 + 80 * q), 58 + sin(i * 0.63) * (20 + 60 * q), 13 * (1 - q), QH.INKS[i % 6], 1, { rot: q * 5 + i });
       }

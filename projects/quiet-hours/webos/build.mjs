@@ -22,7 +22,7 @@ function insert(text, marker, value) {
 
 function assemble() {
   for (const dir of ['art', 'js']) mkdirSync(join(app, dir));
-  for (const file of ['appinfo.json', 'remote.js', 'tv.css']) copyFileSync(join(here, file), join(app, file));
+  for (const file of ['appinfo.json', 'remote.js', 'renderer.js', 'tv.css']) copyFileSync(join(here, file), join(app, file));
   copyFileSync(join(site, 'fonts/OFL.txt'), join(app, 'OFL.txt'));
   for (const [file, size] of [['icon.png', '80'], ['largeIcon.png', '130']]) {
     const src = join(site, 'icon.png'), dest = join(app, file);
@@ -61,6 +61,7 @@ function assemble() {
       source = insert(source, '  boot();', [
         '  stage.art.thrifty = true;',
         '  boot();',
+        '  QH.tv.showFrameRate(stage);',
         '  QH.tv.attach({ canvas, stage, mouse, engine, leave, flats, hands, poke, clock,',
         '    current: () => touched, active: () => { lately = clock(); } });'
       ].join('\n'));
@@ -68,7 +69,7 @@ function assemble() {
     save(file, source);
   }
   const main = '<script src="js/main.js"></script>';
-  html = insert(html, main, '<script src="kitchen.js"></script>\n<script src="remote.js"></script>\n' + main);
+  html = insert(html, main, '<script src="kitchen.js"></script>\n<script src="remote.js"></script>\n<script src="renderer.js"></script>\n' + main);
   save('index.html', html);
 }
 

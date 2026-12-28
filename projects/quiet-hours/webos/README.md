@@ -18,6 +18,11 @@ If you already use a paired developer tool, install the `.ipk` in `build/` direc
 - Point anywhere and press the wheel (**OK**). A snowball wakes a neighbour. Press again for their joke. Hold OK on a lit window to say good night.
 - Roll the wheel over the house to move between three distances. At either closer distance, point near an edge to look around. **Back** returns to the whole house. At the whole house, webOS handles Back.
 - Use the arrows and OK when the pointer is hidden. Go down past the bottom floor to reach the buttons. Up takes you back to the windows. The gift brings a surprise, the sun skips to morning and EN or PL switches languages.
+- The top-right number counts game frames per second. Press **Blue** or **0** on the remote, or **F** on a keyboard, to hide or show it.
+
+The TV draws the house at 720, 810 or 900 lines on a 1080p screen according to frame times. Captions, controls and pointer coordinates stay at full resolution. The actors move every frame while small effects such as steam and the lights in sleeping rooms take turns updating.
+
+The TV requests an 85 ms audio buffer and schedules the music 750 ms ahead. It uses a short, damped echo for the courtyard. Live taps still play as soon as the device allows. When checking sound under load, listen to the TV itself as well as checking the scheduler counters. A successful scheduling test cannot detect a crackle at the speakers.
 
 ## Build and check
 

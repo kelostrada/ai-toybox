@@ -13,7 +13,11 @@
   const { min, max, pow, abs, floor, exp } = Math;
   const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 
-  const AHEAD = 0.34; // how far ahead notes are handed to the audio clock
+  const AHEAD = 0.5; // how far ahead notes are handed to the audio clock
+  // A television is slow to draw and slow to be heard, so it gets more time for both, and a shorter echo.
+  const TV = { ahead: 0.75, latency: 0.085 };
+  const ECHO = 1.8; // seconds; what comes after that is under one percent of it
+  const LATE = 0.06; // a note this late is still played from its beginning
   const PANTRY = 2.7; // how far ahead they are cooked
   const SHELF = 40e6; // bytes of finished sound to keep; the whole piece is a hundred, but takes only two seconds to cook
   // Low things stay dry, thin things may ring.
@@ -71,12 +75,19 @@
       this.asked = new Map();
       this.busy = 0;
       this.late = [];
+      this.keys = new WeakMap(); // event -> name of its sound
+      this.goals = new Map(); // knob -> where it is going
+      this.turning = new Set(); // knobs that are not there yet
       this.strips = {};
       this.loops = {};
       this.skew = 0;
       this.sr = 48000;
       this.cooked = 0;
       this.dropped = 0;
+      this.hurried = 0; // notes that came too late for their beginning
+      this.jumps = 0; // times the audio clock had to be set again
+      this.tv = !!QH.tv;
+      this.ahead = this.tv ? TV.ahead : AHEAD;
       this.held = [];
       this.players = []; // who of the band is playing
       this.born = clock();
@@ -85,7 +96,7 @@
         if (root.navigator && navigator.audioSession) navigator.audioSession.type = 'playback';
         const A = root.AudioContext || root.webkitAudioContext;
         if (A) {
-          this.ctx = new A({ latencyHint: 'interactive' });
+          this.ctx = new A({ latencyHint: this.tv ? TV.latency : 'balanced' });
           this.sr = this.ctx.sampleRate;
         }
       } catch (e) {
@@ -117,13 +128,28 @@
       this.wet = g(1);
       this.sum = g(1);
       this.out = g(1);
-      const ir = QH.synth.courtyard(this.sr, 2.4),
-        b = ctx.createBuffer(2, ir[0].length, this.sr);
-      b.copyToChannel(ir[0], 0);
-      b.copyToChannel(ir[1], 1);
-      const yard = ctx.createConvolver();
-      yard.normalize = false;
-      yard.buffer = b;
+      if (this.tv && ctx.createDelay) {
+        // A short reflection in the courtyard. The TV can keep up with a
+        // delay and a damped return even when every neighbour is playing.
+        const delay = ctx.createDelay(0.2), tone = ctx.createBiquadFilter(), back = g(0.36);
+        delay.delayTime.value = 0.083;
+        tone.frequency.value = 4900;
+        this.wet.connect(delay);
+        delay.connect(tone);
+        tone.connect(back);
+        back.connect(this.sum);
+        back.connect(delay);
+      } else {
+        const ir = QH.synth.courtyard(this.sr, ECHO),
+          b = ctx.createBuffer(2, ir[0].length, this.sr);
+        b.copyToChannel(ir[0], 0);
+        b.copyToChannel(ir[1], 1);
+        const yard = ctx.createConvolver();
+        yard.normalize = false;
+        yard.buffer = b;
+        this.wet.connect(yard);
+        yard.connect(this.sum);
+      }
       const hp = ctx.createBiquadFilter();
       hp.type = 'highpass';
       hp.frequency.value = 34;
@@ -145,8 +171,6 @@
       }
       lid.curve = cv;
       this.dry.connect(this.sum);
-      this.wet.connect(yard);
-      yard.connect(this.sum);
       this.sum.connect(hp);
       hp.connect(sq);
       sq.connect(lid);
@@ -155,9 +179,9 @@
       this.lid = lid;
       this.world = this.channel(0, 0.24);
       for (const id of QH.PART_IDS)
-        this.strips[id] = Object.assign(this.channel(0, RING[id] === undefined ? 0.2 : RING[id]), { from: 0, live: new Set() });
+        this.strips[id] = Object.assign(this.channel(0, RING[id] === undefined ? 0.2 : RING[id]), { from: 0, live: new Map() });
       for (const id in QH.BAND) {
-        const s = (this.strips[id] = Object.assign(this.channel(0, 0.13), { from: 0, live: new Set() }));
+        const s = (this.strips[id] = Object.assign(this.channel(0, 0.13), { from: 0, live: new Map() }));
         s.inp.gain.value = 0;
       }
     }
@@ -172,12 +196,58 @@
       lp.Q.value = 0.4;
       if (p.pan) p.pan.value = pan;
       send.gain.value = ring;
+      // Working these out afresh for every single sample is the dearest thing here. Every 128 will do.
+      for (const knob of [lp.frequency, p.pan, send.gain])
+        try {
+          if (knob) knob.automationRate = 'k-rate';
+        } catch (e) {
+          /* then the dear way */
+        }
       inp.connect(lp);
       lp.connect(p);
       p.connect(this.dry);
       p.connect(send);
       send.connect(this.wet);
-      return { inp, lp, p, send, ring };
+      return { inp, lp, p, send, ring, filtered: true };
+    }
+    // At a fully open window there's no glass between us and the player.
+    // Leave the filter out of the audio graph until it can be heard again.
+    filter(s, hz) {
+      const need = hz < (s.filtered ? 16800 : 16000);
+      if (need !== s.filtered) {
+        if (need) {
+          s.inp.disconnect(s.p);
+          s.inp.connect(s.lp);
+          s.lp.connect(s.p);
+        } else {
+          s.inp.disconnect(s.lp);
+          s.lp.disconnect(s.p);
+          s.inp.connect(s.p);
+        }
+        s.filtered = need;
+      }
+      if (need) this.turn(s.lp.frequency, hz, 0.07, hz * 0.01);
+    }
+
+    // Turn a knob, but only if there is something to turn: one that is on the move costs
+    // time on the audio thread, and to the browser it is on the move until it is told to stop.
+    turn(knob, goal, tau, near, at) {
+      const now = this.ctx.currentTime,
+        was = this.goals.get(knob);
+      if (was && at === undefined && (was.goal === goal || (goal !== 0 && abs(was.goal - goal) < near))) return;
+      const from = max(now, at || 0);
+      knob.setTargetAtTime(goal, from, tau);
+      this.goals.set(knob, { goal, due: from + 8 * tau });
+      this.turning.add(knob);
+    }
+    rest() {
+      const now = this.ctx.currentTime;
+      for (const knob of this.turning) {
+        const { goal, due } = this.goals.get(knob);
+        if (now < due) continue;
+        knob.setValueAtTime(goal, now);
+        this.turning.delete(knob);
+      }
     }
 
     /* ---------- time ---------- */
@@ -187,17 +257,61 @@
     }
     // The moment on the audio clock when song time `t` should be heard.
     when(t) {
-      return t - this.skew;
+      // A room may open before the first gesture starts the audio clock.
+      // Never schedule its gain change at a wall-clock timestamp.
+      return this.skew ? t - this.skew : this.ctx.currentTime + (t - clock());
     }
     settle() {
       const c = this.ctx,
-        lag = min(0.25, c.outputLatency || c.baseLatency || 0.01),
-        now = clock() - c.currentTime + lag;
-      if (!this.skew || abs(now - this.skew) > 0.09) {
-        const jump = !!this.skew;
+        lag = min(0.4, c.outputLatency || c.baseLatency || 0.01),
+        now = clock() - c.currentTime + lag,
+        off = abs(now - this.skew);
+      if (!this.skew) this.skew = now;
+      else if (off < 0.09) {
+        this.astray = 0;
+        this.skew += (now - this.skew) * 0.02;
+      } else {
+        // One odd reading is no reason to move the whole band. The audio clock of a television goes in big steps.
+        this.astray = this.astray || clock();
+        if (off < 1 && clock() - this.astray < 0.25) return;
+        this.astray = 0;
         this.skew = now;
-        if (jump) for (const s of Object.values(this.strips)) s.from = max(s.from, clock());
-      } else this.skew += (now - this.skew) * 0.02;
+        this.jumps++;
+        this.recall();
+      }
+    }
+    // The clock has been set again: take back what has not begun, so that it is handed out anew at the right time.
+    recall() {
+      const soon = this.ctx.currentTime + 0.03;
+      for (const s of Object.values(this.strips)) {
+        if (!s.live) continue;
+        for (const [src, q] of s.live)
+          if (q.start > soon) {
+            s.from = min(s.from, q.at);
+            this.cut(s, src, q);
+          }
+      }
+    }
+    // Stop one note, without a click.
+    cut(s, src, q) {
+      const now = this.ctx.currentTime;
+      s.live.delete(src);
+      try {
+        if (q.start > now + 0.01) {
+          src.onended = null;
+          src.stop();
+          q.g.disconnect();
+        } else {
+          q.g.gain.cancelScheduledValues(now);
+          q.g.gain.setTargetAtTime(0, now, 0.012);
+          src.stop(now + 0.1);
+        }
+      } catch (e) {
+        /* already over */
+      }
+    }
+    clear(s) {
+      for (const [src, q] of [...s.live]) this.cut(s, src, q);
     }
 
     // Has to be called from a click.
@@ -214,19 +328,32 @@
       for (const id of this.perf.awake) this.strips[id].from = clock() + 0.02;
       for (const k of ['wind']) this.loop(k, LOOPS[k], 3);
       // tabs in the background get a timer that ticks once a second
-      this.timer = setInterval(() => this.tick(document.hidden ? 1.4 : AHEAD), 40);
+      this.timer = setInterval(() => this.tick(document.hidden ? 1.4 : this.ahead), 40);
     }
     // The audio clock only starts to run some time after the click.
     awake() {
-      this.skew = 0;
+      const was = this.skew;
+      this.skew = this.astray = 0;
       this.settle();
+      // After a break the notes from before it are still lying there. Everybody comes in again where the tune is now.
+      if (was && abs(this.skew - was) > 0.09) {
+        const t = clock();
+        this.late = this.late.filter((q) => q.world);
+        for (const id of [...this.perf.awake, ...this.players]) {
+          const s = this.strips[id];
+          if (s.shut) continue;
+          this.clear(s);
+          s.from = max(t, s.woke || 0);
+          this.join(id, s.from);
+        }
+      }
       const h = this.held;
       this.held = [];
       for (const [k, o] of h) if (clock() - o.at < 0.3) this.play(k, o);
     }
     mute(b) {
       this.muted = b;
-      if (this.ctx) this.out.gain.setTargetAtTime(b ? 0 : 1, this.ctx.currentTime, 0.05);
+      if (this.ctx) this.turn(this.out.gain, b ? 0 : 1, 0.05, 0);
     }
 
     /* ---------- cooking ---------- */
@@ -247,7 +374,9 @@
       return null;
     }
     order(e, by) {
-      return this.ask(QH.synth.soundKey(e), { e }, by);
+      let key = this.keys.get(e);
+      if (!key) this.keys.set(e, (key = QH.synth.soundKey(e)));
+      return this.ask(key, { e }, by);
     }
     serve() {
       if (!this.asked.size) return;
@@ -375,16 +504,18 @@
         from = max(at, limit || 0),
         skip = max(0, this.when(from) < now ? now - w : from - at);
       if (skip >= have.b.duration - 0.03) return true;
-      if (skip > 0.004) {
-        const st = max(now, this.when(from));
+      let st = max(now, w);
+      if (skip > LATE) {
+        if (!limit) this.hurried++;
+        st = max(now, this.when(from));
         g.gain.setValueAtTime(0, st);
         g.gain.linearRampToValueAtTime(lv, st + 0.03);
         src.start(st, skip);
       } else {
         g.gain.value = lv;
-        src.start(max(now, w));
+        src.start(st);
       }
-      s.live.add(src);
+      s.live.set(src, { g, at: from, start: st });
       src.onended = () => {
         s.live.delete(src);
         g.disconnect();
@@ -403,14 +534,22 @@
       s.from = t;
       s.shut = false;
       s.woke = t;
+      s.sweep = 0;
+      // (they may have been up a moment ago, and what they were about to play is still there)
+      this.clear(s);
       s.inp.gain.cancelScheduledValues(c.currentTime);
-      s.inp.gain.setTargetAtTime(1, max(c.currentTime, this.when(t) - 0.02), 0.01);
+      this.turn(s.inp.gain, 1, 0.01, 0, this.when(t) - 0.02);
       for (const b of [bar, bar + 1]) for (const e of this.perf.events(id, b)) this.order(e, max(t, b * BAR + e.g * SIX));
+      this.join(id, t);
+      this.serve();
+    }
+    // Long notes that are already under way at time `t` are joined in the middle.
+    join(id, t) {
+      const bar = floor(t / BAR);
       for (const e of this.perf.events(id, bar)) {
         const at = bar * BAR + e.g * SIX;
         if (at < t && this.long(e) && at + e.d * SIX > t + 0.15) this.late.push({ id, e, at, limit: t });
       }
-      this.serve();
     }
     sleep(id, t) {
       if (!this.ctx) return;
@@ -418,8 +557,8 @@
         w = max(this.ctx.currentTime, this.when(t));
       s.shut = true;
       s.inp.gain.cancelScheduledValues(w);
-      s.inp.gain.setTargetAtTime(0, w + 0.02, 0.11);
-      for (const src of s.live)
+      this.turn(s.inp.gain, 0, 0.11, 0, w + 0.02);
+      for (const src of s.live.keys())
         try {
           src.stop(w + 0.8);
         } catch (e) {
@@ -439,9 +578,11 @@
         if (on === was.includes(id)) continue;
         const w = max(c.currentTime, this.when(t));
         s.inp.gain.cancelScheduledValues(c.currentTime);
-        s.inp.gain.setTargetAtTime(on ? QH.BAND[id] : 0, max(c.currentTime, w - 0.02), on ? 0.01 : 0.2);
+        this.turn(s.inp.gain, on ? QH.BAND[id] : 0, on ? 0.01 : 0.2, 0, w - 0.02);
         if (on) {
-          s.from = t;
+          this.clear(s);
+          s.from = s.woke = t;
+          s.sweep = 0;
           const bar = floor(t / BAR);
           for (const b of [bar, bar + 1]) for (const e of this.perf.events(id, b)) this.order(e, max(t, b * BAR + e.g * SIX));
         }
@@ -508,29 +649,32 @@
         src.connect(g);
         g.connect(k === 'birds' || k === 'wind' ? this.dry : this.world.inp);
         src.start();
-        l = this.loops[k] = { src, g, v: -1 };
+        l = this.loops[k] = { src, g };
       }
       if (this.want) delete this.want[k];
-      if (l.v === v) return;
-      l.v = v;
-      l.g.gain.setTargetAtTime(v, c.currentTime, tau || 0.5);
+      this.turn(l.g.gain, v, tau || 0.5, 0.0005);
     }
 
     tick(ahead) {
       const c = this.ctx;
       if (!c || !this.on || c.state !== 'running') return;
       this.settle();
+      this.rest();
       const t = clock(),
-        to = t + (ahead || AHEAD);
+        to = t + (ahead || this.ahead);
       for (const id of [...this.perf.awake, ...this.players]) {
         const s = this.strips[id];
         if (s.shut) continue;
         if (s.from < t - 0.3) s.from = t;
-        for (let b = floor(t / BAR); b <= floor((t + PANTRY) / BAR); b++)
-          for (const e of this.perf.events(id, b)) {
-            const at = b * BAR + e.g * SIX;
-            if (at > t - 0.05 && at < t + PANTRY) this.order(e, at);
-          }
+        // There is time enough for this, so not everybody every time.
+        if (!(abs(t - s.sweep) < 0.24)) {
+          s.sweep = t - (s.sweep ? 0 : Math.random() * 0.2);
+          for (let b = floor(t / BAR); b <= floor((t + PANTRY) / BAR); b++)
+            for (const e of this.perf.events(id, b)) {
+              const at = b * BAR + e.g * SIX;
+              if (at > t - 0.05 && at < t + PANTRY) this.order(e, at);
+            }
+        }
         for (let b = floor(s.from / BAR); b <= floor(to / BAR); b++)
           for (const e of this.perf.events(id, b)) {
             const at = b * BAR + e.g * SIX;
@@ -561,18 +705,18 @@
     place(list, n, day) {
       const c = this.ctx;
       if (!c || !this.on) return;
-      const now = c.currentTime;
       const crowd = 0.6 + 0.7 * exp(-(max(1, n + this.players.length) - 1) / 2.2);
-      this.sum.gain.setTargetAtTime(crowd, now, 0.4);
+      this.turn(this.sum.gain, crowd, 0.4, 0.002);
       for (const { id, pan, near, open, off } of list) {
         const s = this.strips[id];
         if (!this.perf.awake.has(id) || s.shut) continue;
         // `near` 1 is the usual view, more is close by, less is through a wall
         const g = near >= 1 ? 1 + 0.55 * (near - 1) : 0.22 + 0.78 * near;
-        s.inp.gain.setTargetAtTime(off ? 0 : g * (0.45 + 0.55 * open), now, 0.09);
-        s.lp.frequency.setTargetAtTime(min(17000, 420 * pow(17000 / 420, open) * (near < 1 ? 0.06 + 0.94 * near * near : 1)), now, 0.07);
-        if (s.p.pan) s.p.pan.setTargetAtTime(clamp(pan, -0.9, 0.9), now, 0.1);
-        s.send.gain.setTargetAtTime(s.ring * (near > 1 ? 1 / (1 + (near - 1) * 1.4) : 1), now, 0.2);
+        this.turn(s.inp.gain, off ? 0 : g * (0.45 + 0.55 * open), 0.09, 0.004);
+        const hz = min(17000, 420 * pow(17000 / 420, open) * (near < 1 ? 0.06 + 0.94 * near * near : 1));
+        this.filter(s, hz);
+        if (s.p.pan) this.turn(s.p.pan, clamp(pan, -0.9, 0.9), 0.1, 0.004);
+        this.turn(s.send.gain, s.ring * (near > 1 ? 1 / (1 + (near - 1) * 1.4) : 1), 0.2, 0.002);
       }
       const up = (id) => this.perf.awake.has(id) && !this.strips[id].shut,
         nr = (id) => {

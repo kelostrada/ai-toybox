@@ -54,6 +54,8 @@
       this.life = null; // and whoever is at home sits in it (a Fun that has no end: silly.js),
       this.fun = null; // or does what they do every morning, because somebody asked
       this.point = -9; // when somebody last pointed at them
+      this.glance = -9;
+      this.lookX = W / 2;
       this.pic = null;
       this.tex = { t: null, w: 0, h: 0 };
       this.when = -9;
@@ -128,6 +130,9 @@
 
     // What the room draws for itself (steam, light, what glows in the dark) goes through a small canvas.
     paint(g, s, t, ps, what) {
+      // These small transparent overlays are uploaded from a 2D canvas.
+      // Use a stable size for each view, even while the camera is moving.
+      ps = Math.min(ps, g.effectScale);
       const w = ceil(W * ps),
         hh = ceil(H * ps);
       if (!this.pic) {
@@ -159,7 +164,7 @@
        pixels a unit is on the screen, `turn` whether it is this window's turn to repaint its steam,
        `fine` whether one is close enough for the best pictures there are. */
     draw(g, art, s, t, amb, dawn, px, turn, fine) {
-      if (this.day) return this.sunlit(g, art, s, t, amb, dawn, px, turn, fine);
+      if (this.day) return this.sunlit(g, art, s, t, amb, dawn, fine);
       const { q, R, id, lamp, cur, sash } = this,
         x = q.x,
         y = q.y,
@@ -201,7 +206,7 @@
       this.cloth(g, art, t, amb);
       // what little can be made out when they are asleep
       if (!this.awake && lamp < 0.2 && cur > 0.6 && R.dark && dawn < 0.6) {
-        if (this.shown !== 2 || t - this.when > 0.13) this.paint(g, s, t, min(ps, 3), 'dark');
+        if (this.shown !== 2 || turn) this.paint(g, s, t, min(ps, 3), 'dark');
         const a = (1 - lamp) * clamp(1 - dawn * 1.6, 0, 1);
         g.quad(this.tex.t, x, y, W, H, 0, 0, 1, 1, [0.9, 0.9, 0.9], a, 0, 0);
       }
@@ -216,7 +221,7 @@
       g.fade(x, y - 15, W, 15, INK, 0.7, INK, 0.1);
     }
     // The same room by daylight, whether anybody is at home or not.
-    sunlit(g, art, s, t, amb, dawn, px, turn, fine) {
+    sunlit(g, art, s, t, amb, dawn, fine) {
       const { q, id, cur } = this,
         { x, y } = q;
       s.away = false;
@@ -235,7 +240,6 @@
           this.drift(art, x, y, tint, true);
         }
         if (q.arch) this.vault(g, art, name, tint);
-        if (this.gag && t >= this.gag.t) this.lamplit(g, art, s, t, tint, px, turn, near);
         g.fade(x, y - 1, W, 9, INK, 0.42, INK, 0, 0);
         g.fade(x, y, 4, H, INK, 0.3, INK, 0, 1);
         g.fade(x + W - 4, y, 4, H, INK, 0, INK, 0.3, 1);
@@ -243,27 +247,6 @@
       this.cloth(g, art, t, amb);
       this.glaze(g, art, t, amb, dawn);
     }
-    // The joke that everybody knows from last night. For that they put the lamp on again.
-    lamplit(g, art, s, t, day, px, turn, fine) {
-      const { q, R, id, gag } = this,
-        { x, y } = q,
-        u = t - gag.t,
-        a = clamp(min(u / 0.2, (gag.d - u) / 0.25), 0, 1),
-        near = fine && art.has(id + '@', 0),
-        k = near ? '@' : '',
-        sep = near ? '@' : ':',
-        e = LAMP,
-        o = { lit: 0, a, tint: [day[0] * 0.3 + e[0], day[1] * 0.3 + e[1], day[2] * 0.3 + e[2]] };
-      s.gag = clamp(u / gag.d, 0, 1);
-      if (!art.draw(id + k, x, y, o)) return;
-      if (q.arch) this.vault(g, art, id + k, o.tint);
-      R.pose(s, (l, i) => art.draw(id + sep + l + '-' + i, x, y, o));
-      if (R.air) {
-        if (turn || this.shown !== 1) this.paint(g, s, t, px > 3 ? clamp(px * this.share, 3, 5.5) : 2, 'air');
-        if (this.shown === 1) g.quad(this.tex.t, x, y, W, H, 0, 0, 1, 1, e, a, 0, 0);
-      }
-    }
-
     // What has come flying in at the open window while nobody was at home (walkers.js): splashes on the
     // wall, and in `front` of whoever comes in a heap that has grown with every one of them.
     drift(art, x, y, tint, front) {
@@ -343,7 +326,7 @@
         V = (v) => p.v0 + ((p.v1 - p.v0) * (v - p.y0)) / (p.y1 - p.y0);
       if (move === 'split') {
         const [a, b] = this.part,
-          n = 7,
+          n = abs(this.lag) > 0.02 ? 7 : this.sash > 0.02 ? 3 : 1,
           tight = id === 'plants' ? 0 : 9,
           wl = lerp(tight, a, cur),
           wr = lerp(tight, W - b, cur),

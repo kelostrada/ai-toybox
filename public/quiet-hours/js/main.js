@@ -144,7 +144,6 @@
     inBed,
     comeOut: () => comeOut(),
     night: () => again(),
-    gag: (id, t) => gag(id, t),
     toss: (x, y, v, then) => toss(x, y, v, then),
     // nobody is reading anything just now
     quiet: () => clock() >= hold
@@ -666,6 +665,7 @@
     add.moon.look = [p.X, p.Y];
     canvas.style.cursor = PLAIN[o.kind] ? 'crosshair' : 'pointer';
     stage.hover = o.kind === 'window' ? o.id : null;
+    stage.hoverX = o.x;
     peek = o.kind === 'window' ? glance(o.id) : o.kind === 'home' ? words(inBed() ? 'bed' : 'home') : null;
   }
   const leave = () => {
@@ -959,6 +959,7 @@
     if (jog.turns.length < 4) return;
     jog.turns = [];
     lately = t;
+    stir();
     add.globe.shake(t, way);
   }
   addEventListener('devicemotion', (e) => {
@@ -1165,8 +1166,37 @@
     burnt = 0, // when more than one or two of them were last up
     tf = '',
     mood = '';
-  function frame() {
+
+  // Aim for 60 while playing and 30 while watching, even on a 120 Hz screen.
+  // The television already has less time per frame and uses every refresh.
+  const LIVELY = 1000 / 60,
+    IDLE = 1000 / 30,
+    pacing = { stir: true, until: 0, drawn: -1e9 };
+  const stir = () => (pacing.stir = true);
+  for (const k of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'click']) addEventListener(k, stir, { capture: true, passive: true });
+  // `stamp` is when the screen is refreshed, which is steadier than our own clock.
+  function due(stamp) {
+    if (document.hidden) return false;
+    if (QH.tv) return true;
+    if (pacing.stir) {
+      // (long enough for a snowball to land and somebody to answer)
+      pacing.stir = false;
+      pacing.until = stamp + 2500;
+    }
+    const lively = stamp < pacing.until || hands.size > 0 || stage.still === 0,
+      gap = lively ? LIVELY : IDLE,
+      t = clock();
+    // Not quite the whole gap, so that every screen can draw at even intervals.
+    // What is planned happens on time, and a clock that leaps is followed at once.
+    if (stamp - pacing.drawn < gap - (lively ? 4 : 7) && !(agenda.length && agenda[0].t <= t) && abs(t - last) < 0.045) return false;
+    pacing.drawn = stamp;
+    stage.idle = !lively;
+    return true;
+  }
+
+  function frame(stamp) {
     requestAnimationFrame(frame);
+    if (!due(stamp)) return;
     now = clock();
     const dt = clamp(now - last, 0, 0.1);
     last = now;
@@ -1257,6 +1287,8 @@
     if (key === fitted) return;
     fitted = key;
     stage.resize(vw, vh, devicePixelRatio || 1);
+    // (that has wiped the picture, so draw it again before anybody sees)
+    pacing.drawn = -1e9;
   }
   let fitting = 0;
   addEventListener('resize', () => {
@@ -1265,7 +1297,10 @@
   });
   // A tablet that has been asleep may have to be told everything again.
   canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
-  canvas.addEventListener('webglcontextrestored', () => stage.revive());
+  canvas.addEventListener('webglcontextrestored', () => {
+    stage.revive();
+    pacing.drawn = -1e9;
+  });
   document.addEventListener('visibilitychange', () => {
     // (a telephone takes the sound away as well)
     if (!document.hidden && engine.on) engine.start();
