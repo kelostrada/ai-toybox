@@ -513,7 +513,9 @@
       this.thick = max(this.lift, this.thick * exp(-dt / 3.5));
       this.fall += dt * (1 + this.gust * 1.4 - this.lift * 22);
       const size = k * min(1.3, max(0.85, rest.z * 1.2));
-      g.snow(this, view, t, n, k, size);
+      // Epoch seconds lose sub-minute changes in the vertex shader's float.
+      if (this.start === undefined) this.start = t;
+      g.snow(this, view, t - this.start, n, k, size);
     }
   }
   QH.Snow = Snow;

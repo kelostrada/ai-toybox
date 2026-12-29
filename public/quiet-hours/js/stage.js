@@ -402,7 +402,7 @@
 
   /* ---------- everything together ---------- */
 
-  const LAYERS = ['sky', 'behind', 'inside', 'wall', 'street', 'front', 'top'];
+  const LAYERS = ['sky', 'behind', 'inside', 'wall', 'trim', 'street', 'front', 'top'];
 
   class Stage {
     constructor(canvas, base, tag) {
@@ -736,9 +736,19 @@
         s.out = s.level * this.fuse;
       }
       this.sign.fuse = this.fuse;
-      const lighting = light.update(dawn, this.wash, this.spots);
+      // The room sprites follow the music every frame. The softer light
+      // around them can follow at 12 Hz on the TV. Never miss a brief flash
+      // or leave its light in the grid after the last spot disappears.
+      const relight = !QH.tv || this.lastScene !== g.scene || this.frame % 5 === 2 || this.spots.length || light.hadSpots;
+      const lighting = relight && light.update(dawn, this.wash, this.spots);
       if (lighting) g.light(light);
-      if (lighting || this.loaded !== art.done || map.sum < 0) this.expose(dawn);
+      // The room itself lights up immediately. Accumulate changes to the
+      // much wider pool of light on the brickwork between TV updates.
+      if (lighting || this.loaded !== art.done) this.spillPending = true;
+      if (map.sum < 0 || (this.spillPending && (!QH.tv || this.frame % 4 === 2))) {
+        this.expose(dawn);
+        this.spillPending = false;
+      }
       this.spots.length = 0;
 
       // Only from very close is it worth fetching the best pictures.
@@ -758,14 +768,23 @@
 
       // Stagger the distant scenery, the illuminated facade and the tiny
       // canvas effects. Immediately refresh when a player touches a prop.
-      const stride = this.idle ? 4 : QH.tv ? 8 : 6;
+      const stride = this.idle ? 4 : QH.tv ? 12 : 6;
       const phase = this.frame % stride;
-      const skyDue = fresh || phase === 0 || (this.sky.path.length && !this.sky.pathEnd) || t < this.skyUntil;
-      const wallDue = fresh || map.sum !== this.lastSpill || phase === stride / 2 || t < this.wallUntil;
+      const activeSky = (this.sky.path.length && !this.sky.pathEnd) || t < this.skyUntil;
+      const outside = !this.level || cam.sx(30) > 0 || cam.sx(L.W - 30) < this.vw || cam.sy(0) > 0 || cam.sy(L.GT - 7) < this.vh;
+      const skyDue = fresh || activeSky || (outside && phase === 0);
+      // On the TV the moving ornaments have their own pass. Only the
+      // masonry and its slow lighting need this occasional refresh.
+      const refreshWall = QH.tv ? this.frame % 180 === 8 : phase === stride / 2;
+      // Sunrise lasts many seconds. Compare with the last *painted* value,
+      // so small changes accumulate and both endpoints are always exact.
+      const sunlight = dawn !== this.wallDawn && (dawn === 0 || dawn === 1 || abs(dawn - this.wallDawn) >= 0.008);
+      const fading = sunlight || t < this.wallUntil;
+      const wallDue = fresh || map.sum !== this.lastSpill || refreshWall || (fading && (!QH.tv || this.frame % 3 === 1));
       if (!g.retained || skyDue) {
         this.sky.prepareLights(g, t, dawn);
         g.begin(g.scene, 1, 1, 0, 0, [0.01, 0.016, 0.045]);
-        const elapsed = g.retained && this.lastSky ? min(0.15, t - this.lastSky) : dt;
+        const elapsed = g.retained && this.lastSky ? min(0.25, t - this.lastSky) : dt;
         this.page();
         this.sky.draw(g, art, cam, dawn, t);
         this.world();
@@ -783,6 +802,7 @@
           this.run('inside', t, elapsed);
           g.flush();
           this.lastSky = t;
+          this.skyPending = true;
         }
       }
       if (g.retained) {
@@ -802,9 +822,11 @@
         const q = w.q,
           a = light.at(q.x + 84, q.y + 40, true);
         const turn = !w.day && (QH.tv
-          ? this.level ? w === overlay : (this.frame + i * 2) % 48 === 1
+          ? this.level ? this.frame % 3 === 1 && w === overlay : (this.frame + i * 2) % 48 === 1
           : (this.frame + i) % (w.live ? active : sleeping) === 0);
-        const interval = w.day ? (this.level ? 2 : 3) : (this.level ? 6 : 24);
+        // Idle daytime poses can take turns. A tap, thrown snowball, gesture
+        // or moving shutter bypasses this interval in Window.draw.
+        const interval = w.day ? (this.level ? 2 : QH.tv ? 6 : 3) : (this.level ? 6 : 24);
         const refresh = fresh || (this.frame + i) % interval === 0;
         QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, turn, fine && w.share > 0.5, refresh));
       });
@@ -825,15 +847,25 @@
           g.flush();
           this.lastWall = t;
           this.lastSpill = map.sum;
+          this.wallDawn = dawn;
         }
       }
       // the curtain goes up when there is something to see
       if (there && this.veil > 0) this.veil = max(0, this.veil - dt / 1.6);
-      const lens = { t, bloomDue: fresh || phase === stride / 2, exposure: 1.06 * (1 - 0.94 * ease(this.veil)), bloom: lerp(0.9, 0.35, dawn), dark: lerp(0.34, 0.1, dawn), over: lerp(0.5, 0.9, dawn), colour: 1.08 };
+      const lens = { t, bloomDue: fresh || refreshWall || (wallDue && phase === stride / 2), exposure: 1.06 * (1 - 0.94 * ease(this.veil)), bloom: lerp(0.9, 0.35, dawn), dark: lerp(0.34, 0.1, dawn), over: lerp(0.5, 0.9, dawn), colour: 1.08 };
       if (g.retained) {
-        g.backdrop(lens, skyDue || wallDue || this.veil > 0);
+        const repaint = wallDue || this.veil > 0;
+        // Spread slow scenery and its lens pass over separate refreshes on
+        // the TV. Direct interaction and camera moves never wait for a turn.
+        if (repaint) this.skyPending = false;
+        if (this.skyPending && (!QH.tv || activeSky || phase === 2)) {
+          g.exterior(cam.sx(30) / this.vw, cam.sy(0) / this.vh, cam.sx(L.W - 30) / this.vw, cam.sy(L.GT - 7) / this.vh);
+          this.skyPending = false;
+        }
+        g.backdrop(lens, repaint);
         this.world();
       }
+      if (QH.tv) this.run('trim', t, dt);
       this.run('street', t, dt);
       this.run('front', t, dt);
       // from close by one would rather see the room than the snow

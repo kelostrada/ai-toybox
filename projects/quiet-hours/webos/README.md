@@ -53,4 +53,22 @@ By default the benchmark measures uncapped throughput. `QH_RATE` slows the Chrom
 
 These are comparative Chrome tests. For a hardware check, use the on-screen FPS meter on the LG with the same scene and resolution. A 60 Hz display has 16.67 ms per frame. Check slow frames as well as the average and listen for audible gaps.
 
+### Measure a running game on the TV
+
+Press **9** for a 15-second sample. For a more detailed report, open the game, enter the scene you want to test, and leave the following command running in a terminal.
+
+```sh
+ares-inspect -d YOUR_TV pl.kelostrada.quiethours
+```
+
+In another terminal, pass the local inspector URL it prints to the sampler. Use Node 22 or newer and quote the URL. The optional second argument is the sample length in seconds.
+
+```sh
+node sample-lg.mjs "LOCAL_INSPECTOR_URL" 30
+```
+
+The sampler observes the current scene without changing it. It reports game frames divided by elapsed time, the render heights, the gaps between game callbacks, and changes in audio scheduling counters. The animation timestamps come from the browser's refresh clock. Gaps over 25 ms suggest a missed refresh on a 60 Hz TV. Measuring the physical display or sound output requires separate equipment.
+
+For repeatable comparisons, let artwork finish loading, use the same zoom and number of open windows, and keep the music playing. Note whether other TV apps are running. Measure a return from zoom or the start of the concert separately from steady play. Press **Ctrl+C** in the first terminal to disconnect when finished.
+
 The builder stages only the game, its art, licensed fonts and TV controls. It packages each WebP sheet as a separate local script so WebGL can use it from an opaque file origin. It bundles the original audio worker and its imports into a Blob. All TV changes happen in the package. The website remains independent.

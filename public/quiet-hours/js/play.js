@@ -123,8 +123,12 @@
       s.on('behind', (g, art, t) => {
         for (const o of this.wall) o.back && o.back(g, art, t);
       });
+      const moving = new Set(['rooster', 'rail', 'drain', 'mouse', 'cellar', 'plaque', 'board']);
+      if (QH.tv) s.on('trim', (g, art, t) => {
+        for (const o of this.wall) if (o.draw && moving.has(o.kind)) o.draw(g, art, t);
+      });
       s.on('wall', (g, art, t) => {
-        for (const o of this.wall) o.draw && o.draw(g, art, t);
+        for (const o of this.wall) if (o.draw && !(QH.tv && moving.has(o.kind))) o.draw(g, art, t);
         if (!g.retained) this.flock.draw('wall', g, art, t);
       });
       s.on('front', (g, art, t) => {

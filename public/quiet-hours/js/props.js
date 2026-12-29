@@ -1251,6 +1251,7 @@
         const s = stage.sign;
         if (i < 0 || t - s.poked[i] < 0.14) return false;
         s.poked[i] = t;
+        stage.wallUntil = t + 1.6;
         const [a, w] = s.boxes[i];
         play.note('toypiano', a, 60, i, { v: 0.9 });
         stage.spot(a + w / 2, s.y0 + s.h / 2, 60, [1, 0.12, 0.08], 0.6);

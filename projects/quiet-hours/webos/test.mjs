@@ -81,13 +81,19 @@ try {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
       return pixels;
     };
-    const original = g.backdrop;
+    const original = g.backdrop, exterior = g.exterior;
+    let skyChanged = false;
+    g.exterior = function (...args) {
+      skyChanged = true;
+      return exterior.apply(this, args);
+    };
+    stage.lastScene = null;
     g.backdrop = function (o, repaint) {
       if (repaint) full++;
       else patches += this.dirty;
       original.call(this, o, repaint);
       presented++;
-      if (stale === null && !repaint && this.dirty && full > 0) {
+      if (stale === null && !repaint && skyChanged && this.dirty && full > 0) {
         // The same layers composed all at once must match the patched image,
         // apart from one level of dithering and subpixel rounding.
         const partial = snapshot();
@@ -102,6 +108,7 @@ try {
       for (let i = 0; i < 32; i++) await new Promise(requestAnimationFrame);
     } finally {
       g.backdrop = original;
+      g.exterior = exterior;
     }
     return { full, patches, presented, frames: stage.frame - first, stale, hdr: g.hdr, error: g.gl.getError() };
   });

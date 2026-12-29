@@ -310,6 +310,7 @@
       this.mid = 0;
       stage.on('inside', (g, art, t) => this.inside(g, art, t));
       stage.on('wall', (g, art, t) => this.wall(g, art, t));
+      if (QH.tv) stage.on('trim', (g, art, t) => this.drawScarf(g, art, t));
       stage.on('street', (g, art, t) => this.crowd(g, art, t));
       stage.on('front', (g, art, t) => this.air(g, art, t));
     }
@@ -401,6 +402,7 @@
     }
     mark(x, y, t) {
       this.marks.push({ x, y, t, k: floor(t * 977) % 9999 });
+      this.stage.wallUntil = t + 0.25;
       if (this.marks.length > 16) this.marks.shift();
       this.crumbs(x, y, t, 11);
     }
@@ -592,7 +594,7 @@
       }
       this.drawIvy(g, art, t);
       this.drawBells(g);
-      this.drawScarf(g, art, t);
+      if (!QH.tv) this.drawScarf(g, art, t);
       if (!g.retained && this.cat.y <= L.GY + 2) this.cat.draw(g, art, t);
       void st;
     }

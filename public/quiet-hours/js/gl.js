@@ -33,6 +33,7 @@ layout(location=1) in vec2 aUv;
 layout(location=2) in vec4 aCol;
 layout(location=3) in vec2 aMode;
 uniform vec4 uView;
+uniform float uGain;
 out vec2 vUv;
 out vec4 vCol;
 flat out vec2 vMode;
@@ -40,7 +41,7 @@ out vec2 vPos;
 void main() {
   gl_Position = vec4(aPos * uView.xy + uView.zw, 0., 1.);
   vUv = aUv;
-  vCol = aCol;
+  vCol = vec4(aCol.rgb * uGain, aCol.a);
   vMode = aMode;
   vPos = aPos;
 }`;
@@ -161,7 +162,8 @@ void main() {
   // The retained picture is in screen coordinates. Redraw only the tiles
   // that changed, using the exact same lens as the full frame.
   const TILES = `#version 300 es
-uniform vec4 uBox[24];
+// One tile per room and four strips around the house.
+uniform vec4 uBox[28];
 out vec2 vUv;
 void main() {
   vec4 b = uBox[gl_InstanceID];
@@ -171,9 +173,10 @@ void main() {
   const PLATES = `
 uniform sampler2D uRooms;
 uniform sampler2D uWall;
+uniform float uRoomPeak;
 vec3 layers(vec2 p) {
   vec4 a = texture(uRooms, p), b = texture(uWall, p);
-  vec3 base = a.rgb + (1. - a.a) * texture(uTex, p).rgb;
+  vec3 base = a.rgb * uRoomPeak + (1. - a.a) * texture(uTex, p).rgb;
   return b.rgb + (1. - b.a) * base;
 }`;
   const DOWN = (layers) =>
@@ -264,7 +267,7 @@ void main() {
         for (const n of names) u[n] = gl.getUniformLocation(p, n);
         return { p, u };
       };
-      const common = ['uView', 'uTex', 'uAll', 'uSky', 'uGrid', 'uCoat', 'uHat'];
+      const common = ['uView', 'uGain', 'uTex', 'uAll', 'uSky', 'uGrid', 'uCoat', 'uHat'];
       this.main = prog(VS, FS(false), common);
       this.down = prog(QUAD, DOWN(false), ['uTex', 'uP']);
       this.blur = prog(QUAD, BLUR, ['uTex', 'uP']);
@@ -274,11 +277,15 @@ void main() {
       const inputs = ['uTex', 'uB1', 'uB2', 'uP', 'uQ'];
       this.lens = prog(QUAD, LENS(false), inputs);
       if (this.retained) {
-        const layers = ['uRooms', 'uWall'];
+        // On the TV use four bytes per room pixel instead of eight. Store
+        // linear colour at half gain in sRGB so lamp highlights survive.
+        // Alpha stays linear and unscaled for premultiplied blending.
+        this.roomPeak = QH.tv ? 2 : 1;
+        const layers = ['uRooms', 'uWall', 'uRoomPeak'];
         this.actor = prog(VS, FS(true), [...common, 'uScreen']);
         this.mix = prog(TILES, LENS(true), [...inputs, ...layers, 'uBox']);
         this.small = prog(QUAD, DOWN(true), ['uTex', 'uP', ...layers]);
-        this.tiles = new Float32Array(24 * 4);
+        this.tiles = new Float32Array(28 * 4);
       }
       const uniforms = ['uAll', 'uWind', 'uCamera', 'uSize', 'uGrid', 'uScreen'];
       this.flakes = prog(SNOW, FLAKE(this.retained), uniforms);
@@ -365,14 +372,14 @@ void main() {
       this.held = null;
     }
     // Somewhere to draw that is not the screen.
-    target(w, h, filter, display = false) {
+    target(w, h, filter, format = 'light') {
       const gl = this.gl,
         t = gl.createTexture(),
         f = gl.createFramebuffer();
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, t);
-      if (display) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
-      else if (this.hdr) gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
+      if (format === 'display') gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      else if (this.hdr && format === 'light') gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, w, h);
       else gl.texStorage2D(gl.TEXTURE_2D, 1, gl.SRGB8_ALPHA8, w, h);
       const q = filter === 'near' ? gl.NEAREST : gl.LINEAR;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, q);
@@ -385,7 +392,7 @@ void main() {
         this.hdr = false;
         gl.deleteTexture(t);
         gl.deleteFramebuffer(f);
-        return this.target(w, h, filter, display);
+        return this.target(w, h, filter, format);
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       this.held = null;
@@ -404,9 +411,9 @@ void main() {
       for (const k of ['scene', 'b1', 'b1x', 'b2', 'b2x', 'rooms', 'wall', 'picture']) this.forget(this[k]);
       this.scene = this.target(w, h, 'near');
       if (this.retained) {
-        this.rooms = this.target(w, h, 'near');
+        this.rooms = this.target(w, h, 'near', QH.tv ? 'srgb' : 'light');
         this.wall = this.target(w, h, 'near');
-        this.picture = this.target(w, h, 'near', true);
+        this.picture = this.target(w, h, 'near', 'display');
         this.screen = { w, h, f: null };
       }
       const a = max(2, ceil(w / 4)),
@@ -477,6 +484,7 @@ void main() {
       gl.bindVertexArray(this.vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.vbo);
       const u = this.program.u;
+      gl.uniform1f(u.uGain, to === this.rooms ? 1 / this.roomPeak : 1);
       gl.uniform1i(u.uTex, 0);
       gl.uniform1i(u.uAll, 1);
       gl.uniform1i(u.uSky, 2);
@@ -789,6 +797,14 @@ void main() {
       this.tiles[i + 2] = right / width;
       this.tiles[i + 3] = 1 - top / height;
     }
+    // The floors above the shops are opaque once the rooms have been
+    // painted. Changes behind them only show around the four outer edges.
+    exterior(left, top, right, bottom) {
+      const x0 = max(0, min(1, left)), x1 = max(0, min(1, right));
+      const y0 = 1 - max(0, min(1, bottom)), y1 = 1 - max(0, min(1, top));
+      this.tiles.set([0, 0, x0, 1, x1, 0, 1, 1, x0, 0, x1, y0, x0, y1, x1, 1], this.dirty * 4);
+      this.dirty += 4;
+    }
     backdrop(o, repaint) {
       const gl = this.gl, [w, h] = this.wh;
       if (repaint) {
@@ -846,6 +862,7 @@ void main() {
       gl.useProgram(p);
       gl.uniform1i(u.uRooms, 3);
       gl.uniform1i(u.uWall, 4);
+      gl.uniform1f(u.uRoomPeak, this.roomPeak);
     }
     bloom(o) {
       const { scene, b1, b1x, b2, b2x } = this;

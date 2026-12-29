@@ -1066,7 +1066,10 @@
     $('tongue').textContent = QH.lang === 'pl' ? 'EN' : 'PL';
     $('flats').setAttribute('aria-label', QH.T.ui.group);
     stage.words = QH.T.sign;
-    if (stage.sign) stage.sign.write(QH.T.sign);
+    if (stage.sign) {
+      stage.sign.write(QH.T.sign);
+      stage.lastScene = null;
+    }
     label();
     names();
     hold = 0;
@@ -1223,6 +1226,8 @@
     const sky = stage.sky;
     for (let i = 0; i < 3; i++) {
       flash[i] *= exp(-dt / 0.24);
+      // A subpixel flash would keep invalidating both light maps for minutes.
+      if (flash[i] < 0.0001) flash[i] = 0;
       stage.wash[i] = flash[i] + sky.aurora * (1 - stage.dawn) * [0.012, 0.06, 0.036][i];
     }
     let lit = 1;
