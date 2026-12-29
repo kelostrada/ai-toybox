@@ -421,7 +421,7 @@
       this.frame = 0;
       this.snowing = 1;
       this.pace = 16;
-      this.quality = QH.tv ? 0.9 : 1;
+      this.quality = 1;
       this.slow = 0;
       this.fast = 0;
       this.wash = [0, 0, 0];
@@ -447,7 +447,7 @@
       this.vw = vw;
       this.vh = vh;
       this.asked = dpr;
-      const cap = QH.tv ? 1600 * 900 : 2.5e6;
+      const cap = QH.tv ? 1920 * 1080 : 2.5e6;
       this.maxDpr = min(dpr, 2, sqrt(cap / (vw * vh)));
       this.setQuality(this.quality);
       // The words need the same room whatever size the house is. `head` is for the sign, `foot` for whoever is in the street.
@@ -706,20 +706,24 @@
       g.draws = g.quads = 0;
       art.step(t, this.frame < 3);
       const px = cam.z * dpr;
-      let live = 0, priority = 0, overlay = null;
+      let live = 0, priority = 0, overlay = null, darkPriority = 0, darkOverlay = null;
       for (const w of this.order) {
         if (w.step(t, dt)) live++;
         w.seen = this.visible(w.q);
         if (w.seen) {
           w.share = px > 3 || this.level ? this.share(w.q) : 1;
-          // In close-up a neighbouring room can be just a few pixels wide.
-          // Spend each upload on the most overdue visible effect, weighted
-          // by its area. Newly lit rooms always get their initial texture.
-          if (QH.tv && this.level && !w.day && (w.awake ? w.R.air : w.R.dark)) {
-            const score = (t - w.when) * w.share * (w.awake ? 1 : 0.35);
-            if (score > priority) {
+          // Share one canvas upload per tick among visible effects. A lone
+          // musician can get 30 updates/sec even in the whole-house view.
+          // Window.draw paints the initial texture independently of this.
+          if (QH.tv && !w.day) {
+            const age = t - w.when, score = age * w.share;
+            if (w.awake && w.R.air && w.shown === 1 && age >= 0.03 && score > priority) {
               overlay = w;
               priority = score;
+            } else if (!w.awake && w.R.dark && w.shown === 2 && w.lamp < 0.2 && w.cur > 0.6 &&
+                       dawn < 0.6 && age >= 0.6 && score > darkPriority) {
+              darkOverlay = w;
+              darkPriority = score;
             }
           }
         }
@@ -729,6 +733,7 @@
         }
         w.src.level = w.level;
       }
+      if (darkOverlay && (!overlay || this.frame % 6 === 0)) overlay = darkOverlay;
       for (const k in this.lamp) {
         const s = this.lamp[k],
           to = s.want;
@@ -752,7 +757,7 @@
       this.spots.length = 0;
 
       // Only from very close is it worth fetching the best pictures.
-      const fine = px > 3.3 && cam.z > this.steps[1] * 1.25 && this.still > 0.12;
+      const fine = (QH.tv ? this.level === 2 : px > 3.3) && cam.z > this.steps[1] * 1.25 && this.still > 0.12;
       const kind = L.kind,
         there = this.walls(kind).every((n) => art.has(n, 0));
       this.there = there;
@@ -772,6 +777,8 @@
       const phase = this.frame % stride;
       const activeSky = (this.sky.path.length && !this.sky.pathEnd) || t < this.skyUntil;
       const outside = !this.level || cam.sx(30) > 0 || cam.sx(L.W - 30) < this.vw || cam.sy(0) > 0 || cam.sy(L.GT - 7) < this.vh;
+      const liveEdges = g.retained && cam.z === this.rest.z && cam.x === this.rest.x && cam.y === this.rest.y &&
+        this.rest.sx(-50) > this.vh * 0.2;
       const skyDue = fresh || activeSky || (outside && phase === 0);
       // On the TV the moving ornaments have their own pass. Only the
       // masonry and its slow lighting need this occasional refresh.
@@ -786,7 +793,7 @@
         g.begin(g.scene, 1, 1, 0, 0, [0.01, 0.016, 0.045]);
         const elapsed = g.retained && this.lastSky ? min(0.25, t - this.lastSky) : dt;
         this.page();
-        this.sky.draw(g, art, cam, dawn, t);
+        this.sky.draw(g, art, cam, dawn, t, liveEdges);
         this.world();
         this.run('sky', t, elapsed);
         this.run('behind', t, elapsed);
@@ -814,7 +821,7 @@
       // Only the canvas overlays (steam, a night light) take turns. The
       // characters still move every frame. Keep canvases stable during zoom.
       const close = this.level === 2;
-      g.effectScale = QH.tv ? (close ? 1.5 : this.level ? 1 : 0.8) : close ? 3.5 : this.level ? 2 : clamp(this.rest.z * dpr, 1, 1.6);
+      g.effectScale = QH.tv ? (close ? 2 : this.level ? 1.25 : 1) : close ? 3.5 : this.level ? 2 : clamp(this.rest.z * dpr, 1, 1.6);
       const active = close ? 2 : max(2, ceil(live / (g.retained ? 2 : 4))),
         sleeping = close ? 5 : g.retained ? 24 : 10;
       this.order.forEach((w, i) => {
@@ -822,11 +829,11 @@
         const q = w.q,
           a = light.at(q.x + 84, q.y + 40, true);
         const turn = !w.day && (QH.tv
-          ? this.level ? this.frame % 3 === 1 && w === overlay : (this.frame + i * 2) % 48 === 1
+          ? w === overlay
           : (this.frame + i) % (w.live ? active : sleeping) === 0);
         // Idle daytime poses can take turns. A tap, thrown snowball, gesture
         // or moving shutter bypasses this interval in Window.draw.
-        const interval = w.day ? (this.level ? 2 : QH.tv ? 6 : 3) : (this.level ? 6 : 24);
+        const interval = w.day ? (this.level ? 2 : 3) : (this.level ? 6 : 24);
         const refresh = fresh || (this.frame + i) % interval === 0;
         QH.safe(() => w.draw(g, art, reader(w.id), t, a, dawn, px, turn, fine && w.share > 0.5, refresh));
       });
@@ -863,7 +870,8 @@
           this.skyPending = false;
         }
         g.backdrop(lens, repaint);
-        this.world();
+        if (liveEdges) this.sky.drawEdges(g, art, t, dt, dawn);
+        else this.world();
       }
       if (QH.tv) this.run('trim', t, dt);
       this.run('street', t, dt);
@@ -889,17 +897,21 @@
       // Skipping a refresh on purpose doesn't mean we're falling behind.
       const interval = dt * 1000 - (this.idle ? 1000 / 60 : 0);
       this.pace += (clamp(interval, 0, 80) - this.pace) * 0.04;
-      if (!this.there || this.veil || document.hidden) {
+      if (!this.there || this.veil || document.hidden || (QH.tv && (this.art.loading || !this.still))) {
         this.slow = this.fast = 0;
+        if (QH.tv) this.pace = 1000 / 60;
         return;
       }
       // Count even very slow frames. Wait for sustained headroom on the way back.
       this.slow = this.pace > (QH.tv ? 19 : 29) ? this.slow + dt : max(0, this.slow - dt);
-      this.fast = !this.idle && this.pace < (QH.tv ? 17 : 20) ? this.fast + dt : 0;
-      const step = this.slow > 1.8 && this.quality > 0.8 ? -1 : this.fast > 8 && this.quality < 1 ? 1 : 0;
+      this.fast = !this.idle && this.pace < (QH.tv ? 17.4 : 20) ? this.fast + dt : 0;
+      // On a 1080-line TV use 1080, 990 and 900. Don't shrink the house
+      // in response to a transient cost like decoding art or zooming.
+      const steps = QH.tv ? 12 : 10;
+      const step = this.slow > 1.8 && this.quality > (steps - 2) / steps ? -1 : this.fast > 8 && this.quality < 1 ? 1 : 0;
       if (!step) return;
       this.slow = this.fast = 0;
-      this.setQuality((Math.round(this.quality * 10) + step) / 10);
+      this.setQuality((Math.round(this.quality * steps) + step) / steps);
     }
     ring(id, v) {
       const q = this.L.cells[id];

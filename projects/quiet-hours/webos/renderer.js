@@ -20,16 +20,20 @@ QH.tv.showFrameRate = function (stage) {
   function measure() {
     if (!sample.hidden) return cancelSample();
     const intervals = [];
+    let lastRefresh, gaps = 0;
     let start, previous, firstFrame, lastFrame, low = Infinity, high = 0, seconds = 0;
     sample.hidden = false;
     sample.textContent = '15 s';
-    function tick() {
+    function tick(stamp) {
       const now = performance.now(), frame = stage.frame;
       if (start === undefined) {
         start = previous = now;
         firstFrame = lastFrame = frame;
+        lastRefresh = stamp;
       } else if (frame !== lastFrame) {
         intervals.push(now - previous);
+        if (stamp - lastRefresh > 25) gaps++;
+        lastRefresh = stamp;
         previous = now;
         lastFrame = frame;
       }
@@ -48,7 +52,7 @@ QH.tv.showFrameRate = function (stage) {
       const fps = (frame - firstFrame) * 1000 / elapsed;
       const p95 = intervals[Math.ceil(intervals.length * .95) - 1];
       const size = (low === high ? high : low + '–' + high) + 'p';
-      sample.textContent = fps.toFixed(1) + ' FPS · ' + size + '\np95 ' + p95.toFixed(1) + ' ms';
+      sample.textContent = fps.toFixed(1) + ' FPS · ' + size + '\np95 ' + p95.toFixed(1) + ' ms\n>25 ms × ' + gaps;
     }
     task = requestAnimationFrame(tick);
   }
@@ -62,11 +66,14 @@ QH.tv.showFrameRate = function (stage) {
     if (document.hidden || meter.hidden) return;
     then = performance.now();
     first = stage.frame;
+    meter.dataset.resolution = stage.g.wh[1] + 'p';
     timer = setInterval(() => {
       const now = performance.now();
       const fps = Math.round((stage.frame - first) * 1000 / (now - then));
       const text = Math.max(0, fps) + ' FPS';
       if (meter.textContent !== text) meter.textContent = text;
+      const resolution = stage.g.wh[1] + 'p';
+      if (meter.dataset.resolution !== resolution) meter.dataset.resolution = resolution;
       first = stage.frame;
       then = now;
     }, 1000);

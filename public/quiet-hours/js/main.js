@@ -1202,7 +1202,10 @@
   function frame(stamp) {
     requestAnimationFrame(frame);
     if (!due(stamp)) return;
-    now = clock();
+    // Sample animation at the refresh timestamp. A late callback followed by
+    // an early one should still move the scene by two equally sized steps.
+    // The audio scheduler and input handlers keep using the live clock.
+    now = QH.frameClock(stamp);
     const dt = clamp(now - last, 0, 0.1);
     last = now;
     while (agenda.length && agenda[0].t <= now) QH.safe(agenda.shift().fn);
@@ -1277,7 +1280,7 @@
       }
       $('bells').disabled = n === 24;
       $('hush').disabled = n === 0;
-      stage.art.tidy((name) => name.endsWith('-hi'), stage.art.thrifty ? 3 : 5, 12);
+      stage.art.tidy((name) => name.endsWith('-hi'), stage.art.thrifty ? 3 : 5, QH.tv ? 5 : 12);
       stage.art.tidy((name) => name.endsWith('-fun'), stage.art.thrifty ? 6 : 12, 20);
       // costumes of people who were only passing by
       stage.art.tidy((name) => /^s-(carol|santa|critters|wonders|bakery|girlplay)$/.test(name), day.on ? 6 : 2, 50);

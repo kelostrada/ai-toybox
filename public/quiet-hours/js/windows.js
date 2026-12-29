@@ -292,7 +292,7 @@
     drift(art, x, y, tint, front) {
       const s = this.day && this.day.snow;
       if (!s) return;
-      const t = QH.clock(),
+      const t = art.now,
         c = tint.map((v) => v * 1.2);
       if (front) {
         // (the biggest at the back, and in the shade of the others)

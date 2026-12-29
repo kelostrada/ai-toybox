@@ -33,6 +33,8 @@ function clockwork() {
   let held = null;
   let shift = 0;
   performance.now = () => (held === null ? real() + shift : held);
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = fn => raf(stamp => fn(held === null ? stamp + shift : held));
   Date.now = () => performance.timeOrigin + performance.now();
   window.time = {
     hold: () => (held = performance.now()),

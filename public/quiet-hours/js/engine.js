@@ -56,7 +56,8 @@
   // The time of day, to the millisecond. A laptop that has been asleep wakes up
   // with a slow clock, so it is checked against the wall now and then.
   let slip = 0;
-  const clock = () => (performance.timeOrigin + performance.now()) / 1000 + slip;
+  const frameClock = (stamp) => (performance.timeOrigin + stamp) / 1000 + slip;
+  const clock = () => frameClock(performance.now());
   if (root.document)
     setInterval(() => {
       const off = Date.now() / 1000 - clock();
@@ -733,4 +734,5 @@
   QH.Engine = Engine;
   QH.solo = solo;
   QH.clock = clock;
+  QH.frameClock = frameClock;
 })(typeof window !== 'undefined' ? window : globalThis);

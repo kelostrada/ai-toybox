@@ -18,10 +18,12 @@ If you already use a paired developer tool, install the `.ipk` in `build/` direc
 - Point anywhere and press the wheel (**OK**). A snowball wakes a neighbour. Press again for their joke. Hold OK on a lit window to say good night.
 - Roll the wheel over the house to move between three distances. At either closer distance, point near an edge to look around. **Back** returns to the whole house. At the whole house, webOS handles Back.
 - Use the arrows and OK when the pointer is hidden. Go down past the bottom floor to reach the buttons. Up takes you back to the windows. The gift brings a surprise, the sun skips to morning and EN or PL switches languages.
-- The top-right number counts game frames per second. Press **Blue** or **0** on the remote, or **F** on a keyboard, to hide or show it.
-- Press **9** to time 15 seconds of normal play. The result shows average FPS, the render height or range, and the 95th percentile frame interval. A p95 of 17 ms means that 95% of the intervals took 17 ms or less. Press **9** again to dismiss the result or cancel a measurement. Leaving the app cancels it too.
+- The top-right meter shows game frames per second and the current render height. Press **Blue** or **0** on the remote, or **F** on a keyboard, to hide or show it.
+- Press **9** to time 15 seconds of normal play. The result shows average FPS, the render height or range, the 95th percentile interval between callbacks, and the count of gaps over 25 ms between animation timestamps. A p95 of 17 ms means that 95% of the intervals took 17 ms or less. Press **9** again to dismiss the result or cancel a measurement. Leaving the app cancels it too.
 
-The TV draws the house at 720, 810 or 900 lines on a 1080p screen according to frame times. Captions, controls and pointer coordinates stay at full resolution. The renderer keeps the sky, rooms and facade in GPU memory. It checks each resident's pose every frame and runs the lighting pass over just the changed rectangles between background updates. Snow, street actors and the pointer are drawn over that picture every frame. Distant scenery, light bloom and tiny canvas effects have separate update schedules. A camera move or a newly loaded sheet refreshes the whole picture.
+On the 1080p TV surface the house starts at 1920 × 1080. Sustained slow frames can lower it to 1760 × 990 and then 1600 × 900. Zooming and loading art are excluded from that decision. The closest view requests the detailed room artwork at every quality level. Captions, controls and pointer coordinates stay at full resolution.
+
+Animation follows the browser's refresh timestamp. Audio and input use the current time. The renderer keeps the sky, rooms and facade in GPU memory and relights changed rectangles. It checks poses every frame. In the wide view the star, sun and sails move between sky updates. A single active room can refresh its canvas effects up to 30 times a second at 60 Hz. More rooms share the available updates. A camera move or a newly loaded sheet refreshes the whole picture.
 
 The TV requests an 85 ms audio buffer and schedules the music 750 ms ahead. It uses a short, damped echo for the courtyard. Live taps still play as soon as the device allows. When checking sound under load, listen to the TV itself as well as checking the scheduler counters. A successful scheduling test cannot detect a crackle at the speakers.
 
@@ -39,10 +41,10 @@ The test extracts the IPK with `ar` and `tar`, opens it in installed Google Chro
 
 ### Compare packaged builds
 
-Run [bench.mjs](bench.mjs) with one or more local IPKs. Without arguments it uses the current build. It starts the real game and audio engine with 23 rooms awake, waits for warmup, and locks the render size at 1280 × 720 for a fair comparison. Output includes the measured resolution, active room count, total elapsed time, frame intervals, draw duration, frames over 25 ms and audio scheduling counters. A GPU readback at each end includes any outstanding work in the elapsed time.
+Run [bench.mjs](bench.mjs) with one or more local IPKs. Without arguments it uses the current build. It starts the game and audio engine with 23 rooms awake, waits for warmup, and locks the render size at 1920 × 1080. Set `QH_HEIGHT` to 720, 810, 900, 990 or 1080 to compare builds at a specific size. Output includes resolution, active room count, elapsed time, frame intervals, draw duration, frames over 25 ms and audio scheduling counters. A GPU readback at each end includes outstanding work in the elapsed time.
 
 ```sh
-QH_RATE=70 QH_SECONDS=15 node bench.mjs build/*_1.0.2_all.ipk build/*_1.0.3_all.ipk
+QH_HEIGHT=720 QH_RATE=70 QH_SECONDS=15 node bench.mjs build/*_1.0.2_all.ipk build/*_1.0.3_all.ipk
 QH_GPU=swiftshader QH_SERIAL=1 node bench.mjs
 QH_SCENE=concert QH_SECONDS=9 node bench.mjs
 QH_VSYNC=1 QH_HEIGHT=900 node bench.mjs
@@ -67,7 +69,7 @@ In another terminal, pass the local inspector URL it prints to the sampler. Use 
 node sample-lg.mjs "LOCAL_INSPECTOR_URL" 30
 ```
 
-The sampler observes the current scene without changing it. It reports game frames divided by elapsed time, the render heights, the gaps between game callbacks, and changes in audio scheduling counters. The animation timestamps come from the browser's refresh clock. Gaps over 25 ms suggest a missed refresh on a 60 Hz TV. Measuring the physical display or sound output requires separate equipment.
+The sampler observes the current scene without changing it. It reports game frames divided by elapsed time, render heights, gaps between callbacks, and changes in audio scheduling counters. The animation timestamps come from the browser's refresh clock. Gaps over 25 ms suggest a missed refresh on a 60 Hz TV. `animationStepErrorMs` measures how far each animation step differs from the time between refreshes. `clockRoomEffectHz` counts repaints of the clock room's canvas effect. Use it with that room awake and visible. Measuring the physical display or sound output requires separate equipment.
 
 For repeatable comparisons, let artwork finish loading, use the same zoom and number of open windows, and keep the music playing. Note whether other TV apps are running. Measure a return from zoom or the start of the concert separately from steady play. Press **Ctrl+C** in the first terminal to disconnect when finished.
 

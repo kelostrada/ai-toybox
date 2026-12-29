@@ -14,13 +14,13 @@ const packages = process.argv.slice(2);
 if (!packages.length) packages.push(join(here, 'build', info.id + '_' + info.version + '_all.ipk'));
 const rate = Number(process.env.QH_RATE || 1);
 const seconds = Number(process.env.QH_SECONDS || 12);
-const height = Number(process.env.QH_HEIGHT || 720);
+const height = Number(process.env.QH_HEIGHT || 1080);
 const scene = process.env.QH_SCENE || 'house';
 const software = process.env.QH_GPU === 'swiftshader';
 const vsync = process.env.QH_VSYNC === '1';
 const serial = process.env.QH_SERIAL === '1';
 assert.ok(['house', 'concert', 'day', 'zoom'].includes(scene));
-assert.ok([720, 810, 900].includes(height) && rate >= 1 && seconds > 0);
+assert.ok([720, 810, 900, 990, 1080].includes(height) && rate >= 1 && seconds > 0);
 const args = ['--mute-audio', '--autoplay-policy=no-user-gesture-required'];
 if (software) args.push('--use-angle=swiftshader', '--enable-unsafe-swiftshader');
 if (!vsync) args.push('--disable-gpu-vsync', '--disable-frame-rate-limit');
@@ -45,7 +45,7 @@ for (const file of packages) {
     await page.evaluate(({ height, scene }) => {
       const d = QH.debug;
       d.visitors.next = Infinity;
-      d.stage.setQuality(height / 900);
+      d.stage.setQuality(height / (d.stage.maxDpr * d.stage.vh));
       // Lock resolution for both builds so a slow run cannot do less work.
       d.stage.watchPace = () => {};
       d.engine.start();

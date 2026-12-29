@@ -70,8 +70,10 @@ vec4 colour(vec3 c, float a, float add) { return vec4(c * a, a * (1. - add)); }`
 layout(location=0) in vec3 aSeed;
 layout(location=1) in vec2 aSway;
 uniform vec4 uWind, uCamera, uSize, uGrid;
+uniform vec2 uPixels;
 uniform sampler2D uAll;
 out vec4 vFlake;
+out vec3 vPoint;
 void main() {
   float z = aSeed.z;
   vec2 p = (aSeed.xy + float(gl_InstanceID) * vec2(.37, .61)) * uSize.xy;
@@ -80,19 +82,26 @@ void main() {
   p = mod(p - uCamera.xy * z, uSize.xy) - .5 * uSize.xy;
   vec2 clip = p * uSize.zw;
   gl_Position = vec4(clip.x, uCamera.z * clip.y, 0., 1.);
-  gl_PointSize = (1. + 1.7 * z) * uCamera.w;
+  // Keep the exact centre, including the fraction of a pixel. The point
+  // primitive only supplies a conservative box for the fragment shader.
+  float diameter = (1. + 1.7 * z) * uCamera.w;
+  vPoint = vec3((gl_Position.xy * .5 + .5) * uPixels, diameter * .5);
+  gl_PointSize = ceil(diameter) + 2.;
   vec3 light = textureLod(uAll, uGrid.xy + p * uGrid.zw, 0.).rgb;
   float opacity = (.4 + .6 * z) * (gl_InstanceID == 0 ? 1. : uWind.w);
   vFlake = vec4(vec3(2.1, 2.1, 2.) * light, opacity);
 }`;
   const FLAKE = (display) => HEAD + COLOUR(display) + `
 in vec4 vFlake;
+in vec3 vPoint;
 out vec4 o;
 void main() {
-  float r = length(gl_PointCoord * 2. - 1.);
+  float dist = length(gl_FragCoord.xy - vPoint.xy);
+  float r = dist / vPoint.z;
   float a = mix(.9, .75, min(1., r / .55));
   a = mix(a, .18, clamp((r - .55) / .25, 0., 1.));
-  o = colour(vFlake.rgb, a * clamp((1. - r) * 5., 0., 1.) * vFlake.a, 0.);
+  float coverage = 1. - smoothstep(vPoint.z - .6, vPoint.z + .6, dist);
+  o = colour(vFlake.rgb, a * coverage * vFlake.a, 0.);
 }`;
 
   // What aMode.x means: 0 its own light, 1 lit by every lamp, 2 lit by the sky only (house and ground, which
@@ -287,7 +296,7 @@ void main() {
         this.small = prog(QUAD, DOWN(true), ['uTex', 'uP', ...layers]);
         this.tiles = new Float32Array(28 * 4);
       }
-      const uniforms = ['uAll', 'uWind', 'uCamera', 'uSize', 'uGrid', 'uScreen'];
+      const uniforms = ['uAll', 'uWind', 'uCamera', 'uSize', 'uPixels', 'uGrid', 'uScreen'];
       this.flakes = prog(SNOW, FLAKE(this.retained), uniforms);
       this.flakeVAO = null;
       this.vao = gl.createVertexArray();
@@ -771,6 +780,7 @@ void main() {
       gl.uniform4f(u.uWind, snow.shift, snow.fall * k, t, min(1, snow.thick * 1.6));
       gl.uniform4f(u.uCamera, (cam.x - rest.x) * cam.z * 0.5, (cam.y - rest.y) * cam.z * 0.5, this.retained ? -1 : 1, size * 2.5 * dpr);
       gl.uniform4f(u.uSize, vw * 1.1, vh * 1.08, 2 / vw, 2 / vh);
+      gl.uniform2f(u.uPixels, this.wh[0], this.wh[1]);
       if (this.retained) gl.uniform4f(u.uScreen, this.exposure, this.dark, 1 / this.wh[0], 1 / this.wh[1]);
       gl.drawArraysInstanced(gl.POINTS, 0, n, snow.thick > 0.03 ? 3 : 1);
       this.draws++;

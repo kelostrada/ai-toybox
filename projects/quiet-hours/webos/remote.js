@@ -24,8 +24,12 @@
     const blob = await (await fetch(data)).blob();
     // Bound texture memory even when zooming rapidly across several rooms.
     // UVs in art.js are fractions of the original sheet, independent of scale.
-    const limit = Math.min(2048, this.gl.maxTex);
-    const k = Math.min(s.name.startsWith('s-') ? 0.65 : 0.8, limit / Math.max(s.w, s.h));
+    const close = s.name.endsWith('-hi');
+    const limit = Math.min(close ? 2560 : 2048, this.gl.maxTex);
+    // Keep fine patterns on the facade and moving props. The large cast
+    // sheets can coexist in memory when all the neighbours come outside.
+    const detailed = close || /^s-(drapes|sky|wall|girls|cat|street)$/.test(s.name);
+    const k = Math.min(detailed ? 1 : 0.8, limit / Math.max(s.w, s.h));
     return createImageBitmap(blob, {
       premultiplyAlpha: 'premultiply', colorSpaceConversion: 'none',
       resizeWidth: Math.round(s.w * k), resizeHeight: Math.round(s.h * k), resizeQuality: 'high'

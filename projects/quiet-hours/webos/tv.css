@@ -47,8 +47,14 @@
   text-align: center;
   pointer-events: none;
 }
+#tv-fps::after {
+  content: attr(data-resolution);
+  display: block;
+  font-size: 1.02vw;
+  color: #c4daff;
+}
 #tv-sample {
-  top: 8.5vh;
+  top: 10vh;
   width: auto;
   min-width: 5.25vw;
   padding: .35vw .7vw;

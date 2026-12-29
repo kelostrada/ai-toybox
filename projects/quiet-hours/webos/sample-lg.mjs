@@ -20,6 +20,10 @@ async function observe(ms) {
   const scene = () => ({ phase: game.phase, awake: game.perf.awake.size, zoom: stage.level });
   const audio = () => [engine.dropped, engine.hurried, engine.jumps, engine.cooked];
   const first = scene(), counters = audio(), intervals = [], refresh = [], heights = {};
+  // Art.step receives the same animation time as the street, rooms and
+  // snow. Compare its increments with consecutive refresh timestamps.
+  const stepError = [];
+  let animation, effect, updates = 0;
   const on = engine.on, focused = document.hasFocus();
   let start, previous, firstFrame, previousFrame, stamp, elapsed;
   await new Promise((resolve, reject) => {
@@ -30,9 +34,15 @@ async function observe(ms) {
         start = previous = now;
         firstFrame = previousFrame = frame;
         stamp = timestamp;
+        animation = stage.art.now;
+        effect = stage.windows.clock.when;
       } else if (frame !== previousFrame) {
         intervals.push(now - previous);
         refresh.push(timestamp - stamp);
+        stepError.push(Math.abs((stage.art.now - animation) * 1000 - (timestamp - stamp)));
+        animation = stage.art.now;
+        if (stage.windows.clock.when !== effect) updates++;
+        effect = stage.windows.clock.when;
         const height = stage.g.wh[1];
         heights[height] = (heights[height] || 0) + 1;
         previous = now;
@@ -52,11 +62,14 @@ async function observe(ms) {
   const frames = stage.frame - firstFrame;
   intervals.sort((a, b) => a - b);
   refresh.sort((a, b) => a - b);
+  stepError.sort((a, b) => a - b);
   return {
     first, last: scene(), focus: [focused, document.hasFocus()], heights,
     ms: round(elapsed), frames, fps: round(frames * 1000 / elapsed),
     completionMs: { p50: quantile(intervals, 0.5), p95: quantile(intervals, 0.95), p99: quantile(intervals, 0.99) },
     animationTimestampMs: { p95: quantile(refresh, 0.95), over25: refresh.filter(x => x > 25).length },
+    animationStepErrorMs: { p95: quantile(stepError, 0.95), p99: quantile(stepError, 0.99) },
+    clockRoomEffectHz: round(updates * 1000 / elapsed),
     audio: { on: [on, engine.on], state: engine.ctx?.state, dropped, hurried, jumps, cooked },
     lost: stage.g.gl.isContextLost()
   };

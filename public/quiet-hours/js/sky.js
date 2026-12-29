@@ -83,6 +83,7 @@
       this.first = { x: 0, y: 0, r: 20, hit: -99, spin: 0, v: 0, at: [-99, -99] };
       this.sun = { x: 0, y: 0, r: 40, face: 'smile', until: 0, bob: -9, spin: 0, turbo: -9, shades: 0, dance: -9, at: [-999, -999] };
       this.mill = { a: 0, v: 0.35 };
+      this.sails = [];
       this.aurora = 0;
       this.auroraWant = 0;
       this.night = null;
@@ -176,13 +177,15 @@
       return [(sx - d.x) / d.k, (sy - d.y) / d.k];
     }
 
-    draw(g, art, cam, d, t) {
+    draw(g, art, cam, d, t, liveEdges) {
       const { vw, vh, rest, L } = this,
         dpr = this.stage.dpr,
         q = this.drift(cam),
         hor = rest.sy(L.GY),
-        dt = min(0.2, t - (this.last || t));
+        dt = min(0.2, t - (this.last || t)),
+        edgeDt = this.liveEdges ? min(0.1, t - this.liveEdges) : dt;
       this.last = t;
+      this.liveEdges = 0;
       g.view(dpr * q.k, dpr * q.k, dpr * q.x, dpr * q.y);
       const c = SKY.map((f) => f(d)),
         wash = this.stage.wash,
@@ -194,15 +197,29 @@
         g.quad(this.curtain.t, 0, 0, vw, vh, 0, 0, 1, 1, [1, 1, 1], this.aurora * sa, 6, 1);
       if (sa > 0) this.drawStars(g, t, sa);
       this.drawMoon(g, art, t, d);
-      this.drawFirst(g, art, t, dt, d);
-      this.drawSun(g, art, t, dt, d);
+      if (!liveEdges) {
+        this.drawFirst(g, art, t, edgeDt, d);
+        this.drawSun(g, art, t, edgeDt, d);
+      }
       this.drawClouds(g, art, t, dt, d);
       // the town stands in the house's units
       g.push();
       g.move(rest.sx(0), rest.sy(0));
       g.scale(rest.z, rest.z);
-      this.drawTown(g, art, t, dt, d);
+      this.drawTown(g, art, t, edgeDt, d, liveEdges);
       g.pop();
+    }
+
+    // At rest on a wide screen these objects are clear of the house. Keep
+    // them moving between updates of the much larger sky and town textures.
+    drawEdges(g, art, t, dt, d) {
+      this.liveEdges = t;
+      this.stage.page();
+      this.drawFirst(g, art, t, dt, d);
+      this.drawSun(g, art, t, dt, d);
+      this.stage.world();
+      this.turnMill(dt);
+      for (const { x, y, o } of this.sails) art.draw('mill-sails', x, y, { ...o, rot: this.mill.a });
     }
 
     drawStars(g, t, sa) {
@@ -405,15 +422,19 @@
       return this.clouds.find((q) => q.at && abs(x - q.at[0]) < q.at[2] && abs(y - q.at[1]) < q.at[2] * 0.5);
     }
 
-    drawTown(g, art, t, dt, d) {
+    turnMill(dt) {
+      this.mill.a += this.mill.v * dt;
+      this.mill.v += (0.35 - this.mill.v) * (1 - exp(-dt / 2.5));
+    }
+    drawTown(g, art, t, dt, d, liveEdges) {
       const { k, y, S } = this.town,
         c = FAR(d),
         w = this.stage.wash,
         tint = [c[0] + w[0] * 0.5, c[1] + w[1] * 0.5, c[2] + w[2] * 0.5],
         dark = clamp(1 - d * 2.2, 0, 1);
       this.panes = [];
-      this.mill.a += this.mill.v * dt;
-      this.mill.v += (0.35 - this.mill.v) * (1 - exp(-dt / 2.5));
+      this.sails.length = 0;
+      if (!liveEdges) this.turnMill(dt);
       for (const s of S) {
         const n = 'town-' + s.n,
           o = { lit: 0, tint, sx: k, sy: k };
@@ -423,7 +444,8 @@
           const X = s.x + p.mill[0] * k,
             Y = y + p.mill[1] * k;
           this.millAt = [X, Y];
-          art.draw('mill-sails', X, Y, { ...o, rot: this.mill.a });
+          if (liveEdges && (X < -70 || X > this.L.W + 70)) this.sails.push({ x: X, y: Y, o });
+          else art.draw('mill-sails', X, Y, { ...o, rot: this.mill.a });
         }
         if (p.bell) {
           const X = s.x + p.bell[0] * k,

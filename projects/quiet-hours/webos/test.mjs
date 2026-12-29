@@ -70,6 +70,37 @@ try {
   await page.waitForTimeout(500);
   await shot('house');
   console.log('OK  offline artwork, worker, 24 rooms, Polish captions');
+  const movement = await evaluate(async () => {
+    const s = QH.debug.stage, w = s.windows.clock;
+    let previous, last, error = 0, clock = 0, mill = 0, star = 0;
+    // Vary the work before each game callback. Only the time of the
+    // refresh should affect the animation, even if delivery is uneven.
+    const real = performance.now.bind(performance);
+    let offset = 0;
+    performance.now = () => real() + offset;
+    try {
+      for (let i = 0; i <= 90; i++) {
+        offset = i % 2 ? 7 : 0;
+        const stamp = await new Promise(requestAnimationFrame);
+        const values = [s.art.now, w.when, s.sky.mill.a, s.sky.first.at[0]];
+        if (previous) {
+          error = Math.max(error, Math.abs((values[0] - previous[0]) * 1000 - (stamp - last)));
+          if (values[1] !== previous[1]) clock++;
+          if (values[2] !== previous[2]) mill++;
+          if (values[3] !== previous[3]) star++;
+        }
+        previous = values;
+        last = stamp;
+      }
+    } finally {
+      delete performance.now;
+    }
+    return { error, clock, mill, star };
+  });
+  assert.ok(movement.error < 0.01 && movement.clock >= 10, JSON.stringify(movement));
+  assert.equal(movement.mill, 90);
+  assert.equal(movement.star, 90);
+  console.log('OK  animation follows refresh time, with continuous star and windmill motion');
   const cached = await evaluate(async () => {
     const { stage } = QH.debug, { g } = stage;
     let patches = 0, full = 0, presented = 0, stale = null;
@@ -122,6 +153,7 @@ try {
   const counter = page.locator('#tv-fps');
   await until(() => /^[1-9]\d* FPS$/.test(document.getElementById('tv-fps')?.textContent));
   assert.ok(await counter.isVisible());
+  assert.equal(await counter.getAttribute('data-resolution'), '1080p');
   assert.equal(await counter.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
   await evaluate(() => dispatchEvent(new KeyboardEvent('keydown', { keyCode: 406, bubbles: true })));
   assert.ok(await counter.isHidden());
@@ -174,6 +206,10 @@ try {
     await until(n => QH.debug.stage.level === n && QH.debug.stage.still > 0.1 && history.state?.near, n);
     await page.waitForTimeout(400);
   }
+  await until(() => {
+    const s = QH.debug.stage;
+    return s.detail && !s.art.loading && s.art.sheets.some(sheet => sheet.name.endsWith('-hi') && sheet.state === 2);
+  });
   await shot('close');
   // Simulate frames slower than 90 ms and a sustained recovery. Camera,
   // pointer coordinates and the HTML surface must not change in either case.
@@ -190,8 +226,8 @@ try {
     s.pace = pace;
     return { before, after: view(), low, high: s.g.wh.slice() };
   });
-  assert.deepEqual(scaling.low, [1280, 720]);
-  assert.deepEqual(scaling.high, [1600, 900]);
+  assert.deepEqual(scaling.low, [1600, 900]);
+  assert.deepEqual(scaling.high, [1920, 1080]);
   assert.deepEqual(scaling.before, scaling.after);
   console.log('OK  adaptive resolution keeps camera and pointer coordinates stable');
   const start = await evaluate(() => QH.debug.stage.goal.x);
@@ -207,8 +243,8 @@ try {
   await evaluate(() => history.back());
   await until(() => !QH.debug.stage.close && !history.state?.near && QH.debug.stage.still > 0.1);
   console.log('OK  three distances, edge pan, drag and webOS history Back');
-  await page.waitForFunction(() => /[\d.]+ FPS · [\d–]+p\np95 [\d.]+ ms/.test(document.getElementById('tv-sample').textContent), null, { timeout: 20000 });
-  console.log('OK  15-second sample from the app', (await sample.textContent()).replace('\n', ', '));
+  await page.waitForFunction(() => /[\d.]+ FPS · [\d–]+p\np95 [\d.]+ ms\n>25 ms × \d+/.test(document.getElementById('tv-sample').textContent), null, { timeout: 20000 });
+  console.log('OK  15-second sample from the app', (await sample.textContent()).replaceAll('\n', ', '));
   await key('9');
   assert.ok(await sample.isHidden());
 
