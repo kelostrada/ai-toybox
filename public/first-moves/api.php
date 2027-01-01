@@ -119,7 +119,7 @@ function previousMisses(PDO $db, string $player): array {
     // Older versions logged some illegal drops as wrong. Only include real
     // moves. Cache the result on the next write, leaving read requests read-only.
     $query = $db->prepare("SELECT line, side, step, move, COUNT(*) AS misses, MAX(played) AS lastMiss
-        FROM attempts WHERE player=? AND outcome='wrong' AND mode<>'drill' AND move NOT LIKE 'illegal:%'
+        FROM attempts WHERE player=? AND outcome='wrong' AND mode NOT IN ('drill','puzzle') AND move NOT LIKE 'illegal:%'
         GROUP BY line, side, step, move");
     $query->execute([$player]);
     $drills = [];
@@ -143,6 +143,56 @@ function updateDrill(array &$item, string $outcome, bool $first): void {
     $item[$field]++;
 }
 
+// Each pack includes the legal moves at every decision. The server checks
+// the side, turn and accepted answers itself, including alternate mates.
+function puzzleTurn(string $id, string $side, int $step, string $move): array {
+    static $current, $pack;
+    checkInput((bool)preg_match('/^(L(?:[1-9]|[12][0-9]|3[0-6])):([a-zA-Z0-9]{3,5})$/D', $id, $parts));
+    [, $level, $key] = $parts;
+    if ($level !== $current) {
+        $pack = json_decode(file_get_contents(__DIR__.'/puzzles/'.$level.'.json'), true, 12, JSON_THROW_ON_ERROR);
+        $current = $level;
+    }
+    checkInput(isset($pack[$key][4][$step]));
+    [$fen, $lead, , , $turns] = $pack[$key];
+    $start = explode(' ', $fen)[1];
+    checkInput(($side === $start) === ($lead === ''));
+    [$legal, $answers] = $turns[$step];
+    checkInput($move === 'hint' || in_array($move, explode(' ', $legal), true));
+    $accepted = explode(' ', $answers);
+    $outcome = $move === 'hint' ? 'hint' : (in_array($move, $accepted, true) ? 'right' : 'wrong');
+    return [$accepted[0], $outcome, $step + 1 === count($turns)];
+}
+
+function updatePuzzle(array &$profile, string $id, string $outcome, bool $clean, bool $last): void {
+    [$level, $key] = explode(':', $id);
+    $stats = &$profile['puzzles'];
+    $stats ??= ['solved'=>0, 'clean'=>0, 'correct'=>0, 'mistakes'=>0, 'hints'=>0,
+        'streak'=>0, 'best'=>0, 'review'=>[], 'levels'=>[]];
+    $item = &$stats['levels'][$level];
+    $item ??= ['solved'=>0, 'clean'=>0, 'mistakes'=>0, 'hints'=>0, 'correct'=>0, 'seen'=>[]];
+    $field = match ($outcome) {
+        'right'=>'correct', 'wrong'=>'mistakes', 'hint'=>'hints'
+    };
+    $stats[$field]++;
+    $item[$field]++;
+    if ($outcome !== 'right') {
+        $stats['streak'] = 0;
+        $stats['review'] = array_slice(array_values(array_unique([...$stats['review'], $id])), -80);
+    } elseif ($last) {
+        $stats['solved']++;
+        $item['solved']++;
+        // Replaying the same board can't skip steps on the map.
+        if (!in_array($key, $item['seen'], true)) $item['seen'][] = $key;
+        if ($clean) {
+            $stats['clean']++;
+            $item['clean']++;
+            $stats['best'] = max($stats['best'], ++$stats['streak']);
+            $stats['review'] = array_values(array_diff($stats['review'], [$id]));
+        }
+    }
+}
+
 function record(PDO $db, string $player, array $book, array &$profile, array $event): void {
     foreach (['round','line','side','mode','lead','move'] as $field) {
         checkInput(is_string($event[$field] ?? null));
@@ -151,9 +201,9 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     $seq = $event['seq'] ?? null;
     $step = $event['step'] ?? null;
     checkInput((bool)preg_match('/^[a-f0-9]{32}$/D', $round) && is_int($seq) && $seq >= 0);
-    checkInput(in_array($mode, ['discover','recall','learn','drill'], true) && in_array($side, ['w','b'], true));
+    checkInput(in_array($mode, ['discover','recall','learn','drill','puzzle'], true) && in_array($side, ['w','b'], true));
     checkInput($mode !== 'learn' || $move !== 'hint');
-    checkInput(is_int($step) && $step >= 0 && ($side === 'w' ? $lead === '' : strlen($lead) === 4));
+    checkInput(is_int($step) && $step >= 0 && $step < 100 && ($side === 'w' || $mode === 'puzzle' ? $lead === '' : strlen($lead) === 4));
     $last = $db->prepare('SELECT * FROM attempts WHERE player=? AND round=? ORDER BY seq DESC LIMIT 1');
     $last->execute([$player, $round]);
     $prev = $last->fetch(PDO::FETCH_ASSOC);
@@ -173,7 +223,9 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     $ply = 2 * $step + (int)($side === 'b');
     $free = $mode === 'discover' && $step === 0;
     $expected = '';
-    if ($id === '') {
+    if ($mode === 'puzzle') {
+        [$expected, $outcome, $lastStep] = puzzleTurn($id, $side, $step, $move);
+    } elseif ($id === '') {
         // There is no target until the player chooses a supported opening.
         checkInput($free);
         $legal = false;
@@ -197,7 +249,9 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     // numbers for sync, but don't score them or consume a first try.
     if (str_starts_with($move, 'illegal:')) $outcome = 'slip';
     $clean = (!$prev || $prev['clean']) && !in_array($outcome, ['wrong','hint'], true);
-    if ($outcome === 'explore') {
+    if ($mode === 'puzzle') {
+        updatePuzzle($profile, $id, $outcome, $clean, $lastStep);
+    } elseif ($outcome === 'explore') {
         $profile['explored']++;
     } elseif ($mode === 'drill') {
         updateDrill($profile['drills'][$key], $outcome, !$prev);

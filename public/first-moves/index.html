@@ -11,8 +11,8 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=4ad3874729">
-  <script type="module" src="trainer.js?v=fd15a1b72c"></script>
+  <link rel="stylesheet" href="style.css?v=13de93d9e1">
+  <script type="module" src="trainer.js?v=b398d1f6dd"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="symbols"></defs></svg>
@@ -21,6 +21,7 @@
       <a class="brand" href="#practice" aria-label="First Moves" draggable="false"><img src="icon.svg" alt="" width="42" height="42" draggable="false"><span>First Moves</span></a>
       <nav hidden data-label="main" aria-label="Main">
         <button id="trainNav" aria-current="page"><i data-icon="board"></i><span data-i18n="train">Train</span></button>
+        <button id="puzzlesNav"><i data-icon="puzzle"></i><span data-i18n="puzzles">Puzzles</span></button>
         <button id="statsNav"><i data-icon="chart"></i><span data-i18n="progress">Progress</span></button>
       </nav>
       <a href="../" class="home"><i data-icon="grid"></i>AI Toybox</a>
@@ -72,6 +73,7 @@
       </section>
     </section>
     <section id="progress" hidden data-label="report" aria-label="Your progress"></section>
+    <section id="puzzles" hidden data-label="puzzles" aria-label="Puzzles"></section>
   </main>
   <button id="sync" hidden></button>
   <footer>
@@ -104,6 +106,10 @@
     <button class="close" data-label="close" aria-label="Close"><i data-icon="x"></i></button>
     <div id="recapBody"></div>
   </dialog>
+  <dialog id="puzzleDialog" aria-labelledby="puzzleDialogTitle">
+    <button class="close" data-label="close" aria-label="Close"><i data-icon="x"></i></button>
+    <div id="puzzleBody"></div>
+  </dialog>
   <dialog id="noMistakes" aria-labelledby="emptyTitle">
     <button class="close" data-label="close" aria-label="Close"><i data-icon="x"></i></button>
     <h2 id="emptyTitle" data-i18n="drill">One move</h2>
@@ -117,6 +123,7 @@
     <p data-i18n="helpLearn"><b>Learn</b> shows each move and explains why. Follow the highlights, then try the same side in Recall. Learn never changes your rating.</p>
     <p data-i18n="helpRecall"><b>Recall</b> gives you the opening first. Try to play the line from memory. You might play White or Black.</p>
     <p data-i18n="helpDrill"><b>One move</b> takes you straight to the positions you miss most often. Play one move as the original color. Two first-try successes give other positions priority. Pick a specific mistake in Progress anytime.</p>
+    <p data-i18n="helpPuzzles"><b>Puzzles</b> has 36 levels. Choose any stop on the map. Finish different boards to earn a check mark. There’s no daily limit.</p>
     <p data-i18n="helpBoard">Tap a piece and a marked square, or drag and drop. To castle, move your king two squares toward the rook. If you drop a piece on an illegal square, try again with no penalty. A legal move outside the line flashes red.</p>
     <p data-i18n="helpKeys">For keyboard play, tab to the board, move with the arrow keys and press Enter to select a piece or square. Escape cancels a selection.</p>
     <p data-i18n="helpNotation">In move notation K means king, Q queen, R rook, B bishop and N knight. Pawns have no letter. O-O means kingside castling.</p>
@@ -125,6 +132,7 @@
     <p data-i18n="helpFurther">Finish twice as the same color to go deeper. Play the familiar moves up to the gold marker, then learn the continuation. After a clean run you may get a different reply from the coach. Each lesson teaches one sound plan. Other moves can work too.</p>
     <p data-i18n="helpClean">A clean finish means no hints or mistakes after the line is named. First tries count toward your practice Elo. It starts at 300 and measures opening recall only.</p>
     <small><span data-i18n="credits">Original First Moves pieces · Rules by</span> <a href="chess-LICENSE.txt">chess.js</a></small>
+    <small><span data-i18n="puzzleCredits">Tactical positions</span> · <a href="https://database.lichess.org/#puzzles" target="_blank" rel="noopener noreferrer">Lichess (CC0)</a></small>
   </dialog>
   <noscript>First Moves needs JavaScript to play. <span lang="pl">Aby zagrać w First Moves, włącz JavaScript.</span></noscript>
 </body>

@@ -74,6 +74,7 @@ export function board(el, play) {
   function hint(m) {
     el.querySelector('.guide')?.remove()
     cells[m.from].classList.add('hinted')
+    if (!m.to) return
     cells[m.to].classList.add('target')
     const position = sq => {
       const i = Object.keys(cells).indexOf(sq)

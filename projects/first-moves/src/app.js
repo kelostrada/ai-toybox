@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { repertoire, pick, compatible, empty, rotation, followUps, followUp, statsFor, opening } from './training.js'
 import { mistakes, nextMistake, drillPosition } from './drills.js'
-import { session, get, set, identity, pref, colorPref, autoPref, languagePref } from './storage.js'
+import { session, get, set, identity, pref, colorPref, autoPref, languagePref, activityPref } from './storage.js'
 import { language, preferredLanguage, setLanguage, t, count } from './i18n.js'
 import { color, playing, describe, instruction, notation, drillLabel } from './chess-text.js'
 import { symbols } from './pieces.js'
@@ -9,6 +9,8 @@ import { icons, icon } from './icons.js'
 import { board } from './board.js'
 import { why } from './coaching.js'
 import { report } from './progress.js'
+import { puzzleMode } from './puzzles.js'
+import { puzzleStats } from './puzzle-model.js'
 
 const $ = selector => document.querySelector(selector)
 const standalone = matchMedia('(display-mode: standalone)')
@@ -20,13 +22,18 @@ standalone.addEventListener('change',displayMode)
 icons()
 symbols()
 const ui = board($('#board'), tryMove)
-let name, store, profile = empty(), recent = [], game, onProgress = false
+let name, store, profile = empty(), recent = [], game, onProgress = false, onPuzzles = false
+const puzzles = puzzleMode($('#puzzles'),()=>puzzleStats(profile.puzzles,store?.pendingPuzzles()),event=>store.record(event))
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms))
 const modes = ['discover','learn','recall','drill']
 let advanceTimer, syncStatus = 'saved'
 const progress = report($('#progress'), (mode,line,side,drill)=>{
   view(false)
   start(mode,line,side,drill)
+}, review=>{
+  view(false,true)
+  if(review) puzzles.review()
+  else puzzles.backToMap()
 })
 
 function showSync() {
@@ -54,6 +61,7 @@ function showLanguage() {
   if (game) {
     showSync()
     render(game)
+    if (onPuzzles) puzzles.show()
     if (onProgress) progress.render(profile,get(colorPref))
   }
 }
@@ -81,7 +89,9 @@ function showLogin() {
   store = game = null
   recent = []
   progress.reset()
-  onProgress = false
+  puzzles.reset()
+  $('#puzzles').hidden = true
+  onPuzzles = onProgress = false
   profile = empty()
   $('#practice').classList.add('welcome')
   $('#practice').hidden = $('#welcome').hidden = $('#welcomeLanguage').hidden = $('.home').hidden = false
@@ -106,6 +116,7 @@ async function login(value) {
     profile = updated
     if (status!=='saving') syncStatus = status
     showSync()
+    if (onPuzzles && status==='saved') puzzles.refresh()
     if (onProgress) progress.render(profile,get(colorPref))
     if (game?.finished && status==='saved') finishAction(game)
     if (status==='saved' && $('#noMistakes').open && mistakes(profile).length) {
@@ -123,17 +134,23 @@ async function login(value) {
   $('#welcome').hidden = $('#welcomeLanguage').hidden = $('.home').hidden = true
   $('#trainer').hidden = $('#account').hidden = $('nav').hidden = false
   document.querySelectorAll('.player').forEach(el => el.hidden=false)
-  view(false)
+  view(false,get(activityPref+':'+encodeURIComponent(name))==='puzzles')
   const mode = get(pref)
   start(modes.includes(mode) && (mode!=='drill' || mistakes(profile).length) ? mode : 'discover')
 }
 
-function view(stats) {
+function view(stats,playPuzzles=false) {
+  if (onPuzzles && !playPuzzles) puzzles.leave()
+  onPuzzles = playPuzzles
   onProgress = stats
-  $('#practice').hidden = stats
+  $('#practice').hidden = stats || playPuzzles
   $('#progress').hidden = !stats
+  $('#puzzles').hidden = !playPuzzles
+  $('#puzzlesNav').setAttribute('aria-current',playPuzzles?'page':'false')
   $('#statsNav').setAttribute('aria-current',stats?'page':'false')
-  $('#trainNav').setAttribute('aria-current',stats?'false':'page')
+  $('#trainNav').setAttribute('aria-current',stats || playPuzzles?'false':'page')
+  if (!stats) set(activityPref+':'+encodeURIComponent(name),playPuzzles?'puzzles':null)
+  if (playPuzzles) puzzles.show()
   if (stats) {progress.render(profile,get(colorPref)); store.sync()}
   if (game?.finished) autoAdvance(game)
   $('main').scrollTop = 0
@@ -148,7 +165,7 @@ function nextSide() {
 function autoAdvance(g, seconds=6) {
   clearTimeout(advanceTimer)
   if (g!==game || !g?.finished || g.single) return
-  const allowed = get(autoPref)==='yes' && !document.hidden && !onProgress && !$('dialog[open]')
+  const allowed = get(autoPref)==='yes' && !document.hidden && !onProgress && !onPuzzles && !$('dialog[open]')
   if (allowed && !seconds) return start(g.mode)
   $('#next').innerHTML = t(g.drill?'nextMove':'next')+(allowed ? ' · '+seconds : ' '+icon('arrow'))
   if (allowed) advanceTimer = setTimeout(()=>autoAdvance(g,seconds-1),1000)
@@ -410,9 +427,10 @@ $('#notes').onclick = () => {
 }
 $('.brand').onclick = e=>{
   e.preventDefault()
-  if (onProgress) view(false)
+  if (onProgress || onPuzzles) view(false)
 }
 $('#trainNav').onclick = ()=>view(false)
+$('#puzzlesNav').onclick = ()=>view(false,true)
 $('#statsNav').onclick = ()=>view(true)
 function showColor(value) {
   for (const button of document.querySelectorAll('[data-color]')) {

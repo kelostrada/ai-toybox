@@ -1,0 +1,14 @@
+{
+"r00":["4k3/8/8/8/8/8/8/4K2R w K - 0 1","","e1g1",0,[["e1d1 e1d2 e1e2 e1f1 e1f2 e1g1 h1f1 h1g1 h1h2 h1h3 h1h4 h1h5 h1h6 h1h7 h1h8","e1g1"]]],
+"r01":["4k2r/8/8/8/8/8/8/4K3 b k - 0 1","","e8g8",0,[["e8d7 e8d8 e8e7 e8f7 e8f8 e8g8 h8f8 h8g8 h8h1 h8h2 h8h3 h8h4 h8h5 h8h6 h8h7","e8g8"]]],
+"r02":["4k3/8/8/8/8/8/8/R3K3 w Q - 0 1","","e1c1",0,[["a1a2 a1a3 a1a4 a1a5 a1a6 a1a7 a1a8 a1b1 a1c1 a1d1 e1c1 e1d1 e1d2 e1e2 e1f1 e1f2","e1c1"]]],
+"r03":["r3k3/8/8/8/8/8/8/4K3 b q - 0 1","","e8c8",0,[["a8a1 a8a2 a8a3 a8a4 a8a5 a8a6 a8a7 a8b8 a8c8 a8d8 e8c8 e8d7 e8d8 e8e7 e8f7 e8f8","e8c8"]]],
+"r04":["4k3/8/8/8/8/8/5PP1/4K2R w K - 0 1","","e1g1",0,[["e1d1 e1d2 e1e2 e1f1 e1g1 f2f3 f2f4 g2g3 g2g4 h1f1 h1g1 h1h2 h1h3 h1h4 h1h5 h1h6 h1h7 h1h8","e1g1"]]],
+"r05":["4k2r/5pp1/8/8/8/8/8/4K3 b k - 0 1","","e8g8",0,[["e8d7 e8d8 e8e7 e8f8 e8g8 f7f5 f7f6 g7g5 g7g6 h8f8 h8g8 h8h1 h8h2 h8h3 h8h4 h8h5 h8h6 h8h7","e8g8"]]],
+"r06":["4k3/8/8/8/8/8/5PP1/R3K3 w Q - 0 1","","e1c1",0,[["a1a2 a1a3 a1a4 a1a5 a1a6 a1a7 a1a8 a1b1 a1c1 a1d1 e1c1 e1d1 e1d2 e1e2 e1f1 f2f3 f2f4 g2g3 g2g4","e1c1"]]],
+"r07":["r3k3/5pp1/8/8/8/8/8/4K3 b q - 0 1","","e8c8",0,[["a8a1 a8a2 a8a3 a8a4 a8a5 a8a6 a8a7 a8b8 a8c8 a8d8 e8c8 e8d7 e8d8 e8e7 e8f8 f7f5 f7f6 g7g5 g7g6","e8c8"]]],
+"r08":["4k3/8/8/8/8/8/PP3P2/4K2R w K - 0 1","","e1g1",0,[["a2a3 a2a4 b2b3 b2b4 e1d1 e1d2 e1e2 e1f1 e1g1 f2f3 f2f4 h1f1 h1g1 h1h2 h1h3 h1h4 h1h5 h1h6 h1h7 h1h8","e1g1"]]],
+"r09":["4k2r/pp3p2/8/8/8/8/8/4K3 b k - 0 1","","e8g8",0,[["a7a5 a7a6 b7b5 b7b6 e8d7 e8d8 e8e7 e8f8 e8g8 f7f5 f7f6 h8f8 h8g8 h8h1 h8h2 h8h3 h8h4 h8h5 h8h6 h8h7","e8g8"]]],
+"r10":["4k3/8/8/8/8/8/PP3P2/R3K3 w Q - 0 1","","e1c1",0,[["a1b1 a1c1 a1d1 a2a3 a2a4 b2b3 b2b4 e1c1 e1d1 e1d2 e1e2 e1f1 f2f3 f2f4","e1c1"]]],
+"r11":["r3k3/pp3p2/8/8/8/8/8/4K3 b q - 0 1","","e8c8",0,[["a7a5 a7a6 a8b8 a8c8 a8d8 b7b5 b7b6 e8c8 e8d7 e8d8 e8e7 e8f8 f7f5 f7f6","e8c8"]]]
+}

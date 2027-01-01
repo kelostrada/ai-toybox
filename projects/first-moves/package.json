@@ -5,9 +5,10 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
-    "test:api": "node --test test/api.mjs",
-    "test:browser": "node test/smoke.mjs && node test/layout.mjs && node test/stability.mjs && node test/interactions.mjs && node test/retry.mjs && node test/progression.mjs && node test/standalone.mjs && node test/language.mjs && node test/drills.mjs",
-    "test:webkit": "BROWSER=webkit node test/stability.mjs && BROWSER=webkit node test/interactions.mjs && BROWSER=webkit node test/progression.mjs && BROWSER=webkit node test/standalone.mjs && BROWSER=webkit node test/language.mjs && BROWSER=webkit node test/drills.mjs"
+    "test:api": "node --test test/api.mjs test/puzzle-api.mjs",
+    "test:browser": "node test/smoke.mjs && node test/layout.mjs && node test/stability.mjs && node test/interactions.mjs && node test/retry.mjs && node test/progression.mjs && node test/standalone.mjs && node test/language.mjs && node test/drills.mjs && node test/puzzle-layout.mjs && node test/puzzles.mjs",
+    "test:webkit": "BROWSER=webkit node test/stability.mjs && BROWSER=webkit node test/interactions.mjs && BROWSER=webkit node test/progression.mjs && BROWSER=webkit node test/standalone.mjs && BROWSER=webkit node test/language.mjs && BROWSER=webkit node test/drills.mjs && BROWSER=webkit node test/puzzle-layout.mjs && BROWSER=webkit node test/puzzles.mjs",
+    "test:puzzles": "node test/check-puzzles.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/dm-sans": "6.0.2",

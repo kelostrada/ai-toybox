@@ -8,6 +8,7 @@ export const pref = namespace+'mode'
 export const colorPref = namespace+'side'
 export const autoPref = namespace+'auto'
 export const languagePref = namespace+'language'
+export const activityPref = namespace+'activity'
 export function get(key) {
   try { return memory.get(key) ?? localStorage.getItem(key) } catch { return memory.get(key) }
 }
@@ -51,7 +52,7 @@ export function session(name, onChange) {
     try {
       const response = await fetch('./api.php',{
         method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({name, events:saved.map(item=>item.event)}),
+        body:JSON.stringify({name, events:saved.map(({event:{preview,...move}})=>move)}),
         signal:abort.signal, keepalive:true
       })
       if (!response.ok) throw Error('sync')
@@ -82,5 +83,6 @@ export function session(name, onChange) {
     set(outbox+event.round+':'+String(event.seq).padStart(10,'0'), JSON.stringify(event))
     sync()
   }
-  return {sync, record, close:()=>{closed=true; clearTimeout(retry)}}
+  const pendingPuzzles = () => pending().map(item=>item.event).filter(e=>e.mode==='puzzle')
+  return {sync, record, pendingPuzzles, close:()=>{closed=true; clearTimeout(retry)}}
 }

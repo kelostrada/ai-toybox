@@ -14,6 +14,23 @@ The [Polish terminology guide](NAZEWNICTWO.md) lists all 49 lessons, distinguish
 - **One move** jumps to a position where you previously made a mistake. Play the missing move in the original color. You can retry or ask for a hint. After you solve it, compare your most frequent wrong move with the correct move and its explanation. Replay the position, move on to another, or open the book to practice the full line.
 - **Progress** suggests a line, shows first-try accuracy for each side, and lets you open any line for details. The player menu lets you choose a color or automatically advance after six seconds. Random colors and manual advancement are the defaults.
 
+## Puzzle trail
+
+**Puzzles** has 36 levels in six chapters. Use the map or the level list to start anywhere. Complete four distinct positions per level for levels 1–11 and six for the rest. Revisit a completed level to keep practicing with no daily cap. The first 11 levels teach piece movement, check, castling, promotion and en passant on 132 original positions. The other 25 each have 240 positions from the [Lichess puzzle database](https://database.lichess.org/#puzzles) under CC0, balanced by color and split into four difficulty bands. The harder bands enter after three, six and nine clean solves on that level. Unseen positions take priority until the pack is exhausted.
+
+The opponent plays the introductory move in real-game puzzles. Tap **Lesson** for the idea and **Hint** to highlight the piece, then again to see the move. The two stages count as one hint per decision. Finish to replay the solution, including alternate mating moves. A clean solve awards 10 XP, a solve with mistakes or hints awards 5 XP. A hint or miss adds the position to the review queue, which holds up to 80 positions. Solve it cleanly to remove it. Puzzle progress, streaks and mistakes are independent of opening accuracy, Elo and One move.
+
+The API reads the same [level packs](../../public/first-moves/puzzles/) as the client. Each entry contains the initial FEN, optional introductory move, alternating solution moves in UCI, puzzle difficulty and a pair of legal and accepted move lists for each decision. Keep level numbers, puzzle IDs and solution paths stable. Deploy these packs before the API, bundle, stylesheet and finally the HTML. Existing profiles acquire their puzzle summary on the first attempt.
+
+The checked-in packs are ready to use. To reproduce them with [puzzles.py](puzzles.py), use the December 2026 Lichess `lichess_db_puzzle.csv.zst` snapshot (SHA-256 `5ca83388981ff2f480ebc2e18f532bef820ec89312ec0583cd5c19a9d52ef12a`). The monthly download changes. Keep the source archive outside the checkout.
+
+```sh
+zstd -dc /path/to/lichess_db_puzzle.csv.zst | .venv/bin/python puzzles.py
+npm run test:puzzles
+```
+
+The compiler uses python-chess. The independent chess.js check verifies all 6,132 positions, 16,187 decisions, legal move sets and alternative solutions. [Puzzle browser tests](test/puzzles.mjs) cover the map, navigation, retries, promotion choices, alternate mates and solution playback. With `FM_PUBLIC=1` this test loads the deployed app and redirects all API calls to the loopback test server.
+
 When launched from the home screen, the app keeps the board and navigation in place. Progress, dialogs and explanations scroll inside their own areas if they run out of room. The sign-in form can also scroll on small screens. Normal browser tabs keep their usual page scrolling.
 
 ## Run locally

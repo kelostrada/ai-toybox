@@ -4,6 +4,8 @@ import { color, playing, describe, instruction, notation, drillLabel } from './c
 import { mistakes } from './drills.js'
 import { icon } from './icons.js'
 import { why } from './coaching.js'
+import { completed, levelCount, levelResult, levels, xp } from './puzzle-model.js'
+import { lesson, say } from './puzzle-lessons.js'
 
 const tiers = ['','starter','intermediate','advanced']
 const sides = ['w','b']
@@ -143,7 +145,26 @@ function details(line,profile,open) {
   return `<p>${describe(line).idea}</p>`+sides.map(side=>detailsFor(line,side,profile)).join('')+extensions(line,profile,open)
 }
 
-export function report(root,train) {
+function puzzleReport(stats) {
+  if (!stats) return ''
+  const progress = levels.filter(n=>levelResult(stats,n)).map(n=>{
+    const level=levelResult(stats,n)
+    return `<li><strong>${n}. ${lesson(n).title}</strong>
+      <small>${say('Completed','Rozwiązane')} · ${level.solved}　${say('Clean','Bez błędu')} · ${level.clean}
+      <br>${count(level.mistakes,'mistake')} · ${count(level.hints,'hint')}</small></li>`
+  }).join('')
+  return `<section class="puzzleReport">
+    <div class="eyebrow">${icon('puzzle')}${t('puzzles')} · ${xp(stats)} XP</div>
+    <h2>${say('Levels completed','Ukończone poziomy')} · ${completed(stats)}/${levelCount}</h2>
+    <p>${say('Solved','Rozwiązane')} · ${stats.solved}　${say('Clean','Bez błędu')} · ${stats.clean}
+    <br>${say('Clean streak','Seria bez błędów')} · ${stats.streak}　${say('Best','Rekord')} · ${stats.best}</p>
+    <details><summary>${say('Results by level','Wyniki według poziomu')}</summary><ul>${progress}</ul></details>
+    <button class="soft" data-puzzles="map">${icon('map')}${say('Map','Mapa')}</button>
+    ${stats.review.length?`<button class="primary" data-puzzles="review">${icon('repeat')}${say('Review','Powtórki')} · ${stats.review.length}</button>`:''}
+  </section>`
+}
+
+export function report(root,train,puzzles) {
   let profile, preference, renderedLanguage, order = 'course', items = [], expanded = false
   const open = new Set()
 
@@ -187,6 +208,7 @@ export function report(root,train) {
         <p>${t('drillScoring')}</p>
       </details>
       ${suggestion(profile,preference)}
+      ${puzzleReport(profile.puzzles)}
       ${missedMoves(items,expanded)}
       <div class="libraryTop"><h2>${t('library')}</h2>
       <select aria-label="${t('sort')}">${['course','recent','level','title'].map(value =>
@@ -204,6 +226,7 @@ export function report(root,train) {
   root.onclick = event => {
     const target = event.target.closest('button')
     if (!target) return
+    if (target.dataset.puzzles) return puzzles(target.dataset.puzzles==='review')
     if (target.id==='allMisses') {
       expanded = !expanded
       root.querySelector('.missed').outerHTML = missedMoves(items,expanded)
