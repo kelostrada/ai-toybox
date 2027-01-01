@@ -104,6 +104,45 @@ function validAttempt(array $position, string $move): bool {
     return $move === 'hint' || in_array($move, $position['legal'], true);
 }
 
+// Keep full-line misses and one-move results separate. The same opening
+// position can have several wrong replies, each with its own frequency.
+function addMiss(array &$drills, string $key, string $move, int $played, int $count = 1): void {
+    $item = &$drills[$key];
+    $item ??= ['errors'=>[], 'lastMiss'=>0, 'tests'=>0, 'first'=>0,
+        'completed'=>0, 'mistakes'=>0, 'hints'=>0];
+    $item['errors'][$move] = ($item['errors'][$move] ?? 0) + $count;
+    $item['lastMiss'] = max($item['lastMiss'], $played);
+    $item['streak'] = 0;
+}
+
+function previousMisses(PDO $db, string $player): array {
+    // Older versions logged some illegal drops as wrong. Only include real
+    // moves. Cache the result on the next write, leaving read requests read-only.
+    $query = $db->prepare("SELECT line, side, step, move, COUNT(*) AS misses, MAX(played) AS lastMiss
+        FROM attempts WHERE player=? AND outcome='wrong' AND mode<>'drill' AND move NOT LIKE 'illegal:%'
+        GROUP BY line, side, step, move");
+    $query->execute([$player]);
+    $drills = [];
+    foreach ($query as $row) {
+        $key = $row['line'].'.'.$row['side'].'.'.$row['step'];
+        addMiss($drills, $key, $row['move'], $row['lastMiss'], $row['misses']);
+    }
+    return $drills;
+}
+
+function updateDrill(array &$item, string $outcome, bool $first): void {
+    if ($first) {
+        $item['tests']++;
+        $hit = $outcome === 'right';
+        $item['first'] += (int)$hit;
+        $item['streak'] = $hit ? $item['streak'] + 1 : 0;
+    }
+    $field = match ($outcome) {
+        'right'=>'completed', 'hint'=>'hints', 'wrong'=>'mistakes'
+    };
+    $item[$field]++;
+}
+
 function record(PDO $db, string $player, array $book, array &$profile, array $event): void {
     foreach (['round','line','side','mode','lead','move'] as $field) {
         checkInput(is_string($event[$field] ?? null));
@@ -112,17 +151,25 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     $seq = $event['seq'] ?? null;
     $step = $event['step'] ?? null;
     checkInput((bool)preg_match('/^[a-f0-9]{32}$/D', $round) && is_int($seq) && $seq >= 0);
-    checkInput(in_array($mode, ['discover','recall','learn'], true) && in_array($side, ['w','b'], true));
+    checkInput(in_array($mode, ['discover','recall','learn','drill'], true) && in_array($side, ['w','b'], true));
     checkInput($mode !== 'learn' || $move !== 'hint');
     checkInput(is_int($step) && $step >= 0 && ($side === 'w' ? $lead === '' : strlen($lead) === 4));
     $last = $db->prepare('SELECT * FROM attempts WHERE player=? AND round=? ORDER BY seq DESC LIMIT 1');
     $last->execute([$player, $round]);
     $prev = $last->fetch(PDO::FETCH_ASSOC);
     if ($prev && $prev['seq'] >= $seq) return; // A lost response or another tab replayed this event.
-    $next = $prev ? $prev['step'] + (int)in_array($prev['outcome'], ['right','choice'], true) : 0;
-    checkInput($seq === ($prev ? $prev['seq'] + 1 : 0) && $step === $next);
+    checkInput($seq === ($prev ? $prev['seq'] + 1 : 0));
     checkInput(!$prev || ($prev['side'] === $side && $prev['mode'] === $mode && $prev['lead'] === $lead
         && (!$prev['line'] || $prev['line'] === $id)));
+    $key = $id.'.'.$side.'.'.$step;
+    if ($mode === 'drill') {
+        // Practice starts at a saved miss and ends at the first correct move.
+        checkInput(isset($profile['drills'][$key]) && !str_starts_with($move, 'illegal:'));
+        checkInput(!$prev || ($prev['step'] === $step && $prev['outcome'] !== 'right'));
+    } else {
+        $next = $prev ? $prev['step'] + (int)in_array($prev['outcome'], ['right','choice'], true) : 0;
+        checkInput($step === $next);
+    }
     $ply = 2 * $step + (int)($side === 'b');
     $free = $mode === 'discover' && $step === 0;
     $expected = '';
@@ -152,7 +199,10 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     $clean = (!$prev || $prev['clean']) && !in_array($outcome, ['wrong','hint'], true);
     if ($outcome === 'explore') {
         $profile['explored']++;
+    } elseif ($mode === 'drill') {
+        updateDrill($profile['drills'][$key], $outcome, !$prev);
     } elseif ($outcome !== 'slip') {
+        if ($outcome === 'wrong') addMiss($profile['drills'], $key, $move, time());
         $first = !$prev || $prev['step'] !== $step;
         if (($prev['outcome'] ?? null) === 'slip') {
             $tried = $db->prepare("SELECT 1 FROM attempts WHERE player=? AND round=? AND step=? AND outcome<>'slip' LIMIT 1");
@@ -193,6 +243,7 @@ try {
     $json = $get->fetchColumn();
     $profile = $json ? json_decode($json, true, 32, JSON_THROW_ON_ERROR)
         : ['rating'=>300,'lines'=>[], 'choices'=>0, 'explored'=>0, 'revision'=>0];
+    $profile['drills'] ??= $json ? previousMisses($db, $player) : [];
     if ($events) {
         $book = json_decode(file_get_contents(__DIR__.'/book.json'), true, 16, JSON_THROW_ON_ERROR);
         $count = $db->query('SELECT total_changes()')->fetchColumn();
@@ -206,6 +257,7 @@ try {
         $db->exec('COMMIT');
     }
     $profile['lines'] = (object)$profile['lines'];
+    $profile['drills'] = (object)$profile['drills'];
     reply(200, $profile);
 } catch (InvalidArgumentException $e) {
     if (isset($db) && !empty($events)) $db->exec('ROLLBACK');

@@ -157,3 +157,67 @@ test('a different coach reply starts measuring strength at the response, even af
     assert.ok(after.lines[key].strength>.45)
   }
 })
+
+function drill(source, ...moves) {
+  const key = id()
+  return moves.map((move,seq)=>({...source,round:key,seq,mode:'drill',move}))
+}
+
+test('drills use real missed positions, count each wrong reply and isolate scores on both sides',async()=>{
+  for (const [side,wrong,other] of [['w','g1h3','b1c3'],['b','g8f6','d7d6']]) {
+    const n = id(), moves = round('italian',side,'recall',{0:['hint'],1:[wrong,wrong,other]})
+    const before = await send(n,moves)
+    const key = 'italian.'+side+'.1'
+    assert.deepEqual(Object.keys(before.drills),[key])
+    assert.deepEqual(before.drills[key].errors,{[wrong]:2,[other]:1})
+    const source = moves.find(e=>e.step===1 && ![wrong,other].includes(e.move))
+    const events = drill(source,other,'hint',source.move)
+    const p = await send(n,events)
+    assert.deepEqual(await send(n,events),p)
+    assert.deepEqual(p.lines,before.lines)
+    assert.equal(p.rating,before.rating)
+    assert.equal(p.revision,before.revision+3)
+    assert.deepEqual(p.drills[key],{...before.drills[key],tests:1,first:0,completed:1,mistakes:1,hints:1,streak:0})
+    const fresh = await send(n,[...drill(source,source.move),...drill(source,source.move)])
+    assert.deepEqual(fresh.drills[key],{...p.drills[key],tests:3,first:2,completed:3,streak:2})
+    const again = await send(n,round('italian',side,'learn',{1:[wrong]}))
+    assert.equal(again.drills[key].streak,0)
+    assert.equal(again.drills[key].errors[wrong],3)
+    assert.equal(again.drills[key].tests,3)
+    assert.deepEqual((await send(id())).drills,{})
+  }
+})
+
+test('drills reject invented mistakes, illegal moves, skipping steps, and continuing after a correct answer',async()=>{
+  const n = id(), turns = round('italian','w','recall',{0:['illegal:e2e6'],1:['g1h3'],2:['f1b5']})
+  const [a,b] = drill(turns[2],'hint','g1f3')
+  await send(n,[a],422)
+  const before = await send(n,turns)
+  assert.deepEqual(Object.keys(before.drills),['italian.w.1','italian.w.2'])
+  await send(n,[{...a,step:0}],422)
+  await send(n,[{...a,move:'illegal:g1g3'}],422)
+  await send(n,[{...a,move:'g1g3'}],422)
+  await send(n,[a,{...b,step:2,move:'f1c4'}],422)
+  await send(n,[a,{...b,mode:'recall'}],422)
+  await send(n,[a,b,{...b,seq:2}],422)
+  await send(n,[a,b,{...b,seq:2,step:2,move:'f1c4'}],422)
+  assert.deepEqual(await send(n),before)
+  const after = await send(n,[a,b])
+  assert.equal(after.drills['italian.w.1'].first,0)
+  assert.equal(after.drills['italian.w.1'].hints,1)
+  assert.equal(after.drills['italian.w.1'].completed,1)
+})
+
+test('free exploration, slips and hints never create a drill, even before the first legal move',async()=>{
+  const n = id(), moves = round('italian','w','discover',{0:['a2a3'],1:['illegal:g1g3','hint']})
+  moves[0].line = ''
+  const p = await send(n,moves)
+  assert.deepEqual(p.drills,{})
+  const first = round('london','w','recall',{0:['e2e4']})
+  const [miss,right] = first
+  const p2 = await send(n,[miss,...drill(right,right.move)])
+  assert.equal(p2.drills['london.w.0'].first,1)
+  assert.equal(p2.lines['london.w'].completed,0)
+  assert.equal(p2.lines['london.w'].correct,0)
+  assert.equal(p2.lines['london.w'].mistakes,1)
+})

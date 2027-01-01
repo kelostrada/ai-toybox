@@ -9,6 +9,7 @@ Choose **English** or **Polski** on the welcome screen or in the player menu. Fi
 - **Discover** lets you choose any supported start, including Black’s reply to the coach. Experimenting before the opening appears never costs points. Once a line is named, each move comes with a short strategic cue.
 - **Learn** shows the next move and explains it. Switch to Recall to replay the same line and side from memory.
 - **Recall** names the line upfront. A mistake flashes red and the piece returns. A hint shows both squares. Use the book button to review moves.
+- **One move** jumps to a position where you previously made a mistake. Play the missing move in the original color. You can retry or ask for a hint. After you solve it, compare your most frequent wrong move with the correct move and its explanation. Replay the position, move on to another, or open the book to practice the full line.
 - **Progress** suggests a line, shows first-try accuracy for each side, and lets you open any line for details. The player menu lets you choose a color or automatically advance after six seconds. Random colors and manual advancement are the defaults.
 
 When launched from the home screen, the app keeps the board and navigation in place. Progress, dialogs and explanations scroll inside their own areas if they run out of room. The sign-in form can also scroll on small screens. Normal browser tabs keep their usual page scrolling.
@@ -38,11 +39,21 @@ Each line has separate White and Black records. An illegal drop returns the piec
 
 Selection favors lower recent accuracy and overdue reviews. Each new decision contributes 22% of the updated strength. Two clean finishes and strength of at least 0.82 mark a side as mastered. When both groups are available, 10% of regular draws revisit mastered sides. The last opening, including its variations, is excluded when another opening in practice is compatible.
 
+### One move
+
+**Progress → Most missed moves** ranks positions by the number of legal mistakes in normal opening practice. It includes retries and mistakes in guided lines. Hints, free opening choices and illegal drops do not add positions. Identical starts in one opening and its extensions are grouped when they expect the same answer. Different answers at a fork stay separate. Select any row to practice it directly.
+
+The **One move** tab prioritizes the most frequent misses, using the preferred color when there are saved mistakes on that side. The last four positions take a break when enough others are available. Two consecutive first-try successes give other positions priority until a new miss. A single available position can be repeated or played as a full line. Automatic advancement pauses when there is only one position.
+
+Each drill records attempts, hints, corrections, first tries and completions separately. Drills leave practice Elo, opening accuracy, mastery and course progression unchanged. Only the player's answer is submitted. The browser rebuilds the lead-in moves locally, preserving the last move, castling rights and turn.
+
 ## Data and releases
 
 The exact, case-sensitive name is the only credential. Anyone who knows it can read and add to that profile. Use a nickname. The browser remembers the name, preferences, a cached summary and pending attempts in local storage. The server indexes the profile by a digest of the name. There is no profile listing endpoint.
 
 [api.php](../../public/first-moves/api.php) accepts JSON POST requests with a name and up to 64 events. Omit events for a read. Each attempt has a random round identifier, sequence number, side, mode, opening, lead move, step and move. The server checks legal alternatives and the expected move against [book.json](../../public/first-moves/book.json). It stores the attempt and summary in one SQLite transaction. A repeated sequence number is ignored. The client queues attempts before sending them and retries on reconnect or reopening the same profile. Progress shows the last acknowledged summary. If browser storage is disabled, leave the page open until saves succeed.
+
+Existing profiles get their one-move history from their own saved attempts. The API groups past wrong moves by line, side, step and move, filtering out old illegal drops. It caches the result under `drills` on the next write. No schema change or reset is needed. A `drill` round must start on a saved mistake, stay at the same step and end on the first correct move. The existing event queue and duplicate protection apply.
 
 Air uses the persistent file `/var/www/first-moves-data/first-moves.sqlite` outside the served tree. The directory must exist and be writable by PHP. There is no public fallback. Keep all databases and backups out of Git. Deploy only the served directory, with the book and API before the bundle, and the HTML last. Keep IDs and move orders stable for existing records and older open tabs.
 
@@ -84,6 +95,8 @@ npm run test:webkit
 The browser tests cover tap, drag, keyboard, castling, hints, named and free starts, walkthroughs, progression into new coach replies on both sides, switching players, interrupted saves and frame-by-frame board stability in portrait and landscape. [The home-screen test](test/standalone.mjs) simulates both launch signals and phone safe areas. It uses touch swipes in Chrome and pointer drags and scroll position checks in WebKit. Use `SHOTS=1` for screenshots under `/tmp`.
 
 [The language test](test/language.mjs) switches languages in the middle of a lesson and an expanded report. It checks that both languages share a single score and no duplicate attempts reach the database.
+
+[Position tests](test/drills.test.mjs) rebuild every position and check the ranking and branch selection. [One-move browser tests](test/drills.mjs) exercise saved mistakes, both colors, castling, replay, the ranked list, language changes and player isolation. [Retry tests](test/retry.mjs) cover an interrupted one-move save across reloads.
 
 ## Credits
 

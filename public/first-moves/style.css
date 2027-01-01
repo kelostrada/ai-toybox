@@ -81,6 +81,11 @@ small a{color:inherit}
 .modes{display:flex;background:#e6e9df;border-radius:14px;padding:5px}
 .modes button{flex:1;gap:6px;font-size:15px;color:#56685e;border-radius:10px;height:44px}
 .modes [aria-pressed=true]{color:var(--green);background:var(--white);box-shadow:0 1px 5px #35473521}
+#trainer .modes{container-type:inline-size}
+#trainer .modes button{flex:1 1 auto;gap:4px;white-space:nowrap;font-size:clamp(12px,4cqw,14px)}
+@container (max-width:395px){
+  #trainer .modes svg{display:none}
+}
 .lesson,.summary,.library,dialog{background:var(--white);box-shadow:0 3px 4px #23372a04,0 10px 24px #263e2708;border:1px solid var(--line);border-radius:22px}
 .lesson{padding:24px 26px 26px}
 .lessonTop{display:flex;align-items:center;justify-content:space-between}
@@ -136,6 +141,22 @@ small a{color:inherit}
 #progress .focus p{color:#405a4a;max-width:510px;margin:8px 0 0}
 .focusActions{display:flex;flex:none;gap:10px}
 .focusActions .soft{background:#ffffffb3}
+.missed{padding:22px 26px 8px;margin-top:18px;border:1px solid var(--line);border-radius:20px;background:var(--white)}
+.missed h2{margin-top:8px}
+#progress .missed p{margin:8px 0 16px}
+.drillScore{display:block;color:var(--green);font-size:14px;margin:0 0 14px}
+#missedRows button{
+  display:grid;width:100%;padding:14px 0;text-align:left;gap:14px;align-items:center;
+  grid-template-columns:auto minmax(0,1fr) auto auto;border-top:1px solid var(--line)
+}
+.pieceColor{width:16px;height:16px;border:1.5px solid #53695d;border-radius:50%;background:#fff}
+.pieceColor.b{background:var(--ink);border-color:var(--ink)}
+.missed button small{font-weight:450;margin-top:2px}
+.missed button svg,#allMisses{color:var(--green)}
+.missed button:hover strong,#allMisses:hover{text-decoration:underline;text-underline-offset:3px}
+.missCount{font-size:14px;color:#8f4918;text-align:right}
+#allMisses{border-top:1px solid var(--line);min-height:44px;width:100%;font-size:14px}
+#allMisses[aria-expanded=true] svg{transform:rotate(180deg)}
 .libraryTop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:34px}
 .libraryTop select{font:600 14px DM,system-ui,sans-serif;cursor:pointer;color:var(--green);border:1px solid #b5c5b7;padding:9px 12px;border-radius:10px;background:var(--white)}
 .course{margin:20px 0 10px}
@@ -240,6 +261,11 @@ dialog small{margin-top:24px}
   nav{gap:8px}nav button{padding:0 8px;font-size:15px;gap:6px}
   .summary{grid-template-columns:repeat(2,1fr);gap:16px;padding:16px}
   .summary div+div{border:0}.summary b{font-size:26px}
+  .missed{padding:18px 16px 6px}
+  #missedRows button{gap:9px;font-size:14px}
+  .pieceColor{width:12px;height:12px}
+  .missed button small{font-size:12px}
+  .missCount{font-size:13px;max-width:90px}
   .row{padding:13px 10px;grid-template-columns:1fr 68px 68px;gap:6px;font-size:14px}
   .row button{font-size:14px;gap:4px}
   .row button svg:not(:only-child):last-child{display:none}
@@ -254,9 +280,6 @@ dialog small{margin-top:24px}
   #menuLanguage button{padding-inline:11px}
   #menu .actions button,.actions button{padding-inline:10px}
   .libraryTop{flex-wrap:wrap}
-}
-@media(max-width:355px){
-  #trainer .modes svg{display:none}
 }
 @media(max-width:860px) and (max-height:780px){
   .top{height:48px}

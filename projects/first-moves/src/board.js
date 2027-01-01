@@ -6,11 +6,12 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 export function board(el, play) {
   let cells = {}, chess, side, enabled, selected, drag
   const square = (x,y) => files[side==='w'?x:7-x]+(side==='w'?8-y:y+1)
-  function setup(game, orientation) {
+  function setup(game, orientation, last) {
     unselect()
     chess = game
     side = orientation
     enabled = false
+    el.classList.remove('interactive')
     el.replaceChildren()
     cells = {}
     for (let y=0;y<8;y++) for(let x=0;x<8;x++) {
@@ -24,7 +25,7 @@ export function board(el, play) {
       cells[key] = cell
       el.append(cell)
     }
-    draw()
+    draw(last)
   }
   function draw(last) {
     el.querySelector('.guide')?.remove()

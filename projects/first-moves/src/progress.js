@@ -1,6 +1,7 @@
 import { repertoire, percent, total, statsFor, recommended, mastered, rotation, curriculum, cleanCount, lessons, followUps } from './training.js'
 import { language, t, count } from './i18n.js'
-import { color, playing, describe, instruction, notation } from './chess-text.js'
+import { color, playing, describe, instruction, notation, drillLabel } from './chess-text.js'
+import { mistakes } from './drills.js'
 import { icon } from './icons.js'
 import { why } from './coaching.js'
 
@@ -37,6 +38,31 @@ function suggestion(profile,preference) {
     <strong>${info.variation}</strong><p>${reason}</p></div>
     <div class="focusActions"><button ${attrs} data-mode="learn" class="soft">${icon('book')}${t('learn')}</button>
     <button ${attrs} data-mode="recall" class="primary">${t('recall')} ${icon('arrow')}</button></div>
+  </section>`
+}
+
+function missedMoves(items,expanded) {
+  if (!items.length) return ''
+  const tests = items.reduce((sum,item)=>sum+item.tests,0)
+  const first = items.reduce((sum,item)=>sum+item.first,0)
+  const rows = items.slice(0,expanded?items.length:3).map(({line,ply,side,misses,tests,first},index)=>{
+    const turn = t('moveNumber',Math.floor(ply/2)+1)
+    const name = describe(line).name
+    const info = color(side)+' · '+turn+' · '+drillLabel(line)
+    return `<button data-drill="${index}" aria-label="${t('practiceMove')} · ${name} · ${info} · ${count(misses,'mistake')}">
+      <span class="pieceColor ${side}" aria-hidden="true"></span>
+      <span><strong>${name}</strong><small>${info}</small></span>
+      <span class="missCount">${count(misses,'mistake')}${tests?'<small>'+t('positionAccuracy',first,tests)+'</small>':''}</span>
+      ${icon('arrow')}</button>`
+  })
+  return `<section class="missed">
+    <div class="eyebrow">${icon('target')} ${t('drill')}</div>
+    <h2>${t('frequent')}</h2>
+    <p>${t('drillTip')}</p>
+    ${tests?'<strong class="drillScore">'+t('drillScore',first,tests)+'</strong>':''}
+    <div id="missedRows">${rows.join('')}</div>
+    ${items.length>3?`<button id="allMisses" aria-expanded="${expanded}" aria-controls="missedRows">
+      ${t(expanded?'fewerMistakes':'moreMistakes',items.length)}${icon('down')}</button>`:''}
   </section>`
 }
 
@@ -118,14 +144,17 @@ function details(line,profile,open) {
 }
 
 export function report(root,train) {
-  let profile, preference, renderedLanguage, order = 'course'
+  let profile, preference, renderedLanguage, order = 'course', items = [], expanded = false
   const open = new Set()
 
   function render(next,side) {
-    if (profile?.revision===next.revision && preference===side && renderedLanguage===language) return
+    // A cached summary from before One move may be refreshed at the same revision.
+    if (profile?.revision===next.revision && !!profile.drills===!!next.drills &&
+        preference===side && renderedLanguage===language) return
     renderedLanguage = language
     preference = side
     profile = next
+    items = mistakes(profile)
     const summary = [
       [profile.rating,t('elo')],
       [total(profile,'completed'),t('completed')],
@@ -155,8 +184,10 @@ export function report(root,train) {
         <p>${t('scoringElo')}</p>
         <p>${t('scoringMoves')}</p>
         <p>${t('scoringMastery')}</p>
+        <p>${t('drillScoring')}</p>
       </details>
       ${suggestion(profile,preference)}
+      ${missedMoves(items,expanded)}
       <div class="libraryTop"><h2>${t('library')}</h2>
       <select aria-label="${t('sort')}">${['course','recent','level','title'].map(value =>
         `<option value="${value}" ${order===value?'selected':''}>${t(value==='title'?'titleOrder':value)}</option>`).join('')}</select></div>
@@ -173,6 +204,14 @@ export function report(root,train) {
   root.onclick = event => {
     const target = event.target.closest('button')
     if (!target) return
+    if (target.id==='allMisses') {
+      expanded = !expanded
+      root.querySelector('.missed').outerHTML = missedMoves(items,expanded)
+      if (!expanded) root.querySelector('.missed').scrollIntoView({block:'nearest'})
+      root.querySelector('#allMisses').focus({preventScroll:true})
+      return
+    }
+    if (target.dataset.drill!==undefined) return train('drill',null,null,items[target.dataset.drill])
     const {line,pick,expand,mode,side} = target.dataset
     const selected = repertoire.find(l=>l.id===(line||pick||expand))
     if (expand) {
@@ -185,5 +224,5 @@ export function report(root,train) {
       content.innerHTML = show ? details(selected,profile,open) : ''
     } else train(mode||'recall',selected,side)
   }
-  return {render,reset(){profile=null;open.clear();order='course';root.replaceChildren()}}
+  return {render,reset(){profile=null;open.clear();order='course';items=[];expanded=false;root.replaceChildren()}}
 }
