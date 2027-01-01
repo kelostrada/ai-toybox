@@ -308,6 +308,10 @@ $('#notes').onclick = () => {
   $('#recap').showModal()
   $('#recap').scrollTop = 0
 }
+$('.brand').onclick = e=>{
+  e.preventDefault()
+  if (onProgress) view(false)
+}
 $('#trainNav').onclick = ()=>view(false)
 $('#statsNav').onclick = ()=>view(true)
 function showColor(value) {
