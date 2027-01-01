@@ -79,7 +79,10 @@ try {
   }
   await size(phone)
   const initial = await board()
+  // A native link or image drag onto the board can navigate away in WebKit.
+  assert.ok(await page.locator('.brand,.brand img').evaluateAll(nodes=>nodes.every(node=>!node.draggable)))
   await swipe(32,70,0,210)
+  assert.equal(await page.textContent('#title'),'Italian Game')
   await swipe(135,640,0,-180)
   await swipe(6,365,110,-115)
   await still()
