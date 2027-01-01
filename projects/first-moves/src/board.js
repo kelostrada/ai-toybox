@@ -32,18 +32,23 @@ export function board(el, play) {
       const p = chess.get(key)
       cell.classList.toggle('last', last?.from===key || last?.to===key)
       cell.classList.remove('hinted','target','wrong')
-      cell.innerHTML = p ? piece(p.color+p.type) : ''
+      const code = p ? p.color+p.type : ''
+      if (cell.dataset.piece !== code) {
+        cell.dataset.piece = code
+        cell.innerHTML = code ? piece(code) : ''
+      }
       cell.setAttribute('aria-label',key+(p?' '+color(p.color)+' '+roles[p.type]:''))
     }
   }
-  function animate(from,to,back=false) {
+  function animate(from,to,back=false,dragged=false) {
     if (reduced.matches) return
     const node = cells[back?from:to].firstElementChild
     const a = cells[from].getBoundingClientRect(), b = cells[to].getBoundingClientRect()
     const offset = 'translate('+(a.left-b.left)*(back?-1:1)+'px,'+(a.top-b.top)*(back?-1:1)+'px)'
     const start = { transform:'translate(0,0)',zIndex:5 }
     const end = { transform:offset,zIndex:5 }
-    return node?.animate(back ? [start,end,end,start] : [end,start],
+    const bounce = dragged ? [end,end,start] : [start,end,end,start]
+    return node?.animate(back ? bounce : [end,start],
       {duration:back?490:205,easing:'ease-in-out'})
   }
   function move(m,dragged=false) {
@@ -55,10 +60,10 @@ export function board(el, play) {
       animate((m.to[0]==='g'?'h':'a')+rank,(m.to[0]==='g'?'f':'d')+rank)
     }
   }
-  function reject(from,to) {
+  function reject(from,to,dragged) {
     unselect()
     cells[to].classList.add('wrong')
-    animate(from,to,true)
+    animate(from,to,true,dragged)
     const cell = cells[to]
     setTimeout(()=>cell.classList.remove('wrong'),590)
   }
@@ -79,12 +84,14 @@ export function board(el, play) {
   }
   function unselect() {
     cancelDrag()
+    if (selected) cells[selected].removeAttribute('aria-pressed')
     selected = null
     for (const c of Object.values(cells)) c.classList.remove('selected','legal','capture')
   }
   function select(key) {
     unselect()
     selected = key
+    cells[key].setAttribute('aria-pressed','true')
     cells[key].classList.add('selected')
     for (const m of chess.moves({square:key,verbose:true})) {
       cells[m.to].classList.add(m.captured?'capture':'legal')
@@ -102,6 +109,7 @@ export function board(el, play) {
   function cancelDrag() {
     if (!drag) return
     drag.node.removeAttribute('style')
+    drag.hover?.classList.remove('hover')
     drag = null
   }
   el.onpointerdown = e => {
@@ -121,6 +129,12 @@ export function board(el, play) {
     const dx = e.clientX-drag.x, dy = e.clientY-drag.y
     if (!drag.active && Math.hypot(dx,dy)<5) return
     drag.active = true
+    const hover = document.elementFromPoint(e.clientX,e.clientY)?.closest('.square')
+    if (hover!==drag.hover) {
+      drag.hover?.classList.remove('hover')
+      hover?.classList.add('hover')
+      drag.hover = hover
+    }
     drag.node.style.cssText = `z-index:9;transform:translate(${dx}px,${dy}px) scale(1.13);cursor:grabbing`
   }
   el.onpointerup = e => {

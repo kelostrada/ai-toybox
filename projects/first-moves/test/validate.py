@@ -9,6 +9,8 @@ for key, line in book.items():
     board = chess.Board()
     for i, ply in enumerate(line['plies']):
         assert set(ply['legal']) == {m.uci() for m in board.legal_moves}, (key, i)
+        own = {chess.square_name(sq) for sq, p in board.piece_map().items() if p.color == board.turn}
+        assert set(ply['own']) == own, (key, i)
         move = board.parse_san(ply['san'])
         assert move.uci() == ply['uci'] and board.san(move) == ply['san'], (key, i)
         board.push(move)

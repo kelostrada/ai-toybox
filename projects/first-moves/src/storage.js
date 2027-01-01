@@ -5,6 +5,8 @@ const memory = new Map()
 const namespace = 'first-moves:v1:'
 export const identity = namespace+'name'
 export const pref = namespace+'mode'
+export const colorPref = namespace+'side'
+export const autoPref = namespace+'auto'
 export function get(key) {
   try { return memory.get(key) ?? localStorage.getItem(key) } catch { return memory.get(key) }
 }
@@ -23,7 +25,11 @@ export function session(name, onChange) {
   const prefix = namespace+encodeURIComponent(name)+':'
   const cache = prefix+'profile'
   const outbox = prefix+'event:'
-  let profile = JSON.parse(get(cache) || 'null') || empty()
+  let profile = empty()
+  try {
+    const saved = JSON.parse(get(cache))
+    if (saved?.lines && Number.isInteger(saved.rating)) profile = saved
+  } catch { /* A damaged summary can be reloaded from the server. */ }
   let busy = false, retry, closed = false, failures = 0
 
   function pending() {
@@ -51,8 +57,10 @@ export function session(name, onChange) {
       const data = await response.json()
       if (typeof data.rating !== 'number' || !data.lines) throw Error('sync')
       for (const item of saved) set(item.key,null)
-      profile = data
-      set(cache,JSON.stringify(profile))
+      if (data.revision >= profile.revision) {
+        profile = data
+        set(cache,JSON.stringify(profile))
+      }
       failures = 0
       if (!closed) {
         onChange(profile,'saved')

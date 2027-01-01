@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { repertoire, pick, compatible, empty, color, instruction } from './training.js'
-import { session, get, set, identity, pref } from './storage.js'
+import { session, get, set, identity, pref, colorPref, autoPref } from './storage.js'
 import { symbols } from './pieces.js'
 import { icons, icon } from './icons.js'
 import { board } from './board.js'
@@ -14,6 +14,7 @@ const ui = board($('#board'), tryMove)
 let name, store, profile = empty(), recent = [], game, onProgress = false
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms))
 const modes = ['discover','learn','recall']
+let advanceTimer
 const progress = report($('#progress'), (mode,line,side)=>{
   view(false)
   start(mode,line,side)
@@ -27,6 +28,7 @@ function feedback(text, type='info') {
 }
 
 function showLogin() {
+  clearTimeout(advanceTimer)
   store?.close()
   store = game = null
   recent = []
@@ -81,10 +83,29 @@ function view(stats) {
   $('#statsNav').setAttribute('aria-current',stats?'page':'false')
   $('#trainNav').setAttribute('aria-current',stats?'false':'page')
   if (stats) {progress.render(profile); store.sync()}
+  if (game?.finished) autoAdvance(game)
   window.scrollTo(0,0)
 }
 
-function start(mode, line, side = Math.random()<.5?'w':'b') {
+function nextSide() {
+  const choice = get(colorPref)
+  return choice==='w' || choice==='b' ? choice : Math.random()<.5?'w':'b'
+}
+
+function autoAdvance(g, seconds=6) {
+  clearTimeout(advanceTimer)
+  if (g!==game || !g?.finished) return
+  const allowed = get(autoPref)==='yes' && !document.hidden && !onProgress && !$('dialog[open]')
+  if (allowed && !seconds) return start(g.mode)
+  $('#next').innerHTML = allowed ? 'Next line · '+seconds : 'Next line '+icon('arrow')
+  if (allowed) advanceTimer = setTimeout(()=>autoAdvance(g,seconds-1),1000)
+}
+
+function start(mode, line, side = nextSide()) {
+  clearTimeout(advanceTimer)
+  if (!line && game && !game.finished) {
+    recent = [(game.line||game.suggested).id,...recent].slice(0,3)
+  }
   const suggested = line || pick(repertoire,profile,side,recent)
   const g = game = {
     round:crypto.randomUUID().replaceAll('-',''), seq:0, mode, side, suggested,
@@ -104,7 +125,7 @@ function record(g,move) {
 }
 
 function options(g) {
-  return [...new Set(compatible(g.chess).map(line=>line.moves[g.ply]))]
+  return [...new Set([g.suggested,...compatible(g.chess)].map(line=>line.moves[g.ply]))]
 }
 function hint() {
   const g = game
@@ -131,6 +152,7 @@ function render(g) {
   $('#title').textContent = line?.name || (side==='w'?'Your first move':'Your first reply')
   $('#subtitle').textContent = !line ? 'Choose a starting move to find an opening.' : line.variation
   $('#notes').hidden = !line && ply===0
+  $('#notes').setAttribute('aria-label','Review moves')
   $('#notes span').textContent = ply && !finished ? g.chess.history().at(-1) : 'Moves'
   $('#meter').innerHTML = line ? Array.from({length},(_,i)=>`<span class="${i<done?'filled':''}"></span>`).join(''):''
   $('#history').innerHTML = g.chess.history().map((san,i)=>
@@ -166,6 +188,7 @@ async function tick(g) {
     recent = recent.slice(0,3)
   }
   render(g)
+  if (g.finished) autoAdvance(g)
   if (!g.busy) return
   await pause(500)
   if (game!==g) return
@@ -196,7 +219,7 @@ async function tryMove(from,to,dragged) {
   if (message) {
     g.busy = true
     ui.enable(false)
-    ui.reject(from,to)
+    ui.reject(from,to,dragged)
     feedback(message,'x')
     await pause(500)
     if (game!==g) return
@@ -249,10 +272,27 @@ $('#notes').onclick = () => {
 }
 $('#trainNav').onclick = ()=>view(false)
 $('#statsNav').onclick = ()=>view(true)
-$('#account').onclick = ()=>$('#menu').showModal()
+function showColor(value) {
+  for (const button of document.querySelectorAll('[data-color]')) {
+    button.setAttribute('aria-pressed',button.dataset.color===value)
+  }
+}
+$('#account').onclick = ()=>{
+  showColor(get(colorPref)||'random')
+  $('#auto').checked = get(autoPref)==='yes'
+  $('#menu').showModal()
+  autoAdvance(game)
+}
+$('#colors').onclick = e=>{
+  const choice = e.target.closest('[data-color]')?.dataset.color
+  if (choice) {set(colorPref,choice);showColor(choice)}
+}
+$('#auto').onchange = e=>set(autoPref,e.target.checked?'yes':'no')
+$('#done').onclick = ()=>$('#menu').close()
 $('#about').onclick = ()=>$('#help').showModal()
 for (const el of document.querySelectorAll('dialog')) {
   el.querySelector('.close').onclick = ()=>el.close()
+  el.onclose = ()=>autoAdvance(game)
 }
 $('#switch').onclick = ()=>{
   $('#menu').close()
@@ -261,6 +301,9 @@ $('#switch').onclick = ()=>{
 }
 $('#sync').onclick = ()=>store?.sync()
 window.addEventListener('online',()=>store?.sync())
-document.addEventListener('visibilitychange',()=>{if (!document.hidden) store?.sync()})
+document.addEventListener('visibilitychange',()=>{
+  if (!document.hidden) store?.sync()
+  autoAdvance(game)
+})
 if (get(identity)) login(get(identity))
 else showLogin()

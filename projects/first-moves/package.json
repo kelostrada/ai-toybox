@@ -1,1 +1,17 @@
-{"name":"first-moves","private":true,"type":"module","scripts":{"test":"node --test test/*.test.mjs","build":"node build.mjs"},"devDependencies":{"chess.js":"1.4.0","esbuild":"0.28.2","playwright":"1.66.1"}}
+{
+  "name": "first-moves",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:api": "node --test test/api.mjs",
+    "test:browser": "node test/smoke.mjs && node test/layout.mjs && node test/stability.mjs && node test/interactions.mjs && node test/retry.mjs",
+    "test:webkit": "BROWSER=webkit node test/stability.mjs && BROWSER=webkit node test/interactions.mjs"
+  },
+  "devDependencies": {
+    "chess.js": "1.4.0",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1"
+  }
+}

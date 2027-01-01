@@ -1,0 +1,74 @@
+# First Moves
+
+[Play in the AI Toybox](https://api.kelostrada.pl/ai/first-moves/)
+
+Practice 24 opening lines as either color. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
+
+- **Discover** lets you choose any supported start, including Black’s reply to the coach. Experimenting before the opening appears never costs points. Once a line is named, each move comes with a short strategic cue.
+- **Learn** shows the next move and explains it. Switch to Recall to replay the same line and side from memory.
+- **Recall** names the line upfront. A mistake flashes red and the piece returns. A hint shows both squares. Use the book button to review moves.
+- **Progress** suggests a line, shows first-try accuracy for each side, and lets you open any line for details. The player menu lets you choose a color or automatically advance after six seconds. Random colors and manual advancement are the defaults.
+
+## Run locally
+
+The [served directory](../../public/first-moves/) needs no build or Node runtime. It uses the gallery’s shared DM Sans font. For local practice use PHP 8.3 with PDO SQLite, and put the database outside the document root. From the repository root run
+
+```sh
+mkdir -p "$HOME/.local/share/first-moves"
+FIRST_MOVES_DB="$HOME/.local/share/first-moves/practice.sqlite" php -S 127.0.0.1:8000 -t public
+```
+
+Open [First Moves on localhost](http://127.0.0.1:8000/first-moves/). A static server can display the board but cannot acknowledge saves.
+
+## Practice and scoring
+
+The 12 starter lines enter rotation immediately. Three clean finishes add eight intermediate lines. Twelve add four advanced lines. Explicit first moves in Discover and direct library picks can reach harder lines earlier.
+
+Each line has separate White and Black records. Only the first attempt at a named position changes the accuracy denominator. A hint or mistake on that attempt is a miss. Corrections, repeated misses and extra hints are recorded without another rating change for the same position. Guided play and the free opening choice are unscored. A clean line earns a small bonus. The practice Elo starts at 300 and uses a difficulty-adjusted update per position. It estimates opening recall only and has no calibration against competitive ratings.
+
+Selection favors lower recent accuracy and overdue reviews. Each new decision contributes 22% of the updated strength. Two clean finishes and strength of at least 0.82 mark a side as mastered. When both groups are available, 10% of draws revisit mastered sides. The last line is excluded when another compatible line exists.
+
+## Data and releases
+
+The exact, case-sensitive name is the only credential. Anyone who knows it can read and add to that profile. Use a nickname. The browser remembers the name, preferences, a cached summary and pending attempts in local storage. The server indexes the profile by a digest of the name. There is no profile listing endpoint.
+
+[api.php](../../public/first-moves/api.php) accepts JSON POST requests with a name and up to 64 events. Omit events for a read. Each attempt has a random round identifier, sequence number, side, mode, opening, lead move, step and move. The server checks legal alternatives and the expected move against [book.json](../../public/first-moves/book.json). It stores the attempt and summary in one SQLite transaction. A repeated sequence number is ignored. The client queues attempts before sending them and retries on reconnect or reopening the same profile. Progress shows the last acknowledged summary. If browser storage is disabled, leave the page open until saves succeed.
+
+Air uses the persistent file `/var/www/first-moves-data/first-moves.sqlite` outside the served tree. The directory must exist and be writable by PHP. There is no public fallback. Keep all databases and backups out of Git. Deploy only the served directory, with the book and API before the bundle, and the HTML last. Keep IDs and move orders stable for existing records and older open tabs.
+
+## Edit and test
+
+Use Node 22 or newer in this folder. [src/lines.js](src/lines.js) holds the lines in standard algebraic notation. [src/coaching.js](src/coaching.js) contains the memory cues. [build.mjs](build.mjs) validates the lines with chess.js, writes the server book and browser bundle, and stamps script and style links. Edit HTML, CSS and PHP directly in the served directory.
+
+```sh
+npm ci
+npm run build
+npm test
+python3 -m venv .venv
+.venv/bin/python -m pip install -r test/requirements.txt
+.venv/bin/python test/validate.py
+```
+
+The Python check independently replays all 204 half-moves, checks SAN and coordinates, and compares legal move sets and piece ownership at every position.
+
+Integration tests create synthetic profiles on loopback port 18731. Use an isolated test server. One option from the repository root is
+
+```sh
+docker run --rm -p 127.0.0.1:18731:8000 -v "$PWD/public:/app:ro" \
+  -e FIRST_MOVES_DB=/tmp/test.sqlite php:8.3-cli-alpine php -S 0.0.0.0:8000 -t /app
+```
+
+In this folder, with Chrome installed, run
+
+```sh
+npm run test:api
+npm run test:browser
+npx playwright install webkit
+npm run test:webkit
+```
+
+The browser tests cover tap, drag, keyboard, castling, hints, named and free starts, walkthroughs, switching players, interrupted saves and frame-by-frame board stability in portrait and landscape. Use `SHOTS=1` for screenshots under `/tmp`.
+
+## Credits
+
+The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). DM Sans is served by the gallery under the [SIL Open Font License](../../public/toybox/dm-sans-OFL.txt).

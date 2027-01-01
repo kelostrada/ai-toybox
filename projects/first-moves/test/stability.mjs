@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 const engine = process.env.BROWSER==='webkit' ? webkit : chromium
 const browser = await engine.launch(engine===chromium ? {channel:'chrome'} : {})
 const revision = process.env.REVISION
-const sizes = [{width:390,height:844},{width:375,height:667},{width:430,height:932}]
+const sizes = [{width:568,height:320},{width:1280,height:800},{width:1024,height:768},{width:844,height:390},{width:390,height:844},{width:375,height:667},{width:430,height:932}]
 try {
   await Promise.all(sizes.map(async viewport=>{
     const page = await browser.newPage({isMobile:true,hasTouch:true,viewport,deviceScaleFactor:2})
@@ -38,6 +38,10 @@ try {
     const frames = await page.evaluate(()=>window.framesSeen)
     console.log(engine.name(),revision||'local',viewport,frames)
     await page.close()
-    if (!revision) assert.equal(frames.length,1)
+    if (!revision) {
+      assert.equal(frames.length,1)
+      const [x,y,w,h]=JSON.parse(frames[0])
+      assert.ok(x>=0 && y>=0 && x+w<=viewport.width && y+h<=viewport.height)
+    }
   }))
 } finally { await browser.close() }

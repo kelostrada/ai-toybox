@@ -7,8 +7,8 @@
   <title>First Moves · Chess openings</title>
   <meta name="description" content="Learn chess openings by playing both sides. Discover a line, recall it from memory and practice the moves you miss.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=91f14e5fad">
-  <script type="module" src="trainer.js?v=b3a48eb084"></script>
+  <link rel="stylesheet" href="style.css?v=0a19aa5349">
+  <script type="module" src="trainer.js?v=65cd171af5"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="symbols"></defs></svg>
@@ -37,7 +37,7 @@
         <label for="name">Your name</label>
         <input id="name" required maxlength="32" autocomplete="off" placeholder="Enter a name to play" autocapitalize="words" spellcheck="false">
         <button class="primary">Start training <i data-icon="arrow"></i></button>
-        <small><i data-icon="info"></i>We’ll remember you here. Anyone using the same name can see and update your progress.</small>
+        <small><i data-icon="info"></i>We’ll remember you here. Anyone using the exact same name can see and update your progress.</small>
       </form>
       <section id="trainer" hidden>
         <div class="modes">
@@ -63,29 +63,41 @@
       </section>
     </section>
     <section id="progress" hidden aria-label="Your progress"></section>
-    <button id="sync" hidden></button>
   </main>
+  <button id="sync" hidden></button>
   <footer>
     <a href="../"><i data-icon="grid"></i>AI Toybox</a>
     <button id="about"><i data-icon="info"></i>How to play</button>
   </footer>
-  <dialog id="menu">
+  <dialog id="menu" aria-labelledby="menuTitle">
     <button class="close" aria-label="Close"><i data-icon="x"></i></button>
-    <h2>Player</h2>
+    <h2 id="menuTitle">Practice settings</h2>
     <p id="player"></p>
-    <button id="switch" class="soft">Switch player</button>
+    <fieldset>
+      <legend>Play as</legend>
+      <div class="modes" id="colors">
+        <button data-color="random" aria-pressed="true">Random</button>
+        <button data-color="w" aria-pressed="false">White</button>
+        <button data-color="b" aria-pressed="false">Black</button>
+      </div>
+      <small>Applies to the next suggested line.</small>
+    </fieldset>
+    <label for="auto"><span>Auto-advance<small>Start the next line after six seconds.</small></span><input id="auto" type="checkbox"></label>
+    <div class="actions"><button id="switch" class="soft">Switch player</button><button id="done" class="primary">Done</button></div>
   </dialog>
   <dialog id="recap" aria-labelledby="recapTitle">
     <button class="close" aria-label="Close"><i data-icon="x"></i></button>
     <div id="recapBody"></div>
   </dialog>
-  <dialog id="help">
+  <dialog id="help" aria-labelledby="helpTitle">
     <button class="close" aria-label="Close"><i data-icon="x"></i></button>
-    <h2>How to play</h2>
+    <h2 id="helpTitle">How to play</h2>
     <p><b>Discover</b> a line with your first move. Try any legal start. The coach picks a matching opening, names it and plays the other side.</p>
     <p><b>Learn</b> shows each move and explains why. Follow the highlights, then try the same side in Recall. Learn never changes your rating.</p>
     <p><b>Recall</b> gives you the opening first. Try to play the line from memory. You might play White or Black.</p>
     <p>Tap a piece and a marked square, or drag and drop. To castle, move your king two squares toward the rook. A red flash means try again. A legal move can belong to a different opening.</p>
+    <p>For keyboard play, tab to the board, move with the arrow keys and press Enter to select a piece or square. Escape cancels a selection.</p>
+    <p>Open your player menu to pick a color or turn on automatic next lines. Tap the book next to the opening to review the moves.</p>
     <p>A clean finish means no hints or mistakes after the line is named. First tries count toward your practice Elo. It starts at 300 and measures opening recall only.</p>
     <small>Original First Moves pieces · Rules by <a href="chess-LICENSE.txt">chess.js</a></small>
   </dialog>
