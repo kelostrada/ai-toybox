@@ -16,7 +16,7 @@ const goals = {
   'scotch-pin':['Bishop pin','Związanie gońcem'],
   scandi:['Queen retreat','Odwrót hetmana'],
   caro:['Space in the center','Przestrzeń w centrum'],
-  nimzo:['Classical setup','Ustawienie klasyczne']
+  nimzo:['Classical setup']
 }
 export function drillLabel(line) {
   return goals[line.id]?.[language==='pl'?1:0] || describe(line).variation

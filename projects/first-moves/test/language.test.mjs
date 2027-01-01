@@ -51,6 +51,26 @@ test('localize piece names and notation without changing squares, disambiguation
   assert.equal(squareLabel('e2',{type:'p',color:'w'}),'e2 biały pion')
   assert.equal(squareLabel('a8',{type:'r',color:'b'}),'a8 czarna wieża')
   assert.equal(squareLabel('g1',{type:'n',color:'w'}),'g1 biały skoczek')
+  assert.equal(squareLabel('d8',{type:'q',color:'b'}),'d8 czarny hetman')
+  assert.equal(squareLabel('f1',{type:'b',color:'w'}),'f1 biały goniec')
+  assert.equal(squareLabel('e8',{type:'k',color:'b'}),'e8 czarny król')
+})
+
+test('Polish gambit names and numbered moves match the taught side and position',()=>{
+  setLanguage('pl')
+  const lesson = id => describe(repertoire.find(line=>line.id===id))
+  assert.equal(lesson('queens').name,'Gambit hetmański')
+  assert.equal(lesson('accepted').name,'Gambit hetmański')
+  assert.equal(lesson('kings').name,'Gambit królewski')
+  assert.equal(lesson('london-queen').variation,'Wariant z 5…Hb6')
+  for (const line of repertoire) {
+    const {variation,idea} = describe(line)
+    const text = [variation,idea,...line.plies.map((_,ply)=>why(line,ply))].join(' ')
+    for (const [label,number,separator,san] of text.matchAll(/(\d+)([.…])([a-zA-Z0-9+#-]+)/g)) {
+      const ply = (Number(number)-1)*2 + Number(separator==='…')
+      assert.equal(san,notation(line.moves[ply]),line.id+' '+label)
+    }
+  }
 })
 
 test('each opening, branch and coached move is available in both languages and keeps its canonical moves',()=>{

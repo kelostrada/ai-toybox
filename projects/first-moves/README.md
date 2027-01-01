@@ -6,6 +6,8 @@ Practice 49 lines as either color. The library groups 22 starting lines with 27 
 
 Choose **English** or **Polski** on the welcome screen or in the player menu. First Moves starts in Polish when the browser language is Polish and in English otherwise. Your choice is saved on this device for all players. You can change languages during a lesson without losing a selection, hint, move history or score. Polish notation uses K, H, W, G and S for king, queen, rook, bishop and knight. The engine, opening IDs and saved attempts keep the same format in both languages.
 
+The [Polish terminology guide](NAZEWNICTWO.md) lists all 49 lessons, distinguishes opening names from teaching descriptions and identifies the last position in each lesson matched to the Lichess opening database.
+
 - **Discover** lets you choose any supported start, including Black’s reply to the coach. Experimenting before the opening appears never costs points. Once a line is named, each move comes with a short strategic cue.
 - **Learn** shows the next move and explains it. Switch to Recall to replay the same line and side from memory.
 - **Recall** names the line upfront. A mistake flashes red and the piece returns. A hint shows both squares. Use the book button to review moves.
