@@ -1,10 +1,11 @@
 import { Chess } from 'chess.js'
-import { repertoire, pick, compatible, empty, statsFor, total, percent, color, instruction, mastered, unlocked } from './training.js'
+import { repertoire, pick, compatible, empty, color, instruction } from './training.js'
 import { session, get, set, identity, pref } from './storage.js'
 import { symbols } from './pieces.js'
 import { icons, icon } from './icons.js'
 import { board } from './board.js'
 import { why } from './coaching.js'
+import { report } from './progress.js'
 
 const $ = selector => document.querySelector(selector)
 icons()
@@ -13,6 +14,10 @@ const ui = board($('#board'), tryMove)
 let name, store, profile = empty(), recent = [], game, onProgress = false
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms))
 const modes = ['discover','learn','recall']
+const progress = report($('#progress'), (mode,line,side)=>{
+  view(false)
+  start(mode,line,side)
+})
 
 function feedback(text, type='info') {
   const box = $('#feedback')
@@ -25,6 +30,7 @@ function showLogin() {
   store?.close()
   store = game = null
   recent = []
+  progress.reset()
   onProgress = false
   profile = empty()
   $('#practice').classList.add('welcome')
@@ -52,10 +58,12 @@ async function login(value) {
       $('#sync').textContent = status==='volatile'
         ? 'Save pending. Keep this page open · Retry' : 'Offline · Saved on this device · Retry'
     }
-    if (onProgress) progress()
+    if (onProgress) progress.render(profile)
   })
   // Wait for this player's history on a new device. Fall back to the cache on a slow link.
   await Promise.race([store.sync(),pause(2500)])
+  recent = [...new Set(Object.entries(profile.lines).sort(([,a],[,b])=>b.last-a.last)
+    .map(([key])=>key.split('.')[0]))].slice(0,3)
   submit.disabled = false
   submit.innerHTML = 'Start training '+icon('arrow')
   $('#practice').classList.remove('welcome')
@@ -72,7 +80,7 @@ function view(stats) {
   $('#progress').hidden = !stats
   $('#statsNav').setAttribute('aria-current',stats?'page':'false')
   $('#trainNav').setAttribute('aria-current',stats?'false':'page')
-  if (stats) {progress(); store.sync()}
+  if (stats) {progress.render(profile); store.sync()}
   window.scrollTo(0,0)
 }
 
@@ -204,34 +212,6 @@ async function tryMove(from,to,dragged) {
   tick(g)
 }
 
-function progress() {
-  const summary = [
-    [profile.rating,'Practice Elo'],
-    [total(profile,'completed'),'Completed'],
-    [percent(total(profile,'first'),total(profile,'tests')),'First try'],
-    [total(profile,'clean'),'Clean lines']
-  ]
-  const rows = repertoire.map(line=>{
-    const button = side => {
-      const s = statsFor(profile,line,side)
-      const score = s?.tests ? percent(s.first,s.tests) : 'Try'
-      return `<button data-line="${line.id}" data-side="${side}" aria-label="Practice ${line.name} as ${color(side)}">
-        ${mastered(s)?icon('star'):''}${score}${icon('arrow')}</button>`
-    }
-    return `<div class="row"><div><strong>${line.name}</strong><small>${line.variation}</small></div>${button('w')}${button('b')}</div>`
-  })
-  $('#progress').innerHTML = `<div class="eyebrow">Practice report</div><h1>Your progress</h1>
-    <div class="summary">${summary.map(([n,title])=>'<div><b>'+n+'</b>'+title+'</div>').join('')}</div>
-    <p>Practice Elo estimates opening recall only. Your first try counts once per position. Free choices don’t affect accuracy.</p>
-    <h2>Opening library</h2><p>First-try accuracy by side. Pick a side to practice any opening.</p>
-    <div class="library"><div class="row"><b>Opening</b><b>White</b><b>Black</b></div>${rows.join('')}</div>`
-}
-$('#progress').onclick = e => {
-  const target = e.target.closest('[data-line]')
-  if (!target) return
-  view(false)
-  start('recall',repertoire.find(l=>l.id===target.dataset.line),target.dataset.side)
-}
 $('#welcome').onsubmit = e => {
   e.preventDefault()
   if ($('#welcome button').disabled) return

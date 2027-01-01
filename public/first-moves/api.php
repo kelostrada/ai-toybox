@@ -38,7 +38,7 @@ function database(): PDO {
 }
 
 function updateSkill(array &$profile, string $key, int $step, string $outcome,
-                     bool $first, bool $clean, bool $finished, int $level, bool $guided): void {
+                     bool $first, bool $clean, bool $finished, int $level, bool $guided, string $move): void {
     $stats = &$profile['lines'][$key];
     $stats ??= ['completed'=>0, 'clean'=>0, 'correct'=>0, 'mistakes'=>0, 'hints'=>0,
         'tests'=>0, 'first'=>0, 'strength'=>0.45, 'spots'=>[]];
@@ -46,15 +46,21 @@ function updateSkill(array &$profile, string $key, int $step, string $outcome,
     $stats['learned'] ??= 0;
     $stats['guided'] ??= 0;
     $stats['guidedErrors'] ??= 0;
+    if ($outcome !== 'choice') {
+        $spot = &$stats['spots']['m'.$step];
+        $spot ??= ['tests'=>0, 'first'=>0, 'mistakes'=>0, 'hints'=>0];
+        if ($outcome === 'wrong') $spot['lastMiss'] = $move;
+    }
     if ($guided) {
         // A walkthrough teaches a line. It cannot confer mastery or lower practice Elo.
         if ($outcome === 'right') $stats['guided']++;
-        else $stats['guidedErrors']++;
+        else {
+            $stats['guidedErrors']++;
+            $spot['guidedErrors'] = ($spot['guidedErrors'] ?? 0) + 1;
+        }
     } elseif ($outcome === 'choice') {
         $profile['choices']++;
     } else {
-        $spot = &$stats['spots']['m'.$step];
-        $spot ??= ['tests'=>0, 'first'=>0, 'mistakes'=>0, 'hints'=>0];
         if ($first) {
             // Only the first interaction with a position affects skill. Retries are free.
             $hit = (int)($outcome === 'right');
@@ -141,7 +147,7 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     if ($id !== '') {
         $finished = $outcome === 'right' && $step + 1 === intdiv(count($line['plies']), 2);
         updateSkill($profile, $id.'.'.$side, $step, $outcome, !$prev || $prev['step'] !== $step,
-            $clean, $finished, $line['level'], $mode === 'learn');
+            $clean, $finished, $line['level'], $mode === 'learn', $move);
     }
     $add = $db->prepare('INSERT INTO attempts
         (player,round,seq,line,side,mode,lead,step,move,expected,outcome,clean,played)

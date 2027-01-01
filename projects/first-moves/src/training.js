@@ -16,18 +16,41 @@ export const statsFor = (profile,line,side) => profile.lines[line.id+'.'+side]
 export const mastered = s => s && s.clean >= 2 && s.strength >= .82
 export const unlocked = p => total(p, 'clean') >= 12 ? 3 : total(p, 'clean') >= 3 ? 2 : 1
 
+export function priority(stats, now = Date.now()/1000) {
+  if (!stats?.tests) return 1
+  const age = Math.max(0, now - stats.last)/86400
+  const due = Math.min(.8, age/10)
+  return (mastered(stats) ? .08 : .25 + 4*(1-stats.strength)**2) + due
+}
+
 export function pick(pool, profile, side, recent = [], random = Math.random) {
-  const unlockedPool = pool.filter(line => line.level <= unlocked(profile))
-  const options = unlockedPool.length ? unlockedPool : pool
+  const level = unlocked(profile)
+  const unlockedPool = pool.filter(line => line.level <= level)
+  // An explicit choice in Discover may only have advanced continuations.
+  const eligible = unlockedPool.length ? unlockedPool : pool
+  const mixed = eligible.filter(line => line.id !== recent[0])
+  const candidates = mixed.length ? mixed : eligible
+  const reviews = candidates.filter(line => mastered(statsFor(profile,line,side)))
+  const practice = candidates.filter(line => !reviews.includes(line))
+  const options = reviews.length && (!practice.length || random() < .10) ? reviews : practice
   const weights = options.map(line => {
-    const s = statsFor(profile, line, side)
-    const days = s ? Math.max(0, Date.now()/1000-s.last)/86400 : 0
-    const weight = !s ? 1 : mastered(s) ? .09 : .25 + 4*(1-s.strength)**2
-    const again = recent.indexOf(line.id)
-    return (weight + Math.min(.65, days/10)) * (again === 0 ? .08 : again > 0 ? .5 : 1)
+    const weight = priority(statsFor(profile, line, side))
+    return weight * (recent.includes(line.id) ? .4 : 1)
   })
   let ticket = random() * weights.reduce((sum,n) => sum+n, 0)
   return options.find((line,i) => (ticket -= weights[i]) <= 0) || options.at(-1)
+}
+
+export function recommended(profile) {
+  const options = repertoire.flatMap(line => ['w','b'].map(side => ({
+    line,side,stats:statsFor(profile,line,side)
+  })))
+  const known = options.filter(({stats}) => stats?.tests && !mastered(stats) && stats.first < stats.tests)
+  const weak = known.sort((a,b) => priority(b.stats)-priority(a.stats))[0]
+  if (weak && (weak.stats.strength < .8 || priority(weak.stats) > 1)) return weak
+  const next = options.filter(({line,stats}) => line.level <= unlocked(profile) && !stats?.tests)
+  return next.find(({stats})=>stats?.learned) || next[0] || weak ||
+    options.sort((a,b) => priority(b.stats)-priority(a.stats))[0]
 }
 
 export function compatible(chess) {
