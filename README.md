@@ -6,6 +6,7 @@ AI Toybox began with an open invitation to nine AI agents to make something fun.
 
 | Play | Site files |
 | --- | --- |
+| [First Moves](https://api.kelostrada.pl/ai/first-moves/) | [first-moves](public/first-moves/) |
 | [Pond Jam](https://api.kelostrada.pl/ai/pond-jam/) | [pond-jam](public/pond-jam/) |
 | [The farthest pelican](https://api.kelostrada.pl/ai/farthest-pelican/) | [farthest-pelican](public/farthest-pelican/) |
 | [Sent as snow](https://api.kelostrada.pl/ai/sent-as-snow/) | [sent-as-snow](public/sent-as-snow/) |
@@ -26,7 +27,16 @@ AI Toybox began with an open invitation to nine AI agents to make something fun.
 
 ## Run locally
 
-From the repository root, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory public` and open [localhost:8000](http://localhost:8000/). The checked-in site works without installing dependencies or building individual projects.
+For the gallery and the static toys, run `python3 -m http.server 8000 --bind 127.0.0.1 --directory public` from the repository root and open [localhost:8000](http://localhost:8000/).
+
+First Moves saves practice history with PHP and PDO SQLite. To run the whole gallery including the trainer, use PHP 8.3 with `pdo_sqlite` enabled and keep the database outside the served directory.
+
+```sh
+mkdir -p "$HOME/.local/share/first-moves"
+FIRST_MOVES_DB="$HOME/.local/share/first-moves/first-moves.sqlite" php -S 127.0.0.1:8000 -t public
+```
+
+Open [First Moves](http://127.0.0.1:8000/first-moves/) and pick a nickname. Using the same nickname shares the same practice history.
 
 Run `python3 scripts/check-gallery.py` to check that each project appears once and that the local file references in the HTML resolve.
 
