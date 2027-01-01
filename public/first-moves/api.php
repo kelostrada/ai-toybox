@@ -38,12 +38,19 @@ function database(): PDO {
 }
 
 function updateSkill(array &$profile, string $key, int $step, string $outcome,
-                     bool $first, bool $clean, bool $finished, int $level): void {
+                     bool $first, bool $clean, bool $finished, int $level, bool $guided): void {
     $stats = &$profile['lines'][$key];
     $stats ??= ['completed'=>0, 'clean'=>0, 'correct'=>0, 'mistakes'=>0, 'hints'=>0,
         'tests'=>0, 'first'=>0, 'strength'=>0.45, 'spots'=>[]];
     $stats['last'] = time();
-    if ($outcome === 'choice') {
+    $stats['learned'] ??= 0;
+    $stats['guided'] ??= 0;
+    $stats['guidedErrors'] ??= 0;
+    if ($guided) {
+        // A walkthrough teaches a line. It cannot confer mastery or lower practice Elo.
+        if ($outcome === 'right') $stats['guided']++;
+        else $stats['guidedErrors']++;
+    } elseif ($outcome === 'choice') {
         $profile['choices']++;
     } else {
         $spot = &$stats['spots']['m'.$step];
@@ -68,9 +75,23 @@ function updateSkill(array &$profile, string $key, int $step, string $outcome,
     if ($outcome === 'right' || $outcome === 'choice') $stats['correct']++;
     if ($finished) {
         $stats['completed']++;
-        $stats['clean'] += (int)$clean;
-        if ($clean) $profile['rating'] = min(2200, $profile['rating'] + 3);
+        $stats['learned'] += (int)$guided;
+        if ($clean && !$guided) {
+            $stats['clean']++;
+            $profile['rating'] = min(2200, $profile['rating'] + 3);
+        }
     }
+}
+
+function validAttempt(array $position, string $move): bool {
+    if (str_starts_with($move, 'illegal:')) {
+        $uci = substr($move, 8);
+        return preg_match('/^[a-h][1-8][a-h][1-8]$/D', $uci)
+            && in_array(substr($uci, 0, 2), $position['own'], true)
+            && !in_array(substr($uci, 2), $position['own'], true)
+            && !in_array($uci, $position['legal'], true);
+    }
+    return $move === 'hint' || in_array($move, $position['legal'], true);
 }
 
 function record(PDO $db, string $player, array $book, array &$profile, array $event): void {
@@ -81,7 +102,8 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     $seq = $event['seq'] ?? null;
     $step = $event['step'] ?? null;
     checkInput((bool)preg_match('/^[a-f0-9]{32}$/D', $round) && is_int($seq) && $seq >= 0);
-    checkInput(in_array($mode, ['discover','recall'], true) && in_array($side, ['w','b'], true));
+    checkInput(in_array($mode, ['discover','recall','learn'], true) && in_array($side, ['w','b'], true));
+    checkInput($mode !== 'learn' || $move !== 'hint');
     checkInput(is_int($step) && $step >= 0 && ($side === 'w' ? $lead === '' : strlen($lead) === 4));
     $last = $db->prepare('SELECT * FROM attempts WHERE player=? AND round=? ORDER BY seq DESC LIMIT 1');
     $last->execute([$player, $round]);
@@ -100,7 +122,7 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
         $legal = false;
         foreach ($book as $line) {
             if ($lead !== '' && $lead !== $line['plies'][0]['uci']) continue;
-            $legal = $move === 'hint' || in_array($move, $line['plies'][$ply]['legal'], true);
+            $legal = validAttempt($line['plies'][$ply], $move);
             break;
         }
         checkInput($legal);
@@ -111,7 +133,7 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
         checkInput(isset($line['plies'][$ply]) && ($lead === '' || $lead === $line['plies'][0]['uci']));
         $target = $line['plies'][$ply];
         $expected = $target['uci'];
-        checkInput($move === 'hint' || in_array($move, $target['legal'], true));
+        checkInput(validAttempt($target, $move));
         checkInput(!$free || $move === $expected);
         $outcome = $free ? 'choice' : ($move === 'hint' ? 'hint' : ($move === $expected ? 'right' : 'wrong'));
     }
@@ -119,7 +141,7 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     if ($id !== '') {
         $finished = $outcome === 'right' && $step + 1 === intdiv(count($line['plies']), 2);
         updateSkill($profile, $id.'.'.$side, $step, $outcome, !$prev || $prev['step'] !== $step,
-            $clean, $finished, $line['level']);
+            $clean, $finished, $line['level'], $mode === 'learn');
     }
     $add = $db->prepare('INSERT INTO attempts
         (player,round,seq,line,side,mode,lead,step,move,expected,outcome,clean,played)

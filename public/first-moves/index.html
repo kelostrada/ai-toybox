@@ -7,8 +7,8 @@
   <title>First Moves · Chess openings</title>
   <meta name="description" content="Learn chess openings by playing both sides. Discover a line, recall it from memory and practice the moves you miss.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=5426bcaf00">
-  <script type="module" src="trainer.js?v=cf2a8fcf27"></script>
+  <link rel="stylesheet" href="style.css?v=d1d7739b43">
+  <script type="module" src="trainer.js?v=2c441aaa52"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="symbols"></defs></svg>
@@ -28,7 +28,7 @@
       <div class="stage">
         <div class="player opponent" hidden><span class="avatar"><i data-icon="bot"></i></span><strong>Coach</strong><span class="side"></span><span class="turn"></span></div>
         <div id="board" aria-label="Chessboard" role="group"></div>
-        <div class="player self" hidden><span class="avatar"></span><strong>You</strong><span class="side"></span><span class="turn"></span></div>
+        <div class="player self" hidden><span class="avatar"></span><strong>You</strong><span class="side"></span><span id="rating"></span><span class="turn"></span></div>
       </div>
       <form id="welcome">
         <div class="eyebrow"><span class="rule"></span> Chess opening trainer</div>
@@ -42,10 +42,14 @@
       <section id="trainer" hidden>
         <div class="modes">
           <button id="discover" aria-pressed="true"><i data-icon="compass"></i>Discover</button>
-          <button id="recall" aria-pressed="false"><i data-icon="book"></i>Recall</button>
+          <button id="learn" aria-pressed="false"><i data-icon="book"></i>Learn</button>
+          <button id="recall" aria-pressed="false"><i data-icon="repeat"></i>Recall</button>
         </div>
         <div class="lesson">
-          <div class="eyebrow" id="status"></div>
+          <div class="lessonTop">
+            <div class="eyebrow" id="status"></div>
+            <button id="notes" aria-haspopup="dialog"><i data-icon="book"></i><span>Moves</span></button>
+          </div>
           <h1 id="title"></h1>
           <p id="subtitle"></p>
           <div id="meter" aria-hidden="true"></div>
@@ -71,10 +75,15 @@
     <p id="player"></p>
     <button id="switch" class="soft">Switch player</button>
   </dialog>
+  <dialog id="recap" aria-labelledby="recapTitle">
+    <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+    <div id="recapBody"></div>
+  </dialog>
   <dialog id="help">
     <button class="close" aria-label="Close"><i data-icon="x"></i></button>
     <h2>How to play</h2>
     <p><b>Discover</b> a line with your first move. Try any legal start. The coach picks a matching opening, names it and plays the other side.</p>
+    <p><b>Learn</b> shows each move and explains why. Follow the highlights, then try the same side in Recall. Learn never changes your rating.</p>
     <p><b>Recall</b> gives you the opening first. Try to play the line from memory. You might play White or Black.</p>
     <p>Tap a piece and a marked square, or drag and drop. To castle, move your king two squares toward the rook. A red flash means try again. A legal move can belong to a different opening.</p>
     <p>A clean finish means no hints or mistakes after the line is named. First tries count toward your practice Elo. It starts at 300 and measures opening recall only.</p>

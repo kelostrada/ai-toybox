@@ -10,10 +10,11 @@ for (const { id, level, moves } of lines) {
   if (book[id] || moves.length % 2 !== 0) throw Error(id)
   const chess = new Chess()
   const plies = moves.map(san => {
+    const own = chess.board().flat().filter(p => p?.color === chess.turn()).map(p => p.square)
     const legal = chess.moves({ verbose: true }).map(m => m.lan)
     const move = chess.move(san, { strict: true })
     if (san !== move.san) throw Error(id + ' ' + san)
-    return { san, uci: move.lan, legal }
+    return { san, uci: move.lan, legal, own }
   })
   book[id] = { level, plies }
 }

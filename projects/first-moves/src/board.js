@@ -27,6 +27,7 @@ export function board(el, play) {
     draw()
   }
   function draw(last) {
+    el.querySelector('.guide')?.remove()
     for (const [key,cell] of Object.entries(cells)) {
       const p = chess.get(key)
       cell.classList.toggle('last', last?.from===key || last?.to===key)
@@ -62,8 +63,19 @@ export function board(el, play) {
     setTimeout(()=>cell.classList.remove('wrong'),590)
   }
   function hint(m) {
+    el.querySelector('.guide')?.remove()
     cells[m.from].classList.add('hinted')
     cells[m.to].classList.add('target')
+    const position = sq => {
+      const i = Object.keys(cells).indexOf(sq)
+      return [(i%8)*10+5,Math.floor(i/8)*10+5]
+    }
+    const [x,y] = position(m.from), [endX,endY] = position(m.to)
+    const length = Math.hypot(endX-x,endY-y)
+    const angle = Math.atan2(endY-y,endX-x)*180/Math.PI
+    el.insertAdjacentHTML('beforeend', `<svg class="guide" aria-hidden="true" viewBox="0 0 80 80">
+      <path transform="translate(${x} ${y}) rotate(${angle})" d="M3 0H${length-1}m-2 -2 2 2-2 2"/>
+    </svg>`)
   }
   function unselect() {
     cancelDrag()
@@ -129,7 +141,7 @@ export function board(el, play) {
     const d = {ArrowUp:-8,ArrowDown:8,ArrowLeft:-1,ArrowRight:1}[e.key]
     if (!d) return
     e.preventDefault()
-    const next = el.children[[...el.children].indexOf(e.target)+d]
+    const next = Object.values(cells)[Object.values(cells).indexOf(e.target)+d]
     if (next) {e.target.tabIndex=-1;next.tabIndex=0;next.focus()}
   }
   return {setup,move,reject,hint,enable(value){enabled=value;el.classList.toggle('interactive',value)}}

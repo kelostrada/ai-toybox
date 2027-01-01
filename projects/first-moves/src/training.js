@@ -10,7 +10,7 @@ export const repertoire = lines.map(line => {
 })
 
 export const empty = () => ({lines:{}, rating:300, revision:0})
-export const total = (profile, field) => Object.values(profile.lines).reduce((sum,s) => sum+s[field],0)
+export const total = (profile, field) => Object.values(profile.lines).reduce((sum,s) => sum+(s[field] || 0),0)
 export const percent = (hits, tests) => tests ? Math.round(100*hits/tests)+'%' : '—'
 export const statsFor = (profile,line,side) => profile.lines[line.id+'.'+side]
 export const mastered = s => s && s.clean >= 2 && s.strength >= .82
@@ -37,6 +37,8 @@ export function compatible(chess) {
 
 export const roles = {p:'pawn', n:'knight', b:'bishop', k:'king', q:'queen', r:'rook'}
 export const color = side => side === 'w' ? 'White' : 'Black'
-export const instruction = move => move.san.startsWith('O-O')
-  ? 'Castle by moving your king from '+move.from+' to '+move.to+'. The rook follows.'
-  : (move.san.includes('x')?'Capture with':'Move')+' the '+roles[move.piece]+' from '+move.from+' to '+move.to+'.'
+export const instruction = move => {
+  const role = roles[move.piece]
+  const label = move.san.startsWith('O-O') ? 'Castle · King' : role[0].toUpperCase()+role.slice(1)
+  return label+' '+move.from+' → '+move.to
+}
