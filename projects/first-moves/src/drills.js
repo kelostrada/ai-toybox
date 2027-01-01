@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { repertoire, opening } from './training.js'
+import { byId, opening } from './training.js'
 
 // A short line and its extensions can ask the exact same question. Count
 // those misses together, but keep different answers at a fork separate.
@@ -7,10 +7,10 @@ export function mistakes(profile) {
   const groups = new Map()
   for (const [id,stats] of Object.entries(profile.drills || {})) {
     const [lineId,side,step] = id.split('.')
-    const line = repertoire.find(l=>l.id===lineId)
+    const line = byId.get(lineId)
     const ply = Number(step)*2+Number(side==='b')
     if (!line?.plies[ply]) continue
-    const key = opening(line).id+' '+line.moves.slice(0,ply+1).join(' ')
+    const key = (line.family||opening(line).id)+' '+line.moves.slice(0,ply+1).join(' ')
     const item = groups.get(key) || {key,side,ply,errors:{},misses:0,tests:0,first:0}
     // Play the variation the player most recently missed, in its original color.
     if (!item.line || stats.lastMiss > item.lastMiss) {

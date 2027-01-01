@@ -1,7 +1,7 @@
 import { language, t } from './i18n.js'
 import { polishLine } from './openings.pl.js'
 
-export const describe = line => language==='pl' ? polishLine(line) : line
+export const describe = line => language==='pl' ? line.pl || polishLine(line) : line
 export const color = side => t(side==='w'?'white':'black')
 export const playing = side => t(side==='w'?'asWhite':'asBlack')
 

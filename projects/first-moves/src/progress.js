@@ -1,4 +1,4 @@
-import { repertoire, percent, total, statsFor, recommended, mastered, rotation, curriculum, cleanCount, lessons, followUps } from './training.js'
+import { repertoire, allLessons, byId, percent, total, statsFor, recommended, mastered, rotation, curriculum, cleanCount, lessons, followUps } from './training.js'
 import { language, t, count } from './i18n.js'
 import { color, playing, describe, instruction, notation, drillLabel } from './chess-text.js'
 import { mistakes } from './drills.js'
@@ -6,6 +6,8 @@ import { icon } from './icons.js'
 import { why } from './coaching.js'
 import { completed, levelCount, levelResult, levels, xp } from './puzzle-model.js'
 import { lesson, say } from './puzzle-lessons.js'
+import { plans, planProgress, planPick } from './plans.js'
+import { lineTitle, planName } from './plan-picker.js'
 
 const tiers = ['','starter','intermediate','advanced']
 const sides = ['w','b']
@@ -21,8 +23,9 @@ function spotsFor(line,side,stats) {
   })
 }
 
-function suggestion(profile,preference) {
-  const {line,side,stats} = recommended(profile,preference)
+function suggestion(profile,preference,track) {
+  const {line,side} = track ? {line:planPick(track,profile,[],()=>.5),side:track.side} : recommended(profile,preference)
+  const stats=statsFor(profile,line,side)
   const toughest = spotsFor(line,side,stats).sort((a,b) => b.missed+b.hints-a.missed-a.hints)[0]
   const {move,ply,missed,hints} = toughest
   const info = describe(line)
@@ -33,7 +36,7 @@ function suggestion(profile,preference) {
     : line.fork!==undefined && line.responding===side ? t('newBranch',Math.floor(line.fork/2)+1)
     : line.parent ? t('keepGoing',line.prefix/2,line.moves.length/2)
     : t('begin',count(line.moves.length/2,'move'))
-  const attrs = `data-pick="${line.id}" data-side="${side}"`
+  const attrs = `data-pick="${line.id}" data-side="${side}"`+(track?' data-plan="'+track.id+'"':'')
   return `<section class="focus">
     <div><div class="eyebrow">${icon('compass')} ${t('suggestion')}</div>
     <h2>${info.name} <span>${playing(side)}</span></h2>
@@ -41,6 +44,23 @@ function suggestion(profile,preference) {
     <div class="focusActions"><button ${attrs} data-mode="learn" class="soft">${icon('book')}${t('learn')}</button>
     <button ${attrs} data-mode="recall" class="primary">${t('recall')} ${icon('arrow')}</button></div>
   </section>`
+}
+
+function planReport(profile,current) {
+  return '<section class="studyReport"><h2>'+t('planTitle')+'</h2>'+
+    Object.values(plans).map(plan=>{
+      const {side}=plan
+      const {clean}=planProgress(plan,profile)
+      const rows=plan.lines.map(l=>{
+        const stats=statsFor(profile,l,side)
+        const result=stats?.tests?percent(stats.first,stats.tests):stats?.learned?t('guided'):'—'
+        return '<details><summary>'+lineTitle(plan,l)+' · '+result+'</summary>'+
+          '<div class="details"><p>'+describe(l).idea+'</p>'+detailsFor(l,side,profile)+
+          '<button class="study" data-pick="'+l.id+'" data-mode="recall" data-side="'+side+'">'+icon('repeat')+t('recall')+'</button></div></details>'
+      }).join('')
+      return '<details data-route="'+plan.id+'"><summary>'+(current===plan?icon('target')+' ':'')+planName(plan)+' · '+color(side)+
+        '<small>'+t('planScore',clean,plan.lines.length)+'</small></summary>'+rows+'</details>'
+    }).join('')+'</section>'
 }
 
 function missedMoves(items,expanded) {
@@ -165,13 +185,14 @@ function puzzleReport(stats) {
 }
 
 export function report(root,train,puzzles) {
-  let profile, preference, renderedLanguage, order = 'course', items = [], expanded = false
+  let profile, preference, renderedLanguage, track, order = 'course', items = [], expanded = false
   const open = new Set()
 
-  function render(next,side) {
+  function render(next,side,current) {
     // A cached summary from before One move may be refreshed at the same revision.
     if (profile?.revision===next.revision && !!profile.drills===!!next.drills &&
-        preference===side && renderedLanguage===language) return
+        preference===side && track===current && renderedLanguage===language) return
+    track=current
     renderedLanguage = language
     preference = side
     profile = next
@@ -194,7 +215,7 @@ export function report(root,train,puzzles) {
       count(total(profile,'mistakes')+total(profile,'guidedErrors'),'mistake'),
       count(total(profile,'hints'),'hint'),
       count(total(profile,'learned'),'walkthrough'),
-      t('mastered')+' '+masteredCount+'/'+repertoire.length*2
+      t('mastered')+' '+masteredCount+'/'+(allLessons.length+repertoire.length)
     ]
     const helpOpen = root.querySelector('details')?.open
     const focusId = root.contains(document.activeElement) ? document.activeElement?.dataset.expand : null
@@ -207,10 +228,11 @@ export function report(root,train,puzzles) {
         <p>${t('scoringMastery')}</p>
         <p>${t('drillScoring')}</p>
       </details>
-      ${suggestion(profile,preference)}
+      ${suggestion(profile,preference,track)}
+      ${planReport(profile,track)}
       ${puzzleReport(profile.puzzles)}
       ${missedMoves(items,expanded)}
-      <div class="libraryTop"><h2>${t('library')}</h2>
+      <div class="libraryTop"><h2>${t('mix')} · ${t('library')}</h2>
       <select aria-label="${t('sort')}">${['course','recent','level','title'].map(value =>
         `<option value="${value}" ${order===value?'selected':''}>${t(value==='title'?'titleOrder':value)}</option>`).join('')}</select></div>
       ${advance}
@@ -236,7 +258,7 @@ export function report(root,train,puzzles) {
     }
     if (target.dataset.drill!==undefined) return train('drill',null,null,items[target.dataset.drill])
     const {line,pick,expand,mode,side} = target.dataset
-    const selected = repertoire.find(l=>l.id===(line||pick||expand))
+    const selected = byId.get(line||pick||expand)
     if (expand) {
       const content = root.querySelector('#details-'+expand)
       const show = content.hidden
@@ -245,7 +267,7 @@ export function report(root,train,puzzles) {
       target.setAttribute('aria-expanded',show)
       content.hidden = !show
       content.innerHTML = show ? details(selected,profile,open) : ''
-    } else train(mode||'recall',selected,side)
+    } else train(mode||'recall',selected,side,null,plans[target.dataset.plan || target.closest('[data-route]')?.dataset.route])
   }
   return {render,reset(){profile=null;open.clear();order='course';items=[];expanded=false;root.replaceChildren()}}
 }

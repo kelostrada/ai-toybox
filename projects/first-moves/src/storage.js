@@ -4,12 +4,13 @@ import { empty } from './training.js'
 const memory = new Map()
 const namespace = 'first-moves:v1:'
 export const identity = namespace+'name'
-export const pref = namespace+'mode'
+export const modePref = name=>namespace+'mode:'+encodeURIComponent(name)
 export const colorPref = namespace+'side'
 export const autoPref = namespace+'auto'
 export const soundPref = namespace+'sound'
 export const languagePref = namespace+'language'
 export const activityPref = namespace+'activity'
+export const planPref = name=>namespace+'plan:'+encodeURIComponent(name)
 export function get(key) {
   try { return memory.get(key) ?? localStorage.getItem(key) } catch { return memory.get(key) }
 }

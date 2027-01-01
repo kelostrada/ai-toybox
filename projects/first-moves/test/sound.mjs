@@ -13,13 +13,14 @@ const clips=['move','capture','check'].map(kind=>{
   return [Math.round(1000*length/wav.readUInt32LE(28)),kind]
 })
 try {
-  const page=await browser.newPage({locale:'pl-PL',isMobile:true,hasTouch:true,viewport:{width:393,height:852}})
+  const page=await browser.newPage({locale:'pl-PL',isMobile:true,hasTouch:true,viewport:{width:393,height:852},
+    userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'})
   page.setDefaultTimeout(5800)
   const errors=[]
   page.on('pageerror',err=>errors.push(err))
-  // Use real Web Audio and the decoded samples, including on the installed layout.
+  // Use real decoded samples in both the Safari tab and installed layout.
   await page.addInitScript(entries=>{
-    Object.defineProperty(navigator,'standalone',{value:true})
+    Object.defineProperty(navigator,'standalone',{value:location.search!=='?tab'})
     localStorage.setItem('first-moves:v1:side','w')
     const names=new Map(entries)
     window.heard=[]
@@ -59,7 +60,8 @@ try {
     await page.tap('#playPuzzle')
     await page.waitForSelector('#puzzleBoard.interactive')
   }
-  await page.goto(live?'https://api.kelostrada.pl/ai/first-moves/':local)
+  const url=live?'https://api.kelostrada.pl/ai/first-moves/':local
+  await page.goto(url+'?tab')
   await page.fill('#name',randomBytes(12).toString('hex'))
   await page.tap('#welcome button')
   await page.tap('#statsNav')
@@ -97,7 +99,7 @@ try {
   assert.equal(await page.isDisabled('#testSound'),true)
   if(engine===webkit) assert.equal(await page.evaluate(()=>navigator.audioSession?.type),'auto')
   await page.tap('#done')
-  await page.reload()
+  await page.goto(url)
   await page.tap('#account')
   assert.equal(await page.isChecked('#sound'),false)
   await page.tap('#done')

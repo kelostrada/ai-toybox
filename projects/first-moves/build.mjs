@@ -3,11 +3,12 @@ import { Chess } from 'chess.js'
 import { readFile, writeFile, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { lines } from './src/lines.js'
+import { studyLines } from './src/study-lines.js'
 import { messages } from './src/i18n.js'
 
 const dir = '../../public/first-moves/'
 const book = {}
-for (const { id, level, moves, parent, prefix, fork } of lines) {
+for (const { id, level, moves, parent, prefix, fork, review } of [...lines,...studyLines]) {
   if (book[id] || moves.length % 2 !== 0) throw Error(id)
   const chess = new Chess()
   const plies = moves.map(san => {
@@ -18,6 +19,7 @@ for (const { id, level, moves, parent, prefix, fork } of lines) {
     return { san, uci: move.lan, legal, own }
   })
   book[id] = { level, plies }
+  if (review) for (const ply of plies.slice(0,review)) ply.reviewLevel = 1
   if (parent) {
     const base = book[parent]
     if (base.plies.length>=plies.length || base.plies.some((p,i)=>p.uci!==plies[i].uci)) throw Error('Prefix mismatch: '+id)

@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { repertoire, pick, compatible, empty, rotation, followUps, followUp, statsFor, opening } from './training.js'
 import { mistakes, nextMistake, drillPosition } from './drills.js'
-import { session, get, set, identity, pref, colorPref, autoPref, languagePref, activityPref } from './storage.js'
+import { session, get, set, identity, modePref, colorPref, autoPref, languagePref, activityPref, planPref } from './storage.js'
 import { language, preferredLanguage, setLanguage, t, count } from './i18n.js'
 import { color, playing, describe, instruction, notation, drillLabel } from './chess-text.js'
 import { symbols } from './pieces.js'
@@ -12,6 +12,8 @@ import { why } from './coaching.js'
 import { report } from './progress.js'
 import { puzzleMode } from './puzzles.js'
 import { puzzleStats } from './puzzle-model.js'
+import { plans, planPick, decision } from './plans.js'
+import { planName, planPicker } from './plan-picker.js'
 
 const $ = selector => document.querySelector(selector)
 const standalone = matchMedia('(display-mode: standalone)')
@@ -24,19 +26,32 @@ icons()
 symbols()
 setupSounds($('#sound'))
 const ui = board($('#board'), tryMove)
-let name, store, profile = empty(), recent = [], game, onProgress = false, onPuzzles = false
+let name, store, profile = empty(), recent = [], game, plan, onProgress = false, onPuzzles = false
 const puzzles = puzzleMode($('#puzzles'),()=>puzzleStats(profile.puzzles,store?.pendingPuzzles()),event=>store.record(event))
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms))
 const modes = ['discover','learn','recall','drill']
 let advanceTimer, syncStatus = 'saved'
-const progress = report($('#progress'), (mode,line,side,drill)=>{
+const progress = report($('#progress'), (mode,line,side,drill,track)=>{
   view(false)
+  if(track) return choosePlan(track,mode,line)
   start(mode,line,side,drill)
 }, review=>{
   view(false,true)
   if(review) puzzles.review()
   else puzzles.backToMap()
 })
+const openPlan = planPicker($('#planDialog'),choosePlan)
+function choosePlan(track,mode,line) {
+  plan=track
+  set(planPref(name),plan?.id||'mix')
+  set(modePref(name),mode)
+  recent=[]
+  view(false)
+  start(mode,line,plan?.side,null,plan)
+}
+function showProgress() {
+  progress.render(profile,get(colorPref),plan)
+}
 
 function showSync() {
   $('#rating').textContent = t('rating',profile.rating)
@@ -58,13 +73,14 @@ function showLanguage() {
   for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed',b.dataset.lang===language)
   $('#name').placeholder = t('placeholder')
   $('#name').setCustomValidity('')
+  $('#playerPlan').innerHTML = icon('map')+planName(plan)+icon('right')
   if ($('#welcome button').disabled) $('#welcome button span').textContent = t('loading')
   ui.relabel()
   if (game) {
     showSync()
     render(game)
     if (onPuzzles) puzzles.show()
-    if (onProgress) progress.render(profile,get(colorPref))
+    if (onProgress) showProgress()
   }
 }
 
@@ -106,6 +122,12 @@ function showLogin() {
 
 async function login(value) {
   name = value
+  const savedPlan = get(planPref(name))
+  plan=savedPlan==='mix' ? undefined : plans[savedPlan] || plans.london
+  if (!savedPlan) {
+    set(planPref(name),plan.id)
+    set(modePref(name),'learn')
+  }
   const submit = $('#welcome button')
   submit.disabled = true
   $('#welcome button span').textContent = t('loading')
@@ -119,7 +141,7 @@ async function login(value) {
     if (status!=='saving') syncStatus = status
     showSync()
     if (onPuzzles && status==='saved') puzzles.refresh()
-    if (onProgress) progress.render(profile,get(colorPref))
+    if (onProgress) showProgress()
     if (game?.finished && status==='saved') finishAction(game)
     if (status==='saved' && $('#noMistakes').open && mistakes(profile).length) {
       $('#noMistakes').close()
@@ -143,8 +165,12 @@ async function login(value) {
     history.replaceState(history.state,'',entry)
   }
   view(false,puzzlesLink || get(activityPref+':'+encodeURIComponent(name))==='puzzles')
-  const mode = get(pref)
-  start(modes.includes(mode) && (mode!=='drill' || mistakes(profile).length) ? mode : 'discover')
+  // The first guided round starts with the foundation even if an existing
+  // player already has progress in this opening from mixed practice.
+  if (!savedPlan) return start('learn',plan.lines[0],plan.side,null,plan)
+  const mode = get(modePref(name))
+  const valid = modes.includes(mode) && (mode!=='drill' || mistakes(profile).length) && (!plan || mode!=='discover')
+  start(valid ? mode : plan?'learn':'discover')
 }
 
 function view(stats,playPuzzles=false) {
@@ -159,7 +185,7 @@ function view(stats,playPuzzles=false) {
   $('#trainNav').setAttribute('aria-current',stats || playPuzzles?'false':'page')
   if (!stats) set(activityPref+':'+encodeURIComponent(name),playPuzzles?'puzzles':null)
   if (playPuzzles) puzzles.show()
-  if (stats) {progress.render(profile,get(colorPref)); store.sync()}
+  if (stats) {showProgress(); store.sync()}
   if (game?.finished) autoAdvance(game)
   $('main').scrollTop = 0
   window.scrollTo(0,0)
@@ -179,8 +205,14 @@ function autoAdvance(g, seconds=6) {
   if (allowed) advanceTimer = setTimeout(()=>autoAdvance(g,seconds-1),1000)
 }
 
-function start(mode, line, side, drill) {
+function start(mode, line, side, drill, track) {
   clearTimeout(advanceTimer)
+  if (!line && plan && (mode==='learn' || mode==='recall')) {
+    track = plan
+    const last=game?.track===plan?[game.line.id,...recent]:recent
+    line=planPick(plan,profile,last.slice(0,3))
+    side=plan.side
+  }
   const seen = game?.seen || []
   if (mode==='drill') {
     drill ??= nextMistake(mistakes(profile),seen,get(colorPref))
@@ -200,7 +232,8 @@ function start(mode, line, side, drill) {
   const g = game = {
     round:crypto.randomUUID().replaceAll('-',''), seq:0, mode, side, suggested,
     line:mode==='discover'?null:suggested, chess:new Chess(), ply:0, lead:'',
-    mistakes:0, hints:0, shown:false, rejected:null, finished:false, drill
+    mistakes:0, hints:0, shown:false, rejected:null, finished:false, drill, track,
+    change:track?decision(track,line):null
   }
   if (drill) {
     Object.assign(g,drillPosition(drill))
@@ -210,6 +243,7 @@ function start(mode, line, side, drill) {
     g.single = nextMistake(mistakes(profile),g.seen,get(colorPref))?.key===drill.key
   }
   ui.setup(g.chess,side,line?.plies[g.ply-1])
+  $('#discover').hidden=!!plan
   for (const id of modes) $('#'+id).setAttribute('aria-pressed',mode===id)
   tick(g)
 }
@@ -234,7 +268,7 @@ function hint() {
   const g = game
   if (g.finished && g.drill) return start('drill',null,null,g.drill)
   if (g.follow) return start('learn',g.follow,g.side)
-  if (g.finished || g.mode==='learn') return start('recall',g.line,g.side)
+  if (g.finished || g.mode==='learn') return start('recall',g.line,g.side,null,g.track)
   if (g.busy) return
   g.rejected = null
   if (!g.shown) {
@@ -254,7 +288,7 @@ function showRejection(g) {
 // A Black finish can render before the server acknowledges the final move.
 // Check again on sync so the next lesson appears at the right moment.
 function finishAction(g) {
-  if (g.drill || g.mode==='learn' || g.mistakes || g.hints) return
+  if (g.drill || g.track || g.line.study || g.mode==='learn' || g.mistakes || g.hints) return
   const next = followUp(profile,g.line,g.side)
   if (!next || statsFor(profile,next,g.side)?.completed) return
   g.follow = next
@@ -307,17 +341,29 @@ function render(g) {
 
   $('#status').textContent = finished ? t(guided?'walkthroughDone':clean?'clean':'finished') :
     color(side)+' · '+(g.busy?t('coachTurn'):line?t('yourTurn')+' · '+(done+1)+'/'+length:t('free'))
-  const reaction = line?.responding===side && ply===line.fork+1
-  const changed = reaction ? t('changed',notation(line.moves[line.fork]),notation(followUps(line)[0].moves[line.fork]))+' ' : ''
-  const firstNew = line?.parent ? Math.ceil(((line.fork??line.prefix)-Number(side==='b'))/2) : -1
+  const fork = g.change?.fork ?? line?.fork
+  const reaction = (g.track ? g.change.previous : line?.responding===side) && ply===fork+1
+  const changed = reaction ? t('changed',notation(line.moves[fork]),notation(g.change?.previous || followUps(line)[0].moves[fork]))+' ' : ''
+  const firstNew = g.change || line?.parent ? Math.ceil(((fork??line.prefix)-Number(side==='b'))/2) : -1
   const awaitingReply = line?.responding===side && ply<=line.fork && g.mode==='discover'
   $('#subtitle').textContent = !line ? t('choose') :
     awaitingReply ? describe(opening(line)).variation+' · '+t('watch') : describe(line).variation
+  if (g.track) {
+    const watching = g.change.previous && ply<=fork
+    const variation=watching ? t('planIntro') : describe(line).variation
+    if (watching || !ply) $('#title').textContent=planName(g.track)
+    $('#subtitle').textContent = reaction ? t('changed',notation(line.moves[fork]),notation(g.change.previous)) :
+      watching ? variation : t('focusLine',g.track.lines.indexOf(line)+1,variation)
+  }
   $('#meter').innerHTML = line ? Array.from({length},(_,i)=>
-    `<span class="${i<done?'filled':''} ${i===firstNew?'newMoves':''}"></span>`).join(''):''
+    `<span class="${i<done?'filled':''} ${i && i===firstNew?'newMoves':''}"></span>`).join(''):''
   $('#hint').innerHTML = guided ? icon('repeat')+t('tryRecall') : finished ? icon('repeat')+t('replay') : icon('bulb')+t('hint')
-  $('#next').innerHTML = finished ? t('next')+' '+icon('arrow') : t('newLine')+' '+icon('skip')
+  $('#next').innerHTML = finished ? t('next')+' '+icon('arrow') : t(g.track?'planAnother':'newLine')+' '+icon('skip')
   if (finished) {
+    if (g.track) {
+      feedback(describe(line).idea,clean && !guided?'star':'check')
+      return
+    }
     const result = count(g.mistakes,'mistake')+' · '+count(g.hints,'hint')
     feedback(guided ? t('walkthroughTip') :
       clean ? t('perfect',length) : result+'. '+t('retry'),clean && !guided?'star':'check')
@@ -328,9 +374,9 @@ function render(g) {
   else if (!mine) feedback(t('wait',color(side),playing(side)))
   else if (guided) {
     ui.hint(line.plies[ply])
-    feedback(changed+instruction(line.plies[ply])+'. '+why(line,ply),'bulb')
+    feedback((g.track?'':changed)+instruction(line.plies[ply])+'. '+why(line,ply),'bulb')
   } else if (reaction) {
-    feedback(changed+(g.mode==='discover'?why(line,ply):t('respond')),'compass')
+    feedback((g.track?'':changed)+(g.mode==='discover'?why(line,ply):t('respond')),'compass')
   } else if (g.mode==='discover') feedback(why(line,ply),'book')
   else if (ply) feedback(t('whatNext',notation(line.moves[ply-1])), 'repeat')
   else feedback(t('recallTip'), 'repeat')
@@ -407,9 +453,9 @@ $('#hint').onclick = hint
 $('#next').onclick = ()=>game.single ? start('recall',game.line,game.side) : start(game.mode)
 for (const mode of modes) $('#'+mode).onclick = ()=>{
   if (game.mode===mode) return
-  if (mode!=='discover' && mode!=='drill' && game.line) start(mode,game.line,game.side)
+  if (mode!=='discover' && mode!=='drill' && game.line && !game.drill) start(mode,game.line,game.side,null,game.track)
   else start(mode)
-  if (game.mode===mode) set(pref,mode)
+  if (game.mode===mode) set(modePref(name),mode)
 }
 $('#notes').onclick = () => {
   const {line,chess,finished,mode} = game
@@ -420,7 +466,8 @@ $('#notes').onclick = () => {
     const m = line?.plies[i]
     return `<li><b>${number} ${notation(san)}</b><span>${m ? instruction(m)+'. '+why(line,i) : t('whiteStart')}</span></li>`
   })
-  const info = line && describe(line)
+  const blind=game.change?.previous && game.ply<=game.change.fork && mode!=='learn'
+  const info = blind ? {name:planName(game.track),variation:t('planIntro')} : line && describe(line)
   $('#recapBody').innerHTML = `<h2 id="recapTitle">${info?.name || t('first')}</h2>
     <p>${game.drill && !finished ? drillLabel(line) : info ? info.variation : t('discoverReply')}</p>
     ${finished || mode==='learn' ? '<p>'+info.idea+'</p>' : ''}
@@ -428,7 +475,7 @@ $('#notes').onclick = () => {
     ${finished ? '<button class="soft" id="replay">'+t(game.drill?'fullLine':'replayLine')+'</button>' : ''}`
   if (finished) $('#replay').onclick = () => {
     $('#recap').close()
-    start('recall',line,game.side)
+    start('recall',line,game.side,null,game.track)
   }
   $('#recap').showModal()
   $('#recap').scrollTop = 0
@@ -440,12 +487,19 @@ $('.brand').onclick = e=>{
 $('#trainNav').onclick = ()=>view(false)
 $('#puzzlesNav').onclick = ()=>view(false,true)
 $('#statsNav').onclick = ()=>view(true)
+$('#plan').onclick = ()=>openPlan(plan,profile)
+$('#playerPlan').onclick = ()=>{
+  $('#menu').close()
+  openPlan(plan,profile)
+}
 function showColor(value) {
   for (const button of document.querySelectorAll('[data-color]')) {
     button.setAttribute('aria-pressed',button.dataset.color===value)
   }
 }
 $('#account').onclick = ()=>{
+  $('#mixedColor').hidden=!!plan
+  $('#playerPlan').innerHTML=icon('map')+planName(plan)+icon('right')
   showColor(get(colorPref)||'random')
   $('#auto').checked = get(autoPref)==='yes'
   $('#menu').showModal()
@@ -454,7 +508,7 @@ $('#account').onclick = ()=>{
 $('#colors').onclick = e=>{
   const choice = e.target.closest('[data-color]')?.dataset.color
   if (choice) {set(colorPref,choice);showColor(choice)}
-  if (choice && onProgress) progress.render(profile,choice)
+  if (choice && onProgress) showProgress()
 }
 $('#auto').onchange = e=>set(autoPref,e.target.checked?'yes':'no')
 $('#done').onclick = ()=>$('#menu').close()

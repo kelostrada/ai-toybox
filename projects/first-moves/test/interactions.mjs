@@ -17,6 +17,9 @@ try {
   await page.goto(base)
   await page.fill('#name',name)
   await page.tap('#welcome button')
+  await page.tap('#plan')
+  await page.tap('[data-track=mix]')
+  await page.tap('[data-start=discover]')
   async function settings(side,auto=false) {
     await page.tap('#account')
     await page.tap('[data-color='+side+']')

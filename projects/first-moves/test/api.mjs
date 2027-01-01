@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomBytes } from 'node:crypto'
-import { repertoire } from '../src/training.js'
+import { repertoire,byId } from '../src/training.js'
+import { plans } from '../src/plans.js'
 
 const url = 'http://127.0.0.1:18731/first-moves/api.php'
 const id = () => randomBytes(16).toString('hex')
@@ -13,7 +14,7 @@ async function send(name,events=[],status=200) {
   return data
 }
 function round(line='italian',side='w',mode='recall',extras={}) {
-  const plies = repertoire.find(l=>l.id===line).plies
+  const plies = byId.get(line).plies
   const common = {round:id(),line,side,mode,lead:side==='b'?plies[0].lan:''}
   return plies.filter((_,i)=>i%2===Number(side==='b')).flatMap((ply,step) =>
     [...(extras[step]||[]),ply.lan].map(move => ({...common,step,move}))
@@ -116,6 +117,25 @@ test('free moves and guided practice do not earn rating or incur penalties',asyn
   assert.equal(s.clean,0)
   assert.equal(s.guidedErrors,1)
   assert.equal(s.spots.m0.lastMiss,'d2d4')
+})
+
+test('all plans save clean finishes, share existing results and keep individual mistakes',async()=>{
+  const name=id()
+  await send(name,round('london','w','learn'))
+  for(const plan of Object.values(plans)) for(const line of plan.lines) {
+    const events=round(line.id,plan.side)
+    const saved=await send(name,events)
+    const s=saved.lines[line.id+'.'+plan.side]
+    assert.equal(s.first,events.length,line.id)
+    assert.equal(s.clean,1)
+  }
+  const events=round('lon-take','w','recall',{3:['g1f3']})
+  const saved=await send(name,events)
+  assert.deepEqual(await send(name,events),saved)
+  assert.equal(Object.keys(saved.lines).length,43)
+  assert.equal(saved.lines['london.w'].learned,1)
+  assert.equal(saved.lines['london.w'].completed,2)
+  assert.equal(saved.drills['lon-take.w.3'].errors.g1f3,1)
 })
 
 test('complete all line/color combinations on a single shared profile',async()=>{

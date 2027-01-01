@@ -1,13 +1,16 @@
 import { Chess } from 'chess.js'
 import { lines } from './lines.js'
+import { studyLines } from './study-lines.js'
 
-export const repertoire = lines.map(line => {
+function prepare(line) {
   const chess = new Chess()
   return {...line, plies: line.moves.map(san => {
     const { from, to, lan, piece } = chess.move(san)
     return { from, to, lan, piece, san }
   })}
-})
+}
+export const repertoire = lines.map(prepare)
+export const allLessons = [...repertoire,...studyLines.map(prepare)]
 
 export const empty = () => ({lines:{}, rating:300, revision:0})
 export const total = (profile, field) => Object.values(profile.lines).reduce((sum,s) => sum+(s[field] || 0),0)
@@ -22,7 +25,7 @@ const sequence = [
   'spanish', 'slav', 'petrov', 'accepted', 'pirc', 'nimzo', 'dutch', 'kings',
   'kid', 'grunfeld'
 ]
-const byId = new Map(repertoire.map(line=>[line.id,line]))
+export const byId = new Map(allLessons.map(line=>[line.id,line]))
 export const curriculum = sequence.map(id=>byId.get(id))
 export const opening = line => line.parent ? byId.get(line.parent) : line
 export const familyId = id => byId.get(id)?.parent || id
