@@ -135,8 +135,15 @@ small a{color:inherit}
 .focusActions .soft{background:#ffffffb3}
 .libraryTop{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:34px}
 .libraryTop select{font:600 14px DM,system-ui,sans-serif;cursor:pointer;color:var(--green);border:1px solid #b5c5b7;padding:9px 12px;border-radius:10px;background:var(--white)}
-#progress .libraryTop+p{margin:10px 0 4px;color:#425b4d;font-weight:600}
-#progress .libraryTop+p+p{margin:0 0 20px}
+.course{margin:20px 0 10px}
+.course div{display:flex;justify-content:space-between;font-size:15px;gap:8px;align-items:center}
+.course span{color:var(--green);font-size:14px;flex-shrink:0}
+.course progress{display:block;width:100%;margin:7px 0;height:7px;accent-color:var(--green);overflow:hidden;border-radius:4px;border:0;background:#d5ded2}
+.course progress::-webkit-progress-bar{background:#d5ded2}
+.course progress::-webkit-progress-value{background:var(--green)}
+#progress .course p{margin:8px 0}
+#progress .course+p{margin:0 0 16px}
+.library h3{margin:0;border-top:1px solid var(--line);font-size:13px;font-weight:700;color:var(--green);padding:9px 16px;background:#edf3e9}
 .lineTitle{justify-content:flex-start;gap:16px;text-align:left;min-height:44px}
 .lineTitle:hover{color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .lineTitle svg{transition:transform .2s}

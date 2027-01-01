@@ -22,7 +22,7 @@ Open [First Moves on localhost](http://127.0.0.1:8000/first-moves/). A static se
 
 ## Practice and scoring
 
-The 12 starter lines enter rotation immediately. Three clean finishes add eight intermediate lines. Twelve add four advanced lines. Explicit first moves in Discover and direct library picks can reach harder lines earlier.
+Regular practice starts with the Italian Game, Four Knights Game, London System, Queen’s Gambit Declined and French Defense. Roughly one in ten suggestions previews another short opening. Two clean finishes on each of four distinct starters add the next opening. From then on, each additional opening with two clean finishes brings in one more. Both colors count. You can always choose a different start in Discover or pick any opening directly from Progress.
 
 Each line has separate White and Black records. Only the first attempt at a named position changes the accuracy denominator. A hint or mistake on that attempt is a miss. Corrections, repeated misses and extra hints are recorded without another rating change for the same position. Guided play and the free opening choice are unscored. A clean line earns a small bonus. The practice Elo starts at 300 and uses a difficulty-adjusted update per position. It estimates opening recall only and has no calibration against competitive ratings.
 

@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { repertoire, pick, compatible, empty, color, instruction } from './training.js'
+import { repertoire, pick, compatible, empty, color, instruction, rotation } from './training.js'
 import { session, get, set, identity, pref, colorPref, autoPref } from './storage.js'
 import { symbols } from './pieces.js'
 import { icons, icon } from './icons.js'
@@ -60,7 +60,7 @@ async function login(value) {
       $('#sync').textContent = status==='volatile'
         ? 'Save pending. Keep this page open · Retry' : 'Offline · Saved on this device · Retry'
     }
-    if (onProgress) progress.render(profile)
+    if (onProgress) progress.render(profile,get(colorPref))
   })
   // Wait for this player's history on a new device. Fall back to the cache on a slow link.
   await Promise.race([store.sync(),pause(2500)])
@@ -82,7 +82,7 @@ function view(stats) {
   $('#progress').hidden = !stats
   $('#statsNav').setAttribute('aria-current',stats?'page':'false')
   $('#trainNav').setAttribute('aria-current',stats?'false':'page')
-  if (stats) {progress.render(profile); store.sync()}
+  if (stats) {progress.render(profile,get(colorPref)); store.sync()}
   if (game?.finished) autoAdvance(game)
   window.scrollTo(0,0)
 }
@@ -125,7 +125,9 @@ function record(g,move) {
 }
 
 function options(g) {
-  return [...new Set([g.suggested,...compatible(g.chess)].map(line=>line.moves[g.ply]))]
+  const {active} = rotation(profile)
+  const starts = compatible(g.chess).filter(line=>active.includes(line))
+  return [...new Set([g.suggested,...starts].map(line=>line.moves[g.ply]))]
 }
 function hint() {
   const g = game
@@ -169,7 +171,7 @@ function render(g) {
     const result = g.mistakes+' mistake'+(g.mistakes===1?'':'s')+' · '+g.hints+' hint'+(g.hints===1?'':'s')
     feedback(guided ? 'You’ve seen every move. Try this side from memory.' :
       clean ? length+' of '+length+' moves without a mistake or hint.' : result+'. Replay to try for a clean finish.',clean && !guided?'star':'check')
-  } else if (!line && mine) feedback('Try '+options(g).join(', ')+'. Tap a piece, then a marked square.','compass')
+  } else if (!line && mine) feedback('Try '+options(g).join(' or ')+'. Tap a piece, then a marked square.','compass')
   else if (!mine) feedback('Watch the reply. You’re playing '+color(side)+'.')
   else if (guided) {
     ui.hint(line.plies[ply])
@@ -286,6 +288,7 @@ $('#account').onclick = ()=>{
 $('#colors').onclick = e=>{
   const choice = e.target.closest('[data-color]')?.dataset.color
   if (choice) {set(colorPref,choice);showColor(choice)}
+  if (choice && onProgress) progress.render(profile,choice)
 }
 $('#auto').onchange = e=>set(autoPref,e.target.checked?'yes':'no')
 $('#done').onclick = ()=>$('#menu').close()

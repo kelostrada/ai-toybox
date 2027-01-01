@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { Chess } from 'chess.js'
 import { readFileSync } from 'node:fs'
-import { repertoire, pick, priority, compatible, empty, mastered, recommended, unlocked } from '../src/training.js'
+import { repertoire, pick, priority, compatible, empty, mastered, recommended, rotation, curriculum } from '../src/training.js'
 import { why } from '../src/coaching.js'
 
 const book = JSON.parse(readFileSync(new URL('../../../public/first-moves/book.json',import.meta.url)))
@@ -33,32 +33,62 @@ test('discovery respects supported starts on either side, even for an advanced-o
   chess.move('h6')
   assert.deepEqual(compatible(chess),[])
 })
-test('clean finishes unlock levels without forcing a repeat', () => {
-  for(const [clean,level] of [[0,1],[2,1],[3,2],[11,2],[12,3]]) {
-    const profile={lines:{'scotch.w':{...weak,clean}}}
-    assert.equal(unlocked(profile),level)
-    const options=new Set(Array.from({length:300},(_,i)=>pick(repertoire,profile,'w',['italian'],()=>i/300)))
-    assert.equal(Math.max(...[...options].map(line=>line.level)),level)
-    assert.ok(![...options].some(line=>line.id==='italian'))
+test('five simple openings dominate early practice, with only short previews', () => {
+  const profile = empty()
+  const plan = rotation(profile)
+  assert.deepEqual(plan.active.map(l=>l.id),['italian','four','london','queens','french'])
+  assert.ok(plan.active.every(l=>l.moves.length<=8))
+  for (const side of ['w','b']) {
+    const seen = new Set()
+    let surprises = 0
+    for (let i=0;i<1000;i++) {
+      const draws = [(i+.5)/1000,(i%100+.5)/100]
+      const line = pick(repertoire,profile,side,[],()=>draws.shift())
+      assert.ok(line.level===1 && line.moves.length<=8)
+      if (!plan.active.includes(line)) surprises++
+      else seen.add(line.id)
+    }
+    assert.equal(surprises,100)
+    assert.equal(seen.size,5)
+    assert.ok(plan.active.includes(pick(repertoire,profile,side,['scandi'],()=>0)))
+    assert.notEqual(pick(repertoire,profile,side,['italian'],()=>.1).id,'italian')
   }
 })
+test('new openings need breadth, not a high rating or repeated wins in a favorite', () => {
+  const profile = {rating:1800,lines:{'scotch.w':ready,'italian.w':{...ready,clean:100}}}
+  assert.equal(rotation(profile).active.length,5)
+  assert.equal(recommended(profile,'b').side,'b')
+  profile.lines['four.b']=ready
+  profile.lines['london.w']=ready
+  profile.lines['queens.w']={...ready,clean:1}
+  assert.equal(rotation(profile).active.length,5)
+  profile.lines['queens.b']={...ready,clean:1}
+  assert.equal(rotation(profile).active.length,6)
+  assert.equal(rotation(profile).next.id,'scotch')
+  delete profile.lines['scotch.w']
+  for(let i=4; i<curriculum.length; i++) {
+    profile.lines[curriculum[i].id+'.w']=ready
+    assert.equal(rotation(profile).active.length, Math.min(i+3,curriculum.length))
+  }
+  assert.equal(rotation(profile).next,undefined)
+})
 test('weak and overdue positions get priority, with occasional mastered review', () => {
-  const profile={lines:{'italian.w':weak,'four.w':ready,'scotch.w':{...weak,strength:.75}}}
+  const profile={lines:{'italian.w':weak,'four.w':ready,'london.w':{...weak,strength:.75}}}
   assert.equal(mastered(ready),true)
   assert.equal(mastered(weak),false)
   assert.ok(priority(weak)>priority(null))
   assert.ok(priority({...weak,last:today-5*86400})>priority(weak))
   assert.equal(recommended(profile).line.id,'italian')
   assert.equal(recommended(profile).side,'w')
-  const seen={italian:0,four:0,scotch:0}
-  const pool=repertoire.slice(0,3)
+  const seen={italian:0,four:0,london:0}
+  const pool=curriculum.slice(0,3)
   for(let i=0;i<1000;i++) {
     const timers = [(i+.5)/1000,(i%100+.5)/100]
     const line=pick(pool,profile,'w',[],()=>timers.shift())
     seen[line.id]++
   }
   assert.equal(seen.four,100)
-  assert.ok(seen.italian>seen.scotch*3 && seen.scotch>0)
+  assert.ok(seen.italian>seen.london*3 && seen.london>0)
   assert.equal(pick(pool,profile,'b',[],()=>.5).id,'four')
   assert.equal(pick([pool[1]],profile,'w',['four']).id,'four')
 })

@@ -14,7 +14,34 @@ export const total = (profile, field) => Object.values(profile.lines).reduce((su
 export const percent = (hits, tests) => tests ? Math.round(100*hits/tests)+'%' : '—'
 export const statsFor = (profile,line,side) => profile.lines[line.id+'.'+side]
 export const mastered = s => s && s.clean >= 2 && s.strength >= .82
-export const unlocked = p => total(p, 'clean') >= 12 ? 3 : total(p, 'clean') >= 3 ? 2 : 1
+// The sequence determines which opening joins next. It is independent of the
+// order of the book, the player's rating and how often they repeat one line.
+const sequence = [
+  'italian', 'four', 'london', 'queens', 'french',
+  'caro', 'scotch', 'scandi', 'sicilian', 'vienna', 'english', 'reti',
+  'spanish', 'slav', 'petrov', 'accepted', 'pirc', 'nimzo', 'dutch', 'kings',
+  'kid', 'grunfeld', 'dragon', 'najdorf'
+]
+export const curriculum = sequence.map(id=>repertoire.find(l=>l.id===id))
+export const cleanCount = (profile,line) => ['w','b'].reduce(
+  (sum,side)=>sum+(statsFor(profile,line,side)?.clean || 0),0)
+export const starterCount = 5
+
+export function rotation(profile) {
+  const active = curriculum.slice(0,starterCount)
+  const ready = line => cleanCount(profile,line)>=2
+  let count = active.filter(ready).length
+  // Count only openings already introduced. Manual picks can't skip the starters.
+  while (count>=active.length-1 && active.length<curriculum.length) {
+    const next = curriculum[active.length]
+    active.push(next)
+    if (ready(next)) count++
+  }
+  const next = curriculum[active.length]
+  const previews = curriculum.slice(active.length,active.length+3)
+    .filter(l=>l.level<=active.at(-1).level && l.level<3)
+  return {active, count, next, previews, target:active.length-1}
+}
 
 export function priority(stats, now = Date.now()/1000) {
   if (!stats?.tests) return 1
@@ -24,12 +51,17 @@ export function priority(stats, now = Date.now()/1000) {
 }
 
 export function pick(pool, profile, side, recent = [], random = Math.random) {
-  const level = unlocked(profile)
-  const unlockedPool = pool.filter(line => line.level <= level)
-  // An explicit choice in Discover may only have advanced continuations.
-  const eligible = unlockedPool.length ? unlockedPool : pool
-  const mixed = eligible.filter(line => line.id !== recent[0])
-  const candidates = mixed.length ? mixed : eligible
+  const {active,previews} = rotation(profile)
+  const regular = active.filter(line=>pool.includes(line))
+  const surprises = previews.filter(line=>pool.includes(line) && !recent.includes(line.id))
+  // A requested first move outside the course is always playable. Start
+  // with the shortest matching line rather than a difficult variation.
+  if (!regular.length) return [...pool].sort((a,b)=>a.moves.length-b.moves.length || a.level-b.level)[0]
+  if (surprises.length && !previews.some(l=>l.id===recent[0]) && random()<.10) {
+    return surprises[Math.floor(random()*surprises.length)]
+  }
+  const mixed = regular.filter(line=>line.id!==recent[0])
+  const candidates = mixed.length ? mixed : regular
   const reviews = candidates.filter(line => mastered(statsFor(profile,line,side)))
   const practice = candidates.filter(line => !reviews.includes(line))
   const options = reviews.length && (!practice.length || random() < .10) ? reviews : practice
@@ -41,14 +73,16 @@ export function pick(pool, profile, side, recent = [], random = Math.random) {
   return options.find((line,i) => (ticket -= weights[i]) <= 0) || options.at(-1)
 }
 
-export function recommended(profile) {
-  const options = repertoire.flatMap(line => ['w','b'].map(side => ({
+export function recommended(profile, colorPreference) {
+  const sides = ['w','b'].includes(colorPreference) ? [colorPreference] : ['w','b']
+  const {active} = rotation(profile)
+  const options = active.flatMap(line => sides.map(side => ({
     line,side,stats:statsFor(profile,line,side)
   })))
   const known = options.filter(({stats}) => stats?.tests && !mastered(stats) && stats.first < stats.tests)
   const weak = known.sort((a,b) => priority(b.stats)-priority(a.stats))[0]
   if (weak && (weak.stats.strength < .8 || priority(weak.stats) > 1)) return weak
-  const next = options.filter(({line,stats}) => line.level <= unlocked(profile) && !stats?.tests)
+  const next = options.filter(({stats}) => !stats?.tests)
   return next.find(({stats})=>stats?.learned) || next[0] || weak ||
     options.sort((a,b) => priority(b.stats)-priority(a.stats))[0]
 }

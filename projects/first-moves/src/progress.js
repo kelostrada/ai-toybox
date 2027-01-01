@@ -1,4 +1,4 @@
-import { repertoire, percent, color, instruction, total, statsFor, recommended, mastered, unlocked } from './training.js'
+import { repertoire, percent, color, instruction, total, statsFor, recommended, mastered, rotation, curriculum, cleanCount } from './training.js'
 import { icon } from './icons.js'
 import { why } from './coaching.js'
 
@@ -17,8 +17,8 @@ function spotsFor(line,side,stats) {
   })
 }
 
-function suggestion(profile) {
-  const {line,side,stats} = recommended(profile)
+function suggestion(profile,preference) {
+  const {line,side,stats} = recommended(profile,preference)
   const toughest = spotsFor(line,side,stats).sort((a,b) => b.missed+b.hints-a.missed-a.hints)[0]
   const {move,ply,missed,hints} = toughest
   const reason = missed+hints
@@ -58,7 +58,8 @@ function detailsFor(line,side,profile) {
 }
 
 function library(profile,order,open) {
-  const items = [...repertoire]
+  const items = [...curriculum]
+  const {active} = rotation(profile)
   const recent = line => Math.max(...sides.map(side=>statsFor(profile,line,side)?.last||0))
   const byName = (a,b) => a.name.localeCompare(b.name,'en')
   const compare = {
@@ -66,7 +67,7 @@ function library(profile,order,open) {
     recent:(a,b) => recent(b)-recent(a),
     title:byName
   }
-  items.sort(compare[order])
+  if (order!=='course') items.sort(compare[order])
   const rows = items.map(line=>{
     const button = side => {
       const s = statsFor(profile,line,side)
@@ -75,9 +76,13 @@ function library(profile,order,open) {
         ${mastered(s)?icon('star'):''}${score}${icon('arrow')}</button>`
     }
     const expanded = open.has(line.id)
-    return `<article>
+    const clean = cleanCount(profile,line)
+    const label = active.includes(line) ? (clean>=2?'Ready':clean+'/2 clean') : tiers[line.level]
+    const prefix = order!=='course' ? '' : line===active[0] ? '<h3>In practice</h3>' :
+      line===items[active.length] ? '<h3>Explore any time</h3>' : ''
+    return `${prefix}<article>
       <div class="row"><button class="lineTitle" data-expand="${line.id}" aria-expanded="${expanded}" aria-controls="details-${line.id}">
-        ${icon('down')}<span><strong>${line.name}</strong><small>${line.variation} · ${tiers[line.level]}</small></span>
+        ${icon('down')}<span><strong>${line.name}</strong><small>${line.variation} · ${label}</small></span>
       </button>${button('w')}${button('b')}</div>
       <div class="details" id="details-${line.id}" ${expanded?'':'hidden'}>${expanded ? details(line,profile):''}</div>
     </article>`
@@ -90,11 +95,12 @@ function details(line,profile) {
 }
 
 export function report(root,train) {
-  let profile, order = 'recent'
+  let profile, preference, order = 'course'
   const open = new Set()
 
-  function render(next) {
-    if (profile?.revision===next.revision) return
+  function render(next,side) {
+    if (profile?.revision===next.revision && preference===side) return
+    preference = side
     profile = next
     const summary = [
       [profile.rating,'Practice Elo'],
@@ -102,10 +108,12 @@ export function report(root,train) {
       [percent(total(profile,'first'),total(profile,'tests')),'First try'],
       [total(profile,'clean'),'Clean lines']
     ]
-    const ng = total(profile,'clean')
-    const level = unlocked(profile)
-    const advance = level===3 ? 'All levels in rotation.' :
-      count((level===1?3:12)-ng,'more clean finish','more clean finishes')+' to add '+tiers[level+1]+' lines.'
+    const plan = rotation(profile)
+    const advance = plan.next ? `<div class="course">
+      <div><b>${plan.active.length} openings in practice</b><span>${plan.count}/${plan.target} ready</span></div>
+      <progress value="${plan.count}" max="${plan.target}" aria-label="Openings ready"></progress>
+      <p>Finish ${plan.target} different openings twice without hints or mistakes to add <b>${plan.next.name}</b>. Either color counts.</p>
+    </div>` : '<p>All openings are in practice. Keep working on your weakest moves.</p>'
     const masteredCount = Object.values(profile.lines).filter(mastered).length
     const counters = [
       total(profile,'correct')+' correct moves',
@@ -124,11 +132,11 @@ export function report(root,train) {
         <p>Correct moves include free choices and guided play. Free choices and Learn don’t affect first-try accuracy or Elo. Mistakes include retries. A hint counts once at each position.</p>
         <p>Finish twice without hints or mistakes and keep recent accuracy high to master a side. A star marks mastery. We’ll still bring it back for occasional review.</p>
       </details>
-      ${suggestion(profile)}
+      ${suggestion(profile,preference)}
       <div class="libraryTop"><h2>Opening library</h2>
-      <select aria-label="Sort openings">${[['recent','Recent first'],['level','By level'],['title','A to Z']].map(([value,label]) =>
+      <select aria-label="Sort openings">${[['course','Practice order'],['recent','Recent first'],['level','By level'],['title','A to Z']].map(([value,label]) =>
         `<option value="${value}" ${order===value?'selected':''}>${label}</option>`).join('')}</select></div>
-      <p>${advance} You can practice any line here.</p>
+      ${advance}
       <p>Select an opening for details. Choose a side to practice. Percentages show first-try accuracy.</p>
       <div class="library">${library(profile,order,open)}</div>`
     if (focusId) root.querySelector('[data-expand="'+focusId+'"]')?.focus({preventScroll:true})
@@ -153,5 +161,5 @@ export function report(root,train) {
       content.innerHTML = show ? details(selected,profile) : ''
     } else train(mode||'recall',selected,side)
   }
-  return {render,reset(){profile=null;open.clear();order='recent';root.replaceChildren()}}
+  return {render,reset(){profile=null;open.clear();order='course';root.replaceChildren()}}
 }
