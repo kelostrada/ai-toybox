@@ -4,6 +4,7 @@ import { readFile, writeFile, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { lines } from './src/lines.js'
 import { studyLines } from './src/study-lines.js'
+import { londonReplies, replyStep } from './src/plans.js'
 import { messages } from './src/i18n.js'
 
 const dir = '../../public/first-moves/'
@@ -25,6 +26,9 @@ for (const { id, level, moves, parent, prefix, fork, review } of [...lines,...st
     if (base.plies.length>=plies.length || base.plies.some((p,i)=>p.uci!==plies[i].uci)) throw Error('Prefix mismatch: '+id)
     for (let i=0;i<(fork??prefix);i++) plies[i].reviewLevel = i<prefix ? base.level : 2
   }
+}
+for(const group of londonReplies.values()) {
+  for(const line of group) book[line.id].guidedStart=replyStep
 }
 await writeFile(dir+'book.json', JSON.stringify(book) + '\n')
 await copyFile('node_modules/chess.js/LICENSE', dir+'chess-LICENSE.txt')

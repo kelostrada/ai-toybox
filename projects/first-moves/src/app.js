@@ -12,7 +12,7 @@ import { why } from './coaching.js'
 import { report } from './progress.js'
 import { puzzleMode } from './puzzles.js'
 import { puzzleStats } from './puzzle-model.js'
-import { plans, planPick, decision } from './plans.js'
+import { plans, planPick, decision, londonReplies, replyStep, nextReply } from './plans.js'
 import { planName, planPicker } from './plan-picker.js'
 
 const $ = selector => document.querySelector(selector)
@@ -41,13 +41,13 @@ const progress = report($('#progress'), (mode,line,side,drill,track)=>{
   else puzzles.backToMap()
 })
 const openPlan = planPicker($('#planDialog'),choosePlan)
-function choosePlan(track,mode,line) {
+function choosePlan(track,mode,line,reply=false) {
   plan=track
   set(planPref(name),plan?.id||'mix')
   set(modePref(name),mode)
   recent=[]
   view(false)
-  start(mode,line,plan?.side,null,plan)
+  start(mode,line,plan?.side,null,plan,reply)
 }
 function showProgress() {
   progress.render(profile,get(colorPref),plan)
@@ -160,6 +160,12 @@ async function login(value) {
   document.querySelectorAll('.player').forEach(el => el.hidden=false)
   const entry = new URL(location.href)
   const puzzlesLink = entry.searchParams.get('mode')==='puzzles'
+  const reply=londonReplies.get(entry.searchParams.get('london'))?.[0]
+  if(reply && !puzzlesLink) {
+    entry.searchParams.delete('london')
+    history.replaceState(history.state,'',entry)
+    return choosePlan(plans.london,'learn',reply,true)
+  }
   if(puzzlesLink) {
     entry.searchParams.delete('mode')
     history.replaceState(history.state,'',entry)
@@ -196,21 +202,34 @@ function nextSide() {
   return choice==='w' || choice==='b' ? choice : Math.random()<.5?'w':'b'
 }
 
+function advance(g) {
+  if(g.single) return start('recall',g.line,g.side)
+  if(g.nextReply) return start('learn',g.nextReply,g.side,null,g.track,true)
+  start(g.mode)
+}
+
+function nextLabel(g) {
+  if(g.nextReply) return t('moreAfter',notation(g.line.moves[3]))
+  if(g.drill) return t('nextMove')
+  if(g.finished) return t('next')
+  return t(g.track?'planAnother':'newLine')
+}
+
 function autoAdvance(g, seconds=6) {
   clearTimeout(advanceTimer)
   if (g!==game || !g?.finished || g.single) return
   const allowed = get(autoPref)==='yes' && !document.hidden && !onProgress && !onPuzzles && !$('dialog[open]')
-  if (allowed && !seconds) return start(g.mode)
-  $('#next').innerHTML = t(g.drill?'nextMove':'next')+(allowed ? ' · '+seconds : ' '+icon('arrow'))
+  if (allowed && !seconds) return advance(g)
+  $('#next').innerHTML = nextLabel(g)+(allowed ? ' · '+seconds : ' '+icon('arrow'))
   if (allowed) advanceTimer = setTimeout(()=>autoAdvance(g,seconds-1),1000)
 }
 
-function start(mode, line, side, drill, track) {
+function start(mode, line, side, drill, track, reply=false) {
   clearTimeout(advanceTimer)
   if (!line && plan && (mode==='learn' || mode==='recall')) {
     track = plan
-    const last=game?.track===plan?[game.line.id,...recent]:recent
-    line=planPick(plan,profile,last.slice(0,3))
+    if(game?.track===plan) recent=[game.line.id,...recent.filter(id=>id!==game.line.id)].slice(0,3)
+    line=planPick(plan,profile,recent)
     side=plan.side
   }
   const seen = game?.seen || []
@@ -233,7 +252,14 @@ function start(mode, line, side, drill, track) {
     round:crypto.randomUUID().replaceAll('-',''), seq:0, mode, side, suggested,
     line:mode==='discover'?null:suggested, chess:new Chess(), ply:0, lead:'',
     mistakes:0, hints:0, shown:false, rejected:null, finished:false, drill, track,
-    change:track?decision(track,line):null
+    change:track?decision(track,line):null, reply
+  }
+  // Set up the board without recording four fictitious moves. Switching
+  // to Recall or replaying the lesson always starts from the initial board.
+  if(reply) {
+    g.ply=replyStep*2
+    g.nextReply=nextReply(line)
+    for(const san of line.moves.slice(0,g.ply)) g.chess.move(san)
   }
   if (drill) {
     Object.assign(g,drillPosition(drill))
@@ -281,6 +307,9 @@ function hint() {
 
 function showRejection(g) {
   const move = notation(g.rejected)
+  if (g.rejected==='Nc3' && g.track===plans.london && g.ply===4 && g.line.moves[3]==='Nc6') {
+    return feedback(t('londonKnight'),'x')
+  }
   feedback(g.line ? t('wrong',move,instruction(g.line.plies[g.ply])) :
     t('outside',move,options(g).join(', ')),'x')
 }
@@ -354,11 +383,16 @@ function render(g) {
     if (watching || !ply) $('#title').textContent=planName(g.track)
     $('#subtitle').textContent = reaction ? t('changed',notation(line.moves[fork]),notation(g.change.previous)) :
       watching ? variation : t('focusLine',g.track.lines.indexOf(line)+1,variation)
+    if(g.reply && ply===replyStep*2) {
+      const group=londonReplies.get(line.moves[3])
+      const number=group.length>1?' · '+t('replyNumber',group.indexOf(line)+1,group.length):''
+      $('#subtitle').textContent=notation('1.d4 d5 2.Bf4 '+line.moves[3])+number
+    }
   }
   $('#meter').innerHTML = line ? Array.from({length},(_,i)=>
     `<span class="${i<done?'filled':''} ${i && i===firstNew?'newMoves':''}"></span>`).join(''):''
   $('#hint').innerHTML = guided ? icon('repeat')+t('tryRecall') : finished ? icon('repeat')+t('replay') : icon('bulb')+t('hint')
-  $('#next').innerHTML = finished ? t('next')+' '+icon('arrow') : t(g.track?'planAnother':'newLine')+' '+icon('skip')
+  $('#next').innerHTML = nextLabel(g)+' '+icon(finished?'arrow':'skip')
   if (finished) {
     if (g.track) {
       feedback(describe(line).idea,clean && !guided?'star':'check')
@@ -387,8 +421,7 @@ async function tick(g) {
   g.finished = g.drill ? g.ply===g.drill.ply+1 : g.ply===g.line?.moves.length
   g.busy = !g.finished && g.chess.turn()!==g.side
   if (g.finished && !g.drill) {
-    recent.unshift(g.line.id)
-    recent = recent.slice(0,3)
+    recent = [g.line.id,...recent.filter(id=>id!==g.line.id)].slice(0,3)
   }
   render(g)
   if (g.finished) autoAdvance(g)
@@ -450,7 +483,7 @@ $('#name').oninvalid = () => {
   if ($('#name').validity.valueMissing) $('#name').setCustomValidity(t('requiredName'))
 }
 $('#hint').onclick = hint
-$('#next').onclick = ()=>game.single ? start('recall',game.line,game.side) : start(game.mode)
+$('#next').onclick = ()=>advance(game)
 for (const mode of modes) $('#'+mode).onclick = ()=>{
   if (game.mode===mode) return
   if (mode!=='discover' && mode!=='drill' && game.line && !game.drill) start(mode,game.line,game.side,null,game.track)

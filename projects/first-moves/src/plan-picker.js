@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { t, count, language } from './i18n.js'
-import { plans, planProgress, decision } from './plans.js'
+import { plans, planProgress, decision, londonReplies } from './plans.js'
 import { statsFor, byId } from './training.js'
 import { describe, notation } from './chess-text.js'
 import { icon } from './icons.js'
@@ -11,7 +11,7 @@ export const planName=plan=>plan ? plan.side==='b'?t('solid'):describe(plan.line
 // Show the actual position from a representative lesson, from the player's side.
 function diagram(plan) {
   const chess=new Chess()
-  const example=plan.side==='b'?byId.get('slav'):plan.lines[1]
+  const example=plan===plans.london?byId.get('london-triangle'):plan.side==='b'?byId.get('slav'):plan.lines[1]
   for(const san of example.moves) chess.move(san)
   const cells=chess.board().flat()
   if(plan.side==='b') cells.reverse()
@@ -23,9 +23,9 @@ function diagram(plan) {
 }
 
 function aim(plan) {
-  if(plan===plans.london) return [notation('1.d4 · 2.Bf4 · 3.e3'),text(
-    'Develop the bishop first. Watch how Black attacks d4 and b2.',
-    'Najpierw wyprowadź gońca. Zobacz, jak bronić d4 i b2 przed różnymi atakami.')]
+  if(plan===plans.london) return [notation('1.d4 · 2.Bf4'),text(
+    'Usually e3 comes next. First check whether Black threatens your bishop or queen.',
+    'Zwykle grasz teraz e3. Najpierw sprawdź, czy Twój goniec i hetman są bezpieczni.')]
   if(plan===plans.italian) return [notation('1.e4 · 2.Nf3 · 3.Bc4'),text(
     'After 1…e5 and 2…Nc6, decide when to protect e4 and when to push d4.',
     'Po 1…e5 i 2…Sc6 naucz się rozpoznawać, kiedy bronić e4, a kiedy zagrać d4.')]
@@ -37,6 +37,14 @@ function aim(plan) {
 export function lineTitle(plan,line) {
   const info=describe(line)
   return plan.side==='b'?notation('1.'+line.moves[0])+' · '+info.variation:info.variation
+}
+
+function shortcuts() {
+  const buttons=[...londonReplies.keys()].map(san=>
+    '<button data-reply="'+san+'">2…'+notation(san)+'</button>').join('')
+  return '<section class="londonReplies"><strong>'+text('What did Black play?','Co zagrały czarne?')+'</strong>'+
+    '<p>'+text('After 1.d4 d5 2.Bf4, tap a reply to start there.',
+      'Po 1.d4 d5 2.Gf4 wybierz ruch i ćwicz od tej pozycji.')+'</p><div>'+buttons+'</div></section>'
 }
 
 function choices(plan,profile) {
@@ -54,6 +62,7 @@ function choices(plan,profile) {
   return '<div class="planIntro">'+diagram(plan)+'<div><strong>'+key+'</strong><p>'+help+'</p></div></div>'+
     '<div class="planStart"><button class="primary" data-start="learn">'+icon('book')+t('learn')+'</button>'+
     '<button class="soft" data-start="recall">'+icon('repeat')+t('recall')+'</button></div>'+
+    (plan===plans.london?shortcuts():'')+
     '<div class="planCount"><strong>'+t('planLines')+'</strong><span>'+t('planScore',clean,plan.lines.length)+'</span></div>'+
     '<progress value="'+clean+'" max="'+plan.lines.length+'" aria-label="'+t('planMastered')+'"></progress>'+
     '<p class="planHelp">'+t('planHelp')+'</p><div class="planRows">'+rows.join('')+'</div>'
@@ -76,12 +85,15 @@ export function planPicker(dialog,choose) {
   body.onclick=e=>{
     const button=e.target.closest('button')
     if(!button) return
-    const {track,start,example}=button.dataset
+    const {track,start,example,reply}=button.dataset
     if(track) {
       selected=track==='white'?white:plans[track]
       if(selected?.side==='w') white=selected
       render()
       body.querySelector('[data-track="'+track+'"]').focus({preventScroll:true})
+    } else if(reply) {
+      dialog.close()
+      choose(plans.london,'learn',londonReplies.get(reply)[0],true)
     } else if(start || example) {
       dialog.close()
       choose(selected,start||'learn',byId.get(example))

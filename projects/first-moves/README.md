@@ -4,11 +4,13 @@
 
 Start with the London System as White. **Train → Plan** lets you change your repertoire. The app remembers your plan and mode for each name on this device. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
 
-- **White** offers the London System (16 lessons) and Italian Game (10). The London lessons start with 1.d4 and 2.Bf4. The Italian lessons assume 1.e4 e5 2.Nf3 Nc6.
+- **White** offers the London System (36 lessons) and Italian Game (10). The London lessons start with 1.d4 and 2.Bf4. The Italian lessons assume 1.e4 e5 2.Nf3 Nc6.
 - **Black** offers 17 lessons built around pawns on c6 and d5. Start with the Caro-Kann against 1.e4 and a Slav setup against 1.d4. The other lessons include 1.c4, 1.Nf3 and 1.g3. Some positions call for an exchange or a counterattack.
 - **Mix** keeps the original 22 openings and 27 continuations, with free discovery, random sides and an optional color preference.
 
-The three plans share nine existing lessons with Mix and add 34 for a total of 83 distinct lines. The shared lessons retain their IDs and scores. The first two lessons of a plan enter practice together. One clean recall or two guided finishes on a lesson in practice add another reply. You can also tap any variation in the plan to learn it immediately. **Progress** shows each plan’s results and lets you practice a specific variation. When the coach changes a move, the board highlights the decision and compares the two moves. The same position in a plan always calls for the same response, even if the move order changes.
+The three plans share nine existing lessons with Mix and add 54 for a total of 103 distinct lines. The shared lessons retain their IDs and scores. The London plan starts with six different replies to 1.d4 d5 2.Bf4 and a longer version of the first lesson. Regular practice varies the first two Black moves across recent rounds. The other plans start with two lessons each. One clean recall or two guided finishes on a lesson in practice add another reply. You can also tap any variation in the plan to learn it immediately. **Progress** shows each plan’s results and lets you practice a specific variation. When the coach changes a move, the board highlights the decision and compares the two moves. The same position in a plan always calls for the same response, even if the move order changes.
+
+In the London plan, **What did Black play?** lets you choose any of 12 second moves. Start [after 2…Nc6](https://api.kelostrada.pl/ai/first-moves/?london=Nc6) to practice five different replies to 3.e3. **More after Nc6** returns to the same position for a new continuation. **Recall** starts from move one. The link accepts the standard English notation for a button, such as `?london=Bg4`.
 
 **Board sounds** are on by default. In your player menu, use **Test** to play the check sound or uncheck **Board sounds** to mute this device. On supported iPhones and iPads, moves use the media channel, which can pause audio in other apps. Muting or leaving the app releases the session. The board plays a wooden tap for a move, a double knock for a capture and a brighter cue for check or mate, including a checking capture. Only moves played on a visible board make a sound. That includes the coach and forward steps in puzzle solutions. A coach move before the first interaction can be silent while the browser waits for a gesture.
 
@@ -82,13 +84,15 @@ The exact, case-sensitive name is the only credential. Anyone who knows it can r
 
 [api.php](../../public/first-moves/api.php) accepts JSON POST requests with a name and up to 64 events. Omit events for a read. Each attempt has a random round identifier, sequence number, side, mode, opening, lead move, step and move. The server checks legal alternatives and the expected move against [book.json](../../public/first-moves/book.json). It stores the attempt and summary in one SQLite transaction. A repeated sequence number is ignored. The client queues attempts before sending them and retries on reconnect or reopening the same profile. Progress shows the last acknowledged summary. If browser storage is disabled, leave the page open until saves succeed.
 
+A London shortcut sets up the first four half-moves locally. The build marks one line per distinct second and third Black move with `guidedStart: 2`. Only guided practice as White can start on that step. The server records only actual attempts, and a finish counts as a walkthrough. Scored opening rounds always start at step zero.
+
 Existing profiles get their one-move history from their own saved attempts. The API groups past wrong moves by line, side, step and move, filtering out old illegal drops. It caches the result under `drills` on the next write. No schema change or reset is needed. A `drill` round must start on a saved mistake, stay at the same step and end on the first correct move. The existing event queue and duplicate protection apply.
 
 Air uses the persistent file `/var/www/first-moves-data/first-moves.sqlite` outside the served tree. The directory must exist and be writable by PHP. There is no public fallback. Keep all databases and backups out of Git. Deploy only the served directory, with the book and API before the bundle, and the HTML last. Keep IDs and move orders stable for existing records and older open tabs.
 
 ## Edit and test
 
-Use Node 22 or newer in this folder. [src/lines.js](src/lines.js) holds the starting lines in standard algebraic notation. [src/coaching.js](src/coaching.js) contains the memory cues. [src/continuations.js](src/continuations.js) adds the longer lines and their explanations. [src/study-lines.js](src/study-lines.js) and [src/study-coaching.js](src/study-coaching.js) define the plans and their bilingual cues. [src/plans.js](src/plans.js) selects a lesson and finds where the opponent changes the move order. [build.mjs](build.mjs) validates the lines with chess.js, writes the server book and browser bundle, and stamps script and style links. Edit HTML, CSS and PHP directly in the served directory.
+Use Node 22 or newer in this folder. [src/lines.js](src/lines.js) holds the starting lines in standard algebraic notation. [src/coaching.js](src/coaching.js) contains the memory cues. [src/continuations.js](src/continuations.js) adds the longer lines and their explanations. [src/study-lines.js](src/study-lines.js), [src/london.js](src/london.js) and [src/study-coaching.js](src/study-coaching.js) define the plans and their bilingual cues. [src/plans.js](src/plans.js) selects a lesson and finds where the opponent changes the move order. [build.mjs](build.mjs) validates the lines with chess.js, writes the server book and browser bundle, and stamps script and style links. Edit HTML, CSS and PHP directly in the served directory.
 
 [src/i18n.js](src/i18n.js) contains both languages for the interface. [src/chess-text.js](src/chess-text.js) formats move notation, instructions and board labels for display. Update [src/openings.pl.js](src/openings.pl.js) and [src/coaching.pl.js](src/coaching.pl.js) when adding lines. The build generates the Polish install description from the same translation and preserves the app’s scope, icons and launch URL.
 
@@ -101,7 +105,7 @@ python3 -m venv .venv
 .venv/bin/python test/validate.py
 ```
 
-The Python check independently replays all 990 half-moves, checks SAN and coordinates, and compares legal move sets and piece ownership at every position.
+The Python check independently replays all 1,214 half-moves, checks SAN and coordinates, and compares legal move sets and piece ownership at every position.
 
 After changing the [knight mark](../../public/first-moves/icon.svg), run `sh icons.sh` with librsvg’s `rsvg-convert` installed to regenerate the iOS and Android home-screen icons. The [web app manifest](../../public/first-moves/manifest.webmanifest) scopes the installed app to First Moves.
 
@@ -125,7 +129,7 @@ The browser tests cover tap, drag, keyboard, castling, hints, named and free sta
 
 [The language test](test/language.mjs) switches languages in the middle of a lesson and an expanded report. It checks that both languages share a single score and no duplicate attempts reach the database.
 
-[Plan tests](test/plans.test.mjs) check that every fork is the opponent’s choice and that transpositions have consistent answers. The [mobile plan test](test/plans.mjs) plays the London System and Caro-Kann, checks a changed reply in Recall, and tests switching plans and returning to Mix. Both this and the sound test support `FM_PUBLIC=1` with saves redirected to the local API.
+[Plan tests](test/plans.test.mjs) check that every fork is the opponent’s choice and that transpositions have consistent answers. The [mobile plan test](test/plans.mjs) plays the London System and Caro-Kann, checks a changed reply in Recall, runs all five continuations after 2…Nc6, verifies a position link and tests switching plans and returning to Mix. Both this and the sound test support `FM_PUBLIC=1` with saves redirected to the local API.
 
 [The sound test](test/sound.mjs) checks the decoded Web Audio buffers in both browsers, including normal play, special moves, solution playback, mute persistence and fallback to a media element if Web Audio is unavailable.
 
@@ -135,6 +139,6 @@ The browser tests cover tap, drag, keyboard, castling, hints, named and free sta
 
 The [three board effects](src/sounds/) use original foley generated with Sound, trimmed and mixed for First Moves. The build embeds the mono WAV clips in the application bundle. [Playback](src/sound.js) runs locally and makes no audio requests.
 
-The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). The 25 original extensions and 34 additional plan lessons were reviewed separately with [Stockfish 18](https://github.com/nmrugg/stockfish.js) at depth 17. The app ships without Stockfish.
+The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). The 25 original extensions and 54 additional plan lessons were reviewed separately with [Stockfish 18](https://github.com/nmrugg/stockfish.js) at depth 17. The app ships without Stockfish.
 
 The gallery serves the [base DM Sans font](../../public/toybox/dm-sans-OFL.txt). First Moves also includes the extended Latin subset from [Fontsource](https://fontsource.org/fonts/dm-sans) for Polish letters under the [SIL Open Font License](../../public/first-moves/dm-sans-OFL.txt).

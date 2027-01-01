@@ -43,13 +43,74 @@ const tips = {
   c2c4:['Control the central square d5.','Przejmij kontrolę nad d5.']
 }
 
+// White's third move can depend on a threat that wasn't there in the
+// usual knight-on-f6 setup. Explain the immediate decision first.
+const londonResponse = {
+  Nc6:['The knight attacks d4. Your queen already guards it. Add a pawn defender and keep c3 free.',
+    'Skoczek z c6 atakuje d4. Po e3 tego pola bronią razem pion i hetman.'],
+  c5:['Black attacks d4 with c5. Defend it so you can recapture with the e-pawn.',
+    'Czarne atakują d4 pionem z c5. Podeprzyj d4, żeby w razie bicia móc odbić pionem z e3.'],
+  Bf5:['Both bishops are out. Secure d4 before challenging d5 with c4.',
+    'Oba gońce wyszły przed piony. Wesprzyj d4, zanim zaatakujesz d5 ruchem c4.'],
+  Bg4:['Playing e3 now would expose your queen on d1. Block the bishop with your knight first.',
+    'Po e3 goniec z g4 zbiłby hetmana na d1. Najpierw zasłoń go skoczkiem.'],
+  e6:['Black can play Bd6 next. Support d4 and watch your bishop on f4.',
+    'Czarne otworzyły drogę gońcowi na d6. Wesprzyj d4 i obserwuj, czy zaatakują Twojego gońca.'],
+  c6:['Black supports d5. Reinforce d4 and watch for a queen coming to b6.',
+    'Czarne umacniają d5. Wesprzyj d4 i uważaj na ruch hetmana na b6.'],
+  g6:['A bishop on g7 will look toward d4. Give the pawn extra support.',
+    'Czarne szykują gońca na g7. Z tej przekątnej może atakować d4, więc wzmocnij to pole.'],
+  f5:['The pawns on d5 and f5 control e4. Stop on e3 to support d4.',
+    'Piony d5 i f5 pilnują e4. Zatrzymaj piona na e3, skąd broni d4.'],
+  e5:['Your bishop is under attack. It can take the pawn on e5 and keep your center intact.',
+    'Pion z e5 atakuje gońca. Zbij go tym gońcem, a zachowasz piona na d4.'],
+  g5:['The pawn attacks your bishop, but nothing protects it. Take it.',
+    'Pion g5 atakuje gońca, ale sam jest bez obrony. Zbij go.'],
+  Nd7:['The knight controls e5 but leaves d4 alone. Open the way for your bishop on f1.',
+    'Skoczek z d7 pilnuje e5, ale nie atakuje d4. Otwórz drogę gońcowi z f1.']
+}
+
+function londonCue(line,ply,lan,last) {
+  if(ply===4 && line.moves[1]==='d5') return londonResponse[last]
+  if(ply===2 && last==='Nc6') return ['Your queen already guards d4. Develop your bishop as usual.','Hetman już broni piona d4 przed skoczkiem. Możesz wyprowadzić gońca.']
+  if(ply===3 && lan==='c8g4') return ['Aim at the queen through the pawn on e2.','Skieruj gońca w stronę hetmana. Na razie zasłania go pion e2.']
+  if(ply===3 && lan==='b8d7') return ['Control e5 while keeping c6 free for a pawn.','Kontroluj e5 i zostaw c6 dla piona.']
+  if(lan==='g7g5') return ['Attack the bishop, but leave the g-pawn undefended.','Pion atakuje gońca, ale wysuwa się bez osłony.']
+  if(lan==='e7e5') return ['Attack the bishop and the d4-pawn at once.','Zaatakuj jednocześnie gońca na f4 i piona d4.']
+  if(lan==='e2e3' && last==='c5') return londonResponse.c5
+  if(lan==='e2e3' && line.moves[1]==='Nc6') return londonResponse.Nc6
+  if(lan==='e2e3' && line.id==='lon-bg4') return ['Your knight now shields the queen. Open the diagonal for the bishop.','Skoczek już zasłania hetmana. Teraz możesz otworzyć drogę gońcowi z f1.']
+  if(lan==='g1f3' && last==='f5') return ['Black controls e4. Bring the knight out to guard d4 and control e5.','Po f5 czarne pilnują e4. Skoczkiem wesprzyj d4 i przejmij kontrolę nad e5.']
+  if(lan==='f1d3' && line.moves.includes('f5')) return ['Aim at f5 and clear the last square for castling.','Zaatakuj piona f5 i zwolnij ostatnie pole do roszady.']
+  if(lan==='f1e2' && last==='Bg4') return ['Break the pin on the knight by shielding your queen with a bishop.','Zasłoń hetmana gońcem, żeby uwolnić skoczka ze związania.']
+  if(lan==='f1d3' && line.moves.includes('Bf5')) return ['Challenge the bishop on f5. If it takes, recapture with the queen.','Zaatakuj gońca na f5. Jeśli zbije na d3, odbij hetmanem.']
+  if(lan==='c2c4') return ['Challenge the pawn on d5 from the side. The knight can still come to c3.','Zaatakuj d5 pionem z boku. Za pionem zostanie miejsce dla skoczka na c3.']
+  if(lan==='e2f3') return ['Recapture with the e-pawn. The g-pawn stays in front of your king.','Odbij pionem z e2. Pion g2 będzie osłaniał króla po roszadzie.']
+  if(lan==='d1c1') return ['The c-pawn blocks the way to b3. Guard b2 from c1.','Pion c2 blokuje drogę na b3. Broń b2 hetmanem z c1.']
+  if(line.id==='lon-e5') {
+    if(lan==='b8c6') return ['Attack the bishop that just captured on e5.','Zaatakuj gońca, który właśnie zbił na e5.']
+    if(lan==='e5g3') return ['Save your bishop from the knight. From g3 it still controls e5.','Wycofaj gońca przed skoczkiem. Z g3 nadal kontroluje e5.']
+    if(lan==='f8d6') return ['Offer to trade bishops along the diagonal to g3.','Zaproponuj wymianę gońców na przekątnej prowadzącej do g3.']
+  }
+  if(line.id==='lon-sc6-e5') return ({
+    d4e5:['Remove the threat to your bishop. It protects the pawn on e5.','Zbij piona atakującego gońca. Goniec będzie bronił Twojego piona na e5.'],
+    f7f6:['Attack the pawn on e5 a second time.','Dołącz do ataku skoczka na piona e5.'],
+    g1f3:['Add a second defender of e5 alongside your bishop.','Gońca wspomoże skoczek. Teraz e5 ma dwóch obrońców.'],
+    f6e5:['Remove the pawn on e5. The knight on c6 covers that square.','Zbij na e5. Skoczek z c6 broni tego pola.'],
+    f3e5:['Recapture with the knight. Your bishop can take next if needed.','Odbij skoczkiem. Jeśli czarne zbiją go na e5, odbijesz gońcem.'],
+    c6e5:['Trade knights on e5.','Wymień skoczki na e5.'],
+    f4e5:['Take the knight to finish the exchanges a pawn up.','Zbij skoczka. Po wymianach masz o piona więcej.']
+  })[lan]
+}
+
 export function studyCue(line,ply) {
   const {lan}=line.plies[ply]
   const london=line.study==='london'
   const last=line.moves[ply-1]
-  if(london && lan==='e2e3' && last==='c5') return ['Black attacks d4 with c5. Defend it so you can recapture with the e-pawn.','Czarne atakują d4 pionem z c5. Podeprzyj d4, żeby w razie bicia móc odbić pionem z e3.']
-  if(london && lan==='c2c4') return ['Black copied your bishop move. Challenge d5 before Black reinforces it with e6.','Czarne też wyprowadziły gońca. Zaatakuj d5, zanim czarne wzmocnią to pole ruchem e6.']
-  if(lan==='f1d3' && line.id==='lon-nc6') return ['Challenge the bishop on f5. If it takes, recapture with the queen.','Zaatakuj gońca na f5. Jeśli zbije na d3, odbij hetmanem.']
+  if(london) {
+    const cue=londonCue(line,ply,lan,last)
+    if(cue) return cue
+  }
   if(lan==='d2d3' && line.study==='italian' && last==='Nf6') return ['The knight attacks e4. Protect the pawn before preparing d4.','Skoczek z f6 atakuje e4. Najpierw obroń piona, dopiero potem przygotuj d4.']
   if(lan==='c7c6' && ply===1) return ['Prepare d5 and leave the way open for your bishop on c8.','Przygotuj d5 i zostaw wolną drogę gońcowi z c8.']
   if(lan==='d7d5' && last==='e4') return ['Challenge e4. The pawn on c6 can recapture if White takes.','Zaatakuj e4. Jeśli białe zbiją na d5, możesz odbić pionem z c6.']

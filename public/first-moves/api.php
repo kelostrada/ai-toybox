@@ -219,6 +219,11 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
         checkInput(!$prev || ($prev['step'] === $step && $prev['outcome'] !== 'right'));
     } else {
         $next = $prev ? $prev['step'] + (int)in_array($prev['outcome'], ['right','choice'], true) : 0;
+        // A guided London shortcut starts after Black's second move. Only
+        // real attempts are stored. Scored rounds must still start at zero.
+        if (!$prev && $mode === 'learn' && $side === 'w' && $step > 0) {
+            $next = $book[$id]['guidedStart'] ?? 0;
+        }
         checkInput($step === $next);
     }
     $ply = 2 * $step + (int)($side === 'b');

@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { randomBytes } from 'node:crypto'
 import { repertoire,byId } from '../src/training.js'
-import { plans } from '../src/plans.js'
+import { plans, londonReplies } from '../src/plans.js'
 
 const url = 'http://127.0.0.1:18731/first-moves/api.php'
 const id = () => randomBytes(16).toString('hex')
@@ -132,10 +132,35 @@ test('all plans save clean finishes, share existing results and keep individual 
   const events=round('lon-take','w','recall',{3:['g1f3']})
   const saved=await send(name,events)
   assert.deepEqual(await send(name,events),saved)
-  assert.equal(Object.keys(saved.lines).length,43)
+  assert.equal(Object.keys(saved.lines).length,63)
   assert.equal(saved.lines['london.w'].learned,1)
   assert.equal(saved.lines['london.w'].completed,2)
   assert.equal(saved.drills['lon-take.w.3'].errors.g1f3,1)
+})
+
+test('London shortcuts store actual guided answers and never skip scored moves',async()=>{
+  const name=id()
+  const from=(line,step,mode='learn')=>round(line,'w',mode).slice(step).map((event,seq)=>({...event,seq}))
+  for(const line of [...londonReplies.values()].flat()) {
+    const events=from(line.id,2)
+    const p=await send(name,events)
+    assert.deepEqual(await send(name,events),p)
+    const stats=p.lines[line.id+'.w']
+    assert.equal(p.rating,300)
+    assert.equal(stats.tests,0)
+    assert.equal(stats.clean,0)
+    assert.equal(stats.learned,1)
+    assert.equal(stats.correct,line.moves.length/2-2)
+    assert.deepEqual(Object.keys(stats.spots),events.map(e=>'m'+e.step))
+  }
+  const key=londonReplies.get('Nc6')[0].id
+  for(const mode of ['recall','discover']) await send(name,from(key,2,mode),422)
+  for(const start of [1,3,4]) await send(name,from(key,start),422)
+  await send(name,from('italian',2),422)
+  const [a,b]=from(key,2)
+  await send(name,[a,{...b,step:4}],422)
+  const retry=await send(name,[{...a,move:'g1f3'},{...a,seq:1}])
+  assert.equal(retry.drills[key+'.w.2'].errors.g1f3,1)
 })
 
 test('complete all line/color combinations on a single shared profile',async()=>{

@@ -1,4 +1,5 @@
 import { lines } from './lines.js'
+import { londonBranches } from './london.js'
 
 // A bare ID reuses an existing lesson and its results. The other entries
 // branch before the original course's fixed prefix. Keep their IDs stable.
@@ -59,6 +60,7 @@ const courses = {
       'A different move order','Inna kolejność ruchów',
       'After e6, d5 and the knight move you reach familiar ground. Keep an eye on Black’s bishop coming to d6.',
       'Po e6, d5 i wyjściu skoczka powstaje znana pozycja. Uważaj na atak gońca z d6.'],
+    ...londonBranches,
   ],
   italian: [
     'italian',
