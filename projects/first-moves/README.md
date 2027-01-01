@@ -51,6 +51,8 @@ python3 -m venv .venv
 
 The Python check independently replays all 204 half-moves, checks SAN and coordinates, and compares legal move sets and piece ownership at every position.
 
+After changing the [knight mark](../../public/first-moves/icon.svg), run `sh icons.sh` with librsvg’s `rsvg-convert` installed to regenerate the iOS and Android home-screen icons. The [web app manifest](../../public/first-moves/manifest.webmanifest) scopes the installed app to First Moves.
+
 Integration tests create synthetic profiles on loopback port 18731. Use an isolated test server. One option from the repository root is
 
 ```sh
