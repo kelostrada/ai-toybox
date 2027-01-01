@@ -169,6 +169,7 @@ function updatePuzzle(array &$profile, string $id, string $outcome, bool $clean,
     $stats = &$profile['puzzles'];
     $stats ??= ['solved'=>0, 'clean'=>0, 'correct'=>0, 'mistakes'=>0, 'hints'=>0,
         'streak'=>0, 'best'=>0, 'review'=>[], 'levels'=>[]];
+    $stats['latest'] = (int)substr($level, 1);
     $item = &$stats['levels'][$level];
     $item ??= ['solved'=>0, 'clean'=>0, 'mistakes'=>0, 'hints'=>0, 'correct'=>0, 'seen'=>[]];
     $field = match ($outcome) {

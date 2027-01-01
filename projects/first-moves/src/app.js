@@ -134,7 +134,13 @@ async function login(value) {
   $('#welcome').hidden = $('#welcomeLanguage').hidden = $('.home').hidden = true
   $('#trainer').hidden = $('#account').hidden = $('nav').hidden = false
   document.querySelectorAll('.player').forEach(el => el.hidden=false)
-  view(false,get(activityPref+':'+encodeURIComponent(name))==='puzzles')
+  const entry = new URL(location.href)
+  const puzzlesLink = entry.searchParams.get('mode')==='puzzles'
+  if(puzzlesLink) {
+    entry.searchParams.delete('mode')
+    history.replaceState(history.state,'',entry)
+  }
+  view(false,puzzlesLink || get(activityPref+':'+encodeURIComponent(name))==='puzzles')
   const mode = get(pref)
   start(modes.includes(mode) && (mode!=='drill' || mistakes(profile).length) ? mode : 'discover')
 }

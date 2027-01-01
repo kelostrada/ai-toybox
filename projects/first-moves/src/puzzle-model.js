@@ -10,6 +10,7 @@ export const completed = stats => levels.filter(n=>passed(stats,n)).length
 export const xp = stats => ((stats?.solved || 0)+(stats?.clean || 0))*5
 export const nextLevel = (stats,after=0) =>
   [...levels.slice(after),...levels.slice(0,after)].find(n=>!passed(stats,n)) || levelCount
+export const resumeLevel = stats => stats.latest && !passed(stats,stats.latest) ? stats.latest : nextLevel(stats,stats.latest)
 
 // A pending puzzle can open the next level even on a delayed connection.
 // Always project onto the last server snapshot. Discard local previews as
@@ -19,6 +20,7 @@ export function puzzleStats(saved,events=[]) {
     {solved:0,clean:0,correct:0,mistakes:0,hints:0,streak:0,best:0,review:[],levels:{}}
   for(const {line,preview} of events) {
     const [key,id] = line.split(':')
+    stats.latest=Number(key.slice(1))
     const item = stats.levels[key] ??= {solved:0,clean:0,correct:0,mistakes:0,hints:0,seen:[]}
     const field = preview==='hint'?'hints':preview==='wrong'?'mistakes':'correct'
     stats[field]++
@@ -57,9 +59,25 @@ export function choosePuzzle(level,pack,stats,recent=[],random=Math.random) {
   // Prefer easier boards first. Unlock harder bands as unassisted solves
   // accumulate, and keep drawing from the entire pack once it is exhausted.
   const band = Math.min(4,1+Math.floor((s?.clean || 0)/3))
-  const choices = fresh.length && level>11 ? pool.filter(id=>all.indexOf(id)<60*band) : pool
-  const options = choices.length ? choices : pool.length ? pool : all
+  const choices = fresh.length && level>11 ? all.slice(0,60*band).filter(id=>!seen.has(id)) : pool
+  const unplayed = choices.filter(id=>!recent.includes('L'+level+':'+id))
+  const options = unplayed.length ? unplayed : choices.length ? choices : pool.length ? pool : all
   return options[Math.floor(random()*options.length)]
+}
+
+// Endless practice begins with simple tactics. A new motif enters the draw
+// after every six clean wins, or when the player studies it on the map.
+export function mixedLevel(stats,previous,random=Math.random) {
+  const wins=levels.slice(11).reduce((sum,n)=>sum+(levelResult(stats,n)?.clean || 0),0)
+  let total=0
+  const pool=levels.filter(n=>n>=12 && n!==previous && (n<=15+Math.floor(wins/6) || levelResult(stats,n)))
+  const weights=pool.map(n=>{
+    const {solved=0,clean=0,mistakes=0,hints=0}=levelResult(stats,n)||{}
+    total+=1+(solved-clean+Math.min(solved+1,mistakes+hints))/(solved+1)
+    return total
+  })
+  const draw=random()*total
+  return pool[weights.findIndex(w=>draw<w)]
 }
 
 export function unpack(level,key,record) {

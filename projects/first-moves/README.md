@@ -1,6 +1,6 @@
 # First Moves
 
-[Play in the AI Toybox](https://api.kelostrada.pl/ai/first-moves/)
+[Play in the AI Toybox](https://api.kelostrada.pl/ai/first-moves/) · [Open the puzzle map](https://api.kelostrada.pl/ai/first-moves/?mode=puzzles)
 
 Practice 49 lines as either color. The library groups 22 starting lines with 27 continuations and variations. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
 
@@ -19,6 +19,8 @@ The [Polish terminology guide](NAZEWNICTWO.md) lists all 49 lessons, distinguish
 **Puzzles** has 36 levels in six chapters. Use the map or the level list to start anywhere. Complete four distinct positions per level for levels 1–11 and six for the rest. Revisit a completed level to keep practicing with no daily cap. The first 11 levels teach piece movement, check, castling, promotion and en passant on 132 original positions. The other 25 each have 240 positions from the [Lichess puzzle database](https://database.lichess.org/#puzzles) under CC0, balanced by color and split into four difficulty bands. The harder bands enter after three, six and nine clean solves on that level. Unseen positions take priority until the pack is exhausted.
 
 The opponent plays the introductory move in real-game puzzles. Tap **Lesson** for the idea and **Hint** to highlight the piece, then again to see the move. The two stages count as one hint per decision. Finish to replay the solution, including alternate mating moves. A clean solve awards 10 XP, a solve with mistakes or hints awards 5 XP. A hint or miss adds the position to the review queue, which holds up to 80 positions. Solve it cleanly to remove it. Puzzle progress, streaks and mistakes are independent of opening accuracy, Elo and One move.
+
+Use **Levels → Endless mix** to practice without returning to the map. This starts with four tactical themes and adds another after each six clean tactical solves. Studying a harder topic directly also adds it to the mix. Topics with more misses and hints get extra weight. The map resumes at the most recently played level, or advances when the level is complete. During playback, arrows trace the actual moves, checks, forks and lines of attack on the board.
 
 The API reads the same [level packs](../../public/first-moves/puzzles/) as the client. Each entry contains the initial FEN, optional introductory move, alternating solution moves in UCI, puzzle difficulty and a pair of legal and accepted move lists for each decision. Keep level numbers, puzzle IDs and solution paths stable. Deploy these packs before the API, bundle, stylesheet and finally the HTML. Existing profiles acquire their puzzle summary on the first attempt.
 

@@ -35,7 +35,7 @@ try {
   await page.goto(base)
   await page.waitForSelector('#welcomeLanguage [data-lang=pl][aria-pressed=true]')
   assert.equal(await page.getAttribute('html','lang'),'pl')
-  assert.equal(await page.title(),'First Moves · Debiuty szachowe')
+  assert.equal(await page.title(),'First Moves · Debiuty i zadania szachowe')
   assert.equal(await page.getAttribute('link[rel=manifest]','href'),'manifest.pl.webmanifest')
   await checkLayout('welcome')
   await page.fill('#name',name)

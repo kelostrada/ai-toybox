@@ -29,6 +29,7 @@ export function board(el, play) {
   }
   function draw(last) {
     el.querySelector('.guide')?.remove()
+    el.querySelector('.analysis')?.remove()
     for (const [key,cell] of Object.entries(cells)) {
       const p = chess.get(key)
       cell.classList.toggle('last', last?.from===key || last?.to===key)
@@ -71,15 +72,38 @@ export function board(el, play) {
     const cell = cells[to]
     setTimeout(()=>cell.classList.remove('wrong'),590)
   }
+  function position(sq) {
+    const i = Object.keys(cells).indexOf(sq)
+    return [(i%8)*10+5,Math.floor(i/8)*10+5]
+  }
+  // Keep the centers of the target squares clear so the player can see
+  // the attacked pieces, even when two arrows meet at the same square.
+  function trace(lines) {
+    el.querySelector('.analysis')?.remove()
+    if (!lines.length) return
+    const paths=lines.map(({from,to,kind})=>{
+      const [x,y]=position(from), [u,v]=position(to)
+      const dx=u-x,dy=v-y
+      const knight=kind==='move' && Math.abs(dx*dy)===200
+      const a=knight && Math.abs(dx)===20?u:x, b=knight && Math.abs(dy)===20?v:y
+      const angle=Math.atan2(v-b,u-a)*180/Math.PI
+      const length=Math.hypot(u-a,v-b)
+      return `<g class="${kind}">
+        ${knight?`<path d="M${x} ${y}L${a} ${b}"/>`:''}
+        <g transform="translate(${a} ${b}) rotate(${angle})">
+          <path d="M${knight?0:3.3} 0H${length-3.6}"/>
+          <path d="M${length-5.2} -1.6l1.6 1.6-1.6 1.6"/>
+        </g>
+        ${kind==='move'?'':`<circle cx="${u}" cy="${v}" r="4.48"/>`}
+      </g>`
+    }).join('')
+    el.insertAdjacentHTML('beforeend',`<svg class="analysis" viewBox="0 0 80 80" aria-hidden="true">${paths}</svg>`)
+  }
   function hint(m) {
     el.querySelector('.guide')?.remove()
     cells[m.from].classList.add('hinted')
     if (!m.to) return
     cells[m.to].classList.add('target')
-    const position = sq => {
-      const i = Object.keys(cells).indexOf(sq)
-      return [(i%8)*10+5,Math.floor(i/8)*10+5]
-    }
     const [x,y] = position(m.from), [endX,endY] = position(m.to)
     const length = Math.hypot(endX-x,endY-y)
     const angle = Math.atan2(endY-y,endX-x)*180/Math.PI
@@ -163,5 +187,5 @@ export function board(el, play) {
     const next = Object.values(cells)[Object.values(cells).indexOf(e.target)+d]
     if (next) {e.target.tabIndex=-1;next.tabIndex=0;next.focus()}
   }
-  return {setup,move,reject,hint,relabel,enable(value){enabled=value;el.classList.toggle('interactive',value)}}
+  return {setup,move,reject,hint,trace,relabel,enable(value){enabled=value;el.classList.toggle('interactive',value)}}
 }

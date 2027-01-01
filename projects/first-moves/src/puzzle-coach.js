@@ -32,6 +32,58 @@ export function goal(puzzle,step=0) {
 }
 
 const value = {k:50,q:9,r:5,b:3,n:3,p:1}
+
+// Walk the ray past the first target to find the piece it shields. Only
+// show a pin or skewer when the order and value of the two targets fit.
+function alignment(level,m,board,targets) {
+  if(![16,17].includes(level) || !'brq'.includes(m.promotion || m.piece)) return
+  for(const front of targets) {
+    const dx=Math.sign(front.square.charCodeAt(0)-m.to.charCodeAt(0))
+    const dy=Math.sign(front.square[1]-m.to[1])
+    let file=front.square.charCodeAt(0)+dx, rank=Number(front.square[1])+dy
+    while(file>=97 && file<=104 && rank>=1 && rank<=8) {
+      const square=String.fromCharCode(file)+rank
+      const back=board.get(square)
+      if(back) {
+        const order=value[front.type]-value[back.type]
+        if(back.color!==m.color && (level===16?order<0:order>0)) return {front,back:{...back,square}}
+        break
+      }
+      file+=dx
+      rank+=dy
+    }
+  }
+}
+
+function threats(puzzle,m,board) {
+  const enemy=board.board().flat().filter(p=>p?.color===board.turn())
+  const king=enemy.find(p=>p.type==='k')
+  const checks=board.attackers(king.square,m.color)
+  const targets=enemy.filter(p=>board.attackers(p.square,m.color).includes(m.to))
+    .sort((a,b)=>value[b.type]-value[a.type])
+  const pieces=targets.filter(p=>p.type!=='p')
+  const ray=alignment(puzzle.level,m,board,targets)
+  return {checks,king,targets:pieces,ray}
+}
+
+export function highlights(puzzle,m) {
+  const move=[{from:m.from,to:m.to,kind:'move'}]
+  if(m.isEnPassant()) return [...move,{from:m.to,to:m.to[0]+m.from[1],kind:'capture'}]
+  if(m.isKingsideCastle() || m.isQueensideCastle()) {
+    const [a,b]=m.isKingsideCastle()?['h','f']:['a','d']
+    return [...move,{from:a+m.to[1],to:b+m.to[1],kind:'move'}]
+  }
+  if(puzzle.level<7) return move
+  const board=new Chess(m.after)
+  const {checks,king,targets,ray}=threats(puzzle,m,board)
+  if(ray) return [{from:m.to,to:ray.front.square,kind:'attack'},{from:ray.front.square,to:ray.back.square,kind:'behind'}]
+  if(checks.length && (board.isCheckmate() || checks.length>1 || !checks.includes(m.to) || targets.length<2)) {
+    return checks.map(from=>({from,to:king.square,kind:'attack'}))
+  }
+  if(targets.length>=2) return targets.slice(0,2).map(p=>({from:m.to,to:p.square,kind:'attack'}))
+  return move
+}
+
 // Use the played move (including any alternative solution), not the book's
 // principal variation, to explain what actually changed on the board.
 export function explain(puzzle,m) {
@@ -61,11 +113,12 @@ export function explain(puzzle,m) {
     ][puzzle.level]
     return say('You captured ','Udało się zbić ')+target(m.captured,m.to)+' '+how+'.'
   }
-  const opposing = board.board().flat().filter(p=>p?.color===them)
-  const targets = opposing.filter(p=>p.type!=='p' && board.attackers(p.square,m.color).includes(m.to))
-    .sort((a,b)=>value[b.type]-value[a.type])
-  const king = opposing.find(p=>p.type==='k')
-  const checks=board.attackers(king.square,m.color)
+  const {targets,ray,checks}=threats(puzzle,m,board)
+  if(ray) {
+    const rear=target(ray.back.type,ray.back.square)
+    return say('Moving the piece on '+ray.front.square+' would expose '+rear+'.',
+      'Odejście z pola '+ray.front.square+' odsłoniłoby '+rear+'.')
+  }
   if(checks.length>1) return say('Double check from ','Podwójny szach z pól ')+checks.join(say(' and ',' i '))+say('. Only a king move works.','. Tylko ruch króla może pomóc.')
   if(check && !checks.includes(m.to)) return say('Moving off '+m.from+' uncovers a check from ',
     'Odejście z '+m.from+' odsłania szacha z pola ')+checks[0]+'.'

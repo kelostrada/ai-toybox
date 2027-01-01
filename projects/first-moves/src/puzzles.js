@@ -5,8 +5,8 @@ import { piece } from './pieces.js'
 import { color, notation, instruction } from './chess-text.js'
 import { t } from './i18n.js'
 import { lesson, chapterName, say } from './puzzle-lessons.js'
-import { goal, explain, wrongNote, promotionName } from './puzzle-coach.js'
-import { chapterOf, choosePuzzle, earned, levels, levelResult, nextLevel, passed, perChapter, quota, unpack, xp } from './puzzle-model.js'
+import { goal, explain, highlights, wrongNote, promotionName } from './puzzle-coach.js'
+import { chapterOf, choosePuzzle, earned, levels, levelResult, mixedLevel, nextLevel, passed, perChapter, quota, resumeLevel, unpack, xp } from './puzzle-model.js'
 import { landscape, marker, trailNodes } from './puzzle-map.js'
 
 const packs = new Map()
@@ -30,7 +30,7 @@ function rows(n,stats) {
 export function puzzleMode(root,getStats,record) {
   const $ = sel=>root.querySelector(sel)
   const modal = document.querySelector('#puzzleDialog'), body=document.querySelector('#puzzleBody')
-  let selected, game, ui, showing, loading, recent=[], playback, inReview=false
+  let selected, game, ui, showing, loading, recent=[], playback, run='trail'
   const close=()=>modal.close()
   function dialog(title,content) {
     body.innerHTML='<h2 id="puzzleDialogTitle">'+title+'</h2>'+content
@@ -40,12 +40,12 @@ export function puzzleMode(root,getStats,record) {
   function allLevels() {
     const stats=getStats()
     dialog(say('All levels','Wszystkie poziomy'),`
-      <p>${say('Pick any lesson. Earn a check by solving different positions. You can keep playing even after completing a level.',
-        'Wybierz dowolną lekcję. Rozwiąż różne pozycje, aby ukończyć poziom. Na każdym możesz grać dalej bez limitu.')}</p>
+      <button id="mixPuzzles" class="primary">${icon('puzzle')}${say('Endless mix','Miks bez końca')}${icon('arrow')}</button>
+      <p>${say('Mix starts with simple tactics and adds new themes as you improve. You can also pick any level and keep playing after earning its check mark.',
+        'W miksie zaczynasz od prostych zadań taktycznych. Z czasem dochodzą kolejne motywy. Możesz też wybrać dowolny poziom i ćwiczyć dalej po jego ukończeniu.')}</p>
       ${stats.review.length?'<button id="reviewMisses" class="soft">'+icon('repeat')+reviewLabel(stats)+'</button>':''}
       ${Array.from({length:6},(_,c)=>`<h3>${chapterName(c)}</h3><div class="trailRows">${rows(c*6+1,stats)}</div>`).join('')}`)
     for(const b of body.querySelectorAll('[data-stop]')) b.setAttribute('aria-pressed',+b.dataset.stop===selected)
-    body.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
   }
   function details() {
     const {puzzle:p}=game
@@ -72,13 +72,15 @@ export function puzzleMode(root,getStats,record) {
     if(button.id==='understood') close()
     if(button.dataset.stop) {close();map(+button.dataset.stop)}
     if(button.id==='reviewMisses') {close();review()}
+    if(button.id==='mixPuzzles') {close();run='mix';begin(mixedLevel(getStats()))}
   }
   function map(n,from) {
     stopReplay()
+    root.removeAttribute('aria-busy')
     loading=game=ui=null
-    inReview=false
+    run='trail'
     const stats=getStats()
-    selected=n || nextLevel(stats)
+    selected=n || resumeLevel(stats)
     const chapter=chapterOf(selected)
     root.className='trail'
     root.innerHTML=`
@@ -126,7 +128,8 @@ export function puzzleMode(root,getStats,record) {
         <div><small>${levelName(n)}${done?' · '+say('Complete','Ukończono'):''}</small><h2>${title}</h2></div>
         <div class="stopScore" style="--pct:${100*earned(stats,n)/quota(n)}%"><b>${done?icon('check'):counter(stats,n)}</b></div>
       </div>
-      ${done?'<small>'+say('Solved','Rozwiązane')+' · '+s.solved+'　'+say('Clean','Bez błędu')+' · '+s.clean+'</small>':''}
+      ${done?'<small>'+say('Solved','Rozwiązane')+' · '+s.solved+'　'+say('Clean','Bez błędu')+' · '+s.clean+'</small>':
+        '<p class="trailCue">'+lesson(n).cue+'</p>'}
       <div class="startButtons">
         ${stats.review.length?`<button class="soft" id="reviewPuzzles">${reviewLabel(stats)}</button>`:''}
         <button class="primary" id="playPuzzle">${done?say('Keep playing','Graj dalej'):say('Solve a puzzle','Rozwiąż zadanie')}${icon('arrow')}</button>
@@ -139,13 +142,15 @@ export function puzzleMode(root,getStats,record) {
     if(!packs.has(n)) {
       try {
         root.setAttribute('aria-busy','true')
-        const response=await fetch('./puzzles/L'+n+'.json')
+        ui?.enable(false)
+        const response=await fetch('./puzzles/L'+n+'.json',{signal:AbortSignal.timeout(10000)})
         if(!response.ok) throw Error()
         const pack=await response.json()
         packs.set(n,pack)
       } catch {
         if(loading!==load || !showing) return
         loading=null
+        if(game) paint()
         dialog(say('Couldn’t load the lesson','Nie udało się wczytać lekcji'),`
           <p>${say('Check your connection. Your progress is safe.','Sprawdź połączenie. Twoje postępy są zapisane.')}</p>
           <button class="primary" id="loadAgain">${say('Try again','Spróbuj ponownie')}</button>`)
@@ -198,7 +203,7 @@ export function puzzleMode(root,getStats,record) {
   function review() {
     const items=getStats().review
     if(!items.length) return map(selected)
-    inReview=true
+    run='review'
     const id=items.find(id=>!recent.includes(id)) || items.find(id=>id!==recent[0]) || items[0]
     const [level,key]=id.split(':')
     return begin(+level.slice(1),key)
@@ -259,7 +264,7 @@ export function puzzleMode(root,getStats,record) {
   }
   function hint() {
     const g=game
-    if(!g || g.busy || g.finished) return
+    if(!g || g.busy || g.finished || loading) return
     g.rejected=null
     if(!g.hint) {g.help++;log(g,'hint','hint')}
     g.hint=Math.min(g.hint+1,2)
@@ -304,6 +309,7 @@ export function puzzleMode(root,getStats,record) {
   }
   function runReplay() {
     if(playback) {stopReplay();paint();return}
+    $('.burst')?.remove()
     if(!game.frame || game.frame===game.history.length) showStep(0)
     playback=setInterval(()=>showStep(game.frame+1),1800)
     paint()
@@ -314,8 +320,12 @@ export function puzzleMode(root,getStats,record) {
     if(m.color===g.puzzle.side) return notation(m.san)+' · '+explain(g.puzzle,m)
     const prefix=say('Opponent plays ','Rywal gra ')+notation(m.san)+'. '
     if(m.san.includes('+')) return prefix+say('Your king is in check.','Twój król jest szachowany.')
-    if(m.captured) return prefix+say('The capture changes the position on ','Po biciu zmienia się sytuacja na ')+m.to+'.'
+    if(m.captured) return prefix+say('Look for a reply after the capture on ','Poszukaj odpowiedzi po biciu na ')+m.to+'.'
     return prefix+goal(g.puzzle,g.frame/2)
+  }
+  function showLevel(stats) {
+    const label=run==='review'?say('Review','Powtórka'):run==='mix'?say('Mix','Miks'):levelName(selected)
+    $('#puzzleLevel').textContent=label+' · '+counter(stats,selected)
   }
   function paint() {
     const g=game,p=g.puzzle,n=p.level
@@ -324,10 +334,12 @@ export function puzzleMode(root,getStats,record) {
     const done=g.finished
     const total=p.answers.length
     const step=Math.floor(g.history.length/2)
-    ui.enable(!done && !g.busy)
+    ui.enable(!done && !g.busy && !loading)
+    const shown=replay?g.history[g.frame-1]:done || g.history.length%2?g.history.at(-1):null
+    if(shown) ui.trace(highlights(p,shown))
     $('#puzzleBack').innerHTML=icon('back')+say('Map','Mapa')
     $('#puzzleInfo span').textContent=say('Lesson','Lekcja')
-    $('#puzzleLevel').textContent=(inReview?say('Review','Powtórka'):levelName(n))+' · '+counter(stats,n)
+    showLevel(stats)
     $('#puzzleBoard').setAttribute('aria-label',t('board'))
     const status=$('#taskStatus')
     status.innerHTML=replay?icon('play')+say('Solution','Rozwiązanie')+' · '+g.frame+'/'+g.history.length :
@@ -377,8 +389,7 @@ export function puzzleMode(root,getStats,record) {
         ${iconButton('replayNext','right',say('Forward one move','Kolejny ruch'),g.frame===g.history.length)}
         <button id="reviewDone" class="soft">${t('done')}</button>`
     } else if(done) {
-      const next=inReview ? stats.review.length? t('nextMove'):say('Map','Mapa') :
-        g.advanced ? say('Map','Mapa') : t('nextMove')
+      const next=(run==='review' && !stats.review.length || run==='trail' && g.advanced) ? say('Map','Mapa') : t('nextMove')
       actions.innerHTML=`${iconButton('retryPuzzle','repeat',say('Try this position again','Powtórz pozycję'))}
         <button id="puzzleReview" class="soft">${icon('play')}${say('Solution','Rozwiązanie')}</button>
         ${main('puzzleNext',next)}`
@@ -391,6 +402,7 @@ export function puzzleMode(root,getStats,record) {
   root.onclick=e=>{
     const b=e.target.closest('button')
     if(!b || b.disabled || b.dataset.square) return
+    if(loading && b.id!=='puzzleBack') return
     if(b.dataset.stop) {
       const n=+b.dataset.stop
       if(n===selected) return begin(n)
@@ -415,7 +427,8 @@ export function puzzleMode(root,getStats,record) {
       case 'retryPuzzle': return begin(p.level,p.key)
       case 'puzzleSkip':
       case 'puzzleNext':
-        if(inReview) return review()
+        if(run==='review') return review()
+        if(run==='mix') return begin(mixedLevel(getStats(),p.level))
         if(game.advanced) return map(nextLevel(getStats(),selected),selected)
         return begin(p.level)
       case 'puzzleReview': return runReplay()
@@ -450,7 +463,7 @@ export function puzzleMode(root,getStats,record) {
   }
   function refresh() {
     if(!showing || loading) return
-    if(game) $('#puzzleLevel').textContent=(inReview?say('Review','Powtórka'):levelName(selected))+' · '+counter(getStats(),selected)
+    if(game) showLevel(getStats())
     else updateMap(getStats())
   }
   return {show,leave,reset,refresh,review,backToMap:()=>map(selected)}

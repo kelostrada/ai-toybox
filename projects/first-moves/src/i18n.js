@@ -27,9 +27,9 @@ export function count(n,key) {
 
 // Keep complete phrases together so word order and inflections can differ.
 export const messages = {
-  title:['First Moves · Chess openings','First Moves · Debiuty szachowe'],
-  description:['Learn chess openings by playing both sides. Discover a line, recall it from memory and practice the moves you miss.',
-    'Ucz się debiutów szachowych, grając białymi i czarnymi. Poznaj wariant, zagraj go z pamięci i poćwicz trudne ruchy.'],
+  title:['First Moves · Chess openings and puzzles','First Moves · Debiuty i zadania szachowe'],
+  description:['Practice chess openings as White or Black and solve puzzles from the basic moves to advanced tactics.',
+    'Ćwicz debiuty białymi i czarnymi. Rozwiązuj zadania od podstawowych ruchów po zaawansowane kombinacje.'],
   language:['Language','Język'],
   main:['Main','Nawigacja główna'],
   train:['Train','Trening'],
@@ -43,10 +43,10 @@ export const messages = {
   coach:['Coach','Trener'],
   board:['Chessboard','Szachownica'],
   you:['You','Ty'],
-  welcomeLabel:['Chess opening trainer','Trening debiutów'],
+  welcomeLabel:['Chess training','Trening szachowy'],
   headline:['Make the first<br><em>moves count.</em>','Zacznij partię<br><em>z pomysłem.</em>'],
-  intro:['Learn a few moves at a time. Play both sides, get a hint when you’re stuck, and revisit the openings you find tricky.',
-    'Ucz się po kilka ruchów. Graj białymi i czarnymi, korzystaj z podpowiedzi i wracaj do debiutów, które sprawiają Ci trudność.'],
+  intro:['Practice openings or solve puzzles on the map. Get a hint when you’re stuck and revisit tricky positions.',
+    'Ćwicz debiuty lub rozwiązuj zadania na mapie. Korzystaj z podpowiedzi i wracaj do pozycji, które sprawiają Ci trudność.'],
   name:['Your name','Twój pseudonim'],
   placeholder:['Enter a name to play','Wpisz pseudonim'],
   start:['Start training','Zacznij trening'],

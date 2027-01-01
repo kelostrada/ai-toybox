@@ -1,7 +1,7 @@
 {
   "name": "First Moves",
   "short_name": "First Moves",
-  "description": "Learn chess openings by playing both sides.",
+  "description": "Practice chess openings as White or Black and solve puzzles from the basic moves to advanced tactics.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

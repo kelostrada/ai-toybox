@@ -1,7 +1,7 @@
 {
   "name": "First Moves",
   "short_name": "First Moves",
-  "description": "Ucz się debiutów szachowych, grając białymi i czarnymi. Poznaj wariant, zagraj go z pamięci i poćwicz trudne ruchy.",
+  "description": "Ćwicz debiuty białymi i czarnymi. Rozwiązuj zadania od podstawowych ruchów po zaawansowane kombinacje.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

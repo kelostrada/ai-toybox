@@ -3,6 +3,9 @@
 import { strict as assert } from 'node:assert'
 import { readFile } from 'node:fs/promises'
 import { Chess } from 'chess.js'
+import { unpack } from '../src/puzzle-model.js'
+import { explain, highlights } from '../src/puzzle-coach.js'
+import { setLanguage } from '../src/i18n.js'
 
 let count=0, decisions=0, mates=0
 const positions = new Set()
@@ -12,8 +15,10 @@ for (let level=1;level<=36;level++) {
   let white=0
   for (const [id,[fen,lead,moves,rating,steps]] of Object.entries(data)) {
     const key = level+':'+id
+    const puzzle=unpack(level,id,data[id])
     const game = new Chess(fen)
     if (lead) game.move(lead)
+    assert.equal(puzzle.side,game.turn())
     if (game.turn()==='w') white++
     assert.equal(rating>0,level>11)
     assert.equal(game.isGameOver(),false,key)
@@ -39,6 +44,19 @@ for (let level=1;level<=36;level++) {
       }
       const m = game.move(lan)
       assert.equal(m.lan,lan,key)
+      for (const {from,to,kind} of highlights(puzzle,m)) {
+        assert.notEqual(from,to,key)
+        if(kind==='attack') {
+          assert.equal(game.get(to).color,game.turn(),key)
+          assert.ok(game.attackers(to,m.color).includes(from),key)
+        }
+      }
+      if(i%2===0) for(const language of ['en','pl']) {
+        setLanguage(language)
+        const note=explain(puzzle,m)
+        assert.ok(note.length,key)
+        assert.doesNotMatch(note,/undefined|NaN/,key)
+      }
       if(level===9) assert.match(m.san,/^O-O/)
       if(level===10) assert.equal(m.promotion,'q')
       if(level===11) assert.ok(m.isEnPassant())
