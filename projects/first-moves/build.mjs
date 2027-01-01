@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import { readFile, writeFile, copyFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { lines } from './src/lines.js'
+import { messages } from './src/i18n.js'
 
 const dir = '../../public/first-moves/'
 const book = {}
@@ -25,6 +26,11 @@ for (const { id, level, moves, parent, prefix, fork } of lines) {
 }
 await writeFile(dir+'book.json', JSON.stringify(book) + '\n')
 await copyFile('node_modules/chess.js/LICENSE', dir+'chess-LICENSE.txt')
+await copyFile('node_modules/@fontsource-variable/dm-sans/files/dm-sans-latin-ext-wght-normal.woff2',dir+'dm-sans-latin-ext.woff2')
+const fontLicense = await readFile('node_modules/@fontsource-variable/dm-sans/LICENSE','utf8')
+await writeFile(dir+'dm-sans-OFL.txt',fontLicense.replace(/[ \t]+$/gm,''))
+const manifest = JSON.parse(await readFile(dir+'manifest.webmanifest','utf8'))
+await writeFile(dir+'manifest.pl.webmanifest', JSON.stringify({...manifest,lang:'pl',description:messages.description[1]},null,2)+'\n')
 await build({entryPoints:['src/app.js'], outfile:dir+'trainer.js', bundle:true, format:'esm',
   target:'es2020', minify:true, banner:{js:'/*! First Moves · Includes chess.js (BSD-2-Clause), see chess-LICENSE.txt. */'}})
 let html = await readFile(dir+'index.html','utf8')

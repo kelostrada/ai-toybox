@@ -119,11 +119,3 @@ export function compatible(chess) {
   const played = chess.history()
   return repertoire.filter(line => played.every((san,i) => line.moves[i] === san))
 }
-
-export const roles = {p:'pawn', n:'knight', b:'bishop', k:'king', q:'queen', r:'rook'}
-export const color = side => side === 'w' ? 'White' : 'Black'
-export const instruction = move => {
-  const role = roles[move.piece]
-  const label = move.san.startsWith('O-O') ? 'Castle · King' : role[0].toUpperCase()+role.slice(1)
-  return label+' '+move.from+' → '+move.to
-}

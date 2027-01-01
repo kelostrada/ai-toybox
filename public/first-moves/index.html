@@ -11,102 +11,113 @@
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=8dfab19fe0">
-  <script type="module" src="trainer.js?v=c176d55dc8"></script>
+  <link rel="stylesheet" href="style.css?v=d8d9b70aff">
+  <script type="module" src="trainer.js?v=65ee4e135f"></script>
 </head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs id="symbols"></defs></svg>
   <header>
     <div class="top">
       <a class="brand" href="#practice" aria-label="First Moves" draggable="false"><img src="icon.svg" alt="" width="42" height="42" draggable="false"><span>First Moves</span></a>
-      <nav hidden aria-label="Main">
-        <button id="trainNav" aria-current="page"><i data-icon="board"></i>Train</button>
-        <button id="statsNav"><i data-icon="chart"></i>Progress</button>
+      <nav hidden data-label="main" aria-label="Main">
+        <button id="trainNav" aria-current="page"><i data-icon="board"></i><span data-i18n="train">Train</span></button>
+        <button id="statsNav"><i data-icon="chart"></i><span data-i18n="progress">Progress</span></button>
       </nav>
       <a href="../" class="home"><i data-icon="grid"></i>AI Toybox</a>
-      <button id="account" hidden aria-label="Player menu" aria-haspopup="dialog"><b></b><span></span><i data-icon="down"></i></button>
+      <div id="welcomeLanguage" class="languages" role="group" data-label="language" aria-label="Language">
+        <button type="button" data-lang="en" lang="en">English</button>
+        <button type="button" data-lang="pl" lang="pl">Polski</button>
+      </div>
+      <button id="account" hidden data-label="playerMenu" aria-label="Player menu" aria-haspopup="dialog"><b></b><span></span><i data-icon="down"></i></button>
     </div>
   </header>
   <main>
-    <section id="practice" class="welcome" aria-label="Chess openings trainer">
+    <section id="practice" class="welcome" data-label="practice" aria-label="Chess openings trainer">
       <div class="stage">
-        <div class="player opponent" hidden><span class="avatar"><i data-icon="bot"></i></span><strong>Coach</strong><span class="side"></span><span class="turn"></span></div>
-        <div id="board" aria-label="Chessboard" role="group"></div>
-        <div class="player self" hidden><span class="avatar"></span><strong>You</strong><span class="side"></span><span id="rating"></span><span class="turn"></span></div>
+        <div class="player opponent" hidden><span class="avatar"><i data-icon="bot"></i></span><strong data-i18n="coach">Coach</strong><span class="side"></span><span class="turn"></span></div>
+        <div id="board" data-label="board" aria-label="Chessboard" role="group"></div>
+        <div class="player self" hidden><span class="avatar"></span><strong data-i18n="you">You</strong><span class="side"></span><span id="rating"></span><span class="turn"></span></div>
       </div>
       <form id="welcome">
-        <div class="eyebrow"><span class="rule"></span> Chess opening trainer</div>
-        <h1>Make the first<br><em>moves count.</em></h1>
-        <p>Learn a few moves at a time. Play both sides, get a hint when you’re stuck, and revisit the openings you find tricky.</p>
-        <label for="name">Your name</label>
+        <div class="eyebrow"><span class="rule"></span><span data-i18n="welcomeLabel">Chess opening trainer</span></div>
+        <h1 data-i18n="headline">Make the first<br><em>moves count.</em></h1>
+        <p data-i18n="intro">Learn a few moves at a time. Play both sides, get a hint when you’re stuck, and revisit the openings you find tricky.</p>
+        <label for="name" data-i18n="name">Your name</label>
         <input id="name" required maxlength="32" autocomplete="off" placeholder="Enter a name to play" autocapitalize="words" spellcheck="false">
-        <button class="primary">Start training <i data-icon="arrow"></i></button>
-        <small><i data-icon="info"></i>We’ll remember you here. Anyone using the exact same name can see and update your progress.</small>
+        <button class="primary"><span data-i18n="start">Start training</span> <i data-icon="arrow"></i></button>
+        <small><i data-icon="info"></i><span data-i18n="shared">We’ll remember you here. Anyone using the exact same name can see and update your progress.</span></small>
       </form>
       <section id="trainer" hidden>
         <div class="modes">
-          <button id="discover" aria-pressed="true"><i data-icon="compass"></i>Discover</button>
-          <button id="learn" aria-pressed="false"><i data-icon="book"></i>Learn</button>
-          <button id="recall" aria-pressed="false"><i data-icon="repeat"></i>Recall</button>
+          <button id="discover" aria-pressed="true"><i data-icon="compass"></i><span data-i18n="discover">Discover</span></button>
+          <button id="learn" aria-pressed="false"><i data-icon="book"></i><span data-i18n="learn">Learn</span></button>
+          <button id="recall" aria-pressed="false"><i data-icon="repeat"></i><span data-i18n="recall">Recall</span></button>
         </div>
         <div class="lesson">
           <div class="lessonTop">
             <div class="eyebrow" id="status"></div>
-            <button id="notes" aria-haspopup="dialog"><i data-icon="book"></i><span>Moves</span></button>
+            <button id="notes" aria-haspopup="dialog"><i data-icon="book"></i><span data-i18n="moves">Moves</span></button>
           </div>
           <h1 id="title"></h1>
           <p id="subtitle"></p>
           <div id="meter" aria-hidden="true"></div>
-          <div id="history" aria-label="Moves played"></div>
+          <div id="history" data-label="history" aria-label="Moves played"></div>
           <div id="feedback" aria-live="polite"></div>
           <div class="actions">
-            <button id="hint" class="soft"><i data-icon="bulb"></i>Hint</button>
-            <button id="next">New line <i data-icon="skip"></i></button>
+            <button id="hint" class="soft"><i data-icon="bulb"></i><span data-i18n="hint">Hint</span></button>
+            <button id="next"><span data-i18n="newLine">New line</span> <i data-icon="skip"></i></button>
           </div>
         </div>
       </section>
     </section>
-    <section id="progress" hidden aria-label="Your progress"></section>
+    <section id="progress" hidden data-label="report" aria-label="Your progress"></section>
   </main>
   <button id="sync" hidden></button>
   <footer>
     <a href="../"><i data-icon="grid"></i>AI Toybox</a>
-    <button id="about"><i data-icon="info"></i>How to play</button>
+    <button id="about"><i data-icon="info"></i><span data-i18n="help">How to play</span></button>
   </footer>
   <dialog id="menu" aria-labelledby="menuTitle">
-    <button class="close" aria-label="Close"><i data-icon="x"></i></button>
-    <h2 id="menuTitle">Practice settings</h2>
+    <button class="close" data-label="close" aria-label="Close"><i data-icon="x"></i></button>
+    <h2 id="menuTitle" data-i18n="settings">Practice settings</h2>
     <p id="player"></p>
-    <fieldset>
-      <legend>Play as</legend>
-      <div class="modes" id="colors">
-        <button data-color="random" aria-pressed="true">Random</button>
-        <button data-color="w" aria-pressed="false">White</button>
-        <button data-color="b" aria-pressed="false">Black</button>
+    <div class="languageSetting"><strong data-i18n="language">Language</strong>
+      <div id="menuLanguage" class="languages" role="group" data-label="language" aria-label="Language">
+        <button type="button" data-lang="en" lang="en">English</button>
+        <button type="button" data-lang="pl" lang="pl">Polski</button>
       </div>
-      <small>Applies to the next suggested line.</small>
+    </div>
+    <fieldset>
+      <legend data-i18n="playAs">Play as</legend>
+      <div class="modes" id="colors">
+        <button data-color="random" aria-pressed="true" data-i18n="random">Random</button>
+        <button data-color="w" aria-pressed="false" data-i18n="white">White</button>
+        <button data-color="b" aria-pressed="false" data-i18n="black">Black</button>
+      </div>
+      <small data-i18n="colorNote">Applies to the next suggested line.</small>
     </fieldset>
-    <label for="auto"><span>Auto-advance<small>Start the next line after six seconds.</small></span><input id="auto" type="checkbox"></label>
-    <div class="actions"><button id="switch" class="soft">Switch player</button><button id="done" class="primary">Done</button></div>
+    <label for="auto"><span><span data-i18n="auto">Auto-advance</span><small data-i18n="autoNote">Start the next line after six seconds.</small></span><input id="auto" type="checkbox"></label>
+    <div class="actions"><button id="switch" class="soft" data-i18n="switchPlayer">Switch player</button><button id="done" class="primary" data-i18n="done">Done</button></div>
   </dialog>
   <dialog id="recap" aria-labelledby="recapTitle">
-    <button class="close" aria-label="Close"><i data-icon="x"></i></button>
+    <button class="close" data-label="close" aria-label="Close"><i data-icon="x"></i></button>
     <div id="recapBody"></div>
   </dialog>
   <dialog id="help" aria-labelledby="helpTitle">
-    <button class="close" aria-label="Close"><i data-icon="x"></i></button>
-    <h2 id="helpTitle">How to play</h2>
-    <p><b>Discover</b> a line with your first move. Try any legal start. The coach picks a matching opening, names it and plays the other side.</p>
-    <p><b>Learn</b> shows each move and explains why. Follow the highlights, then try the same side in Recall. Learn never changes your rating.</p>
-    <p><b>Recall</b> gives you the opening first. Try to play the line from memory. You might play White or Black.</p>
-    <p>Tap a piece and a marked square, or drag and drop. To castle, move your king two squares toward the rook. If you drop a piece on an illegal square, try again with no penalty. A legal move outside the line flashes red.</p>
-    <p>For keyboard play, tab to the board, move with the arrow keys and press Enter to select a piece or square. Escape cancels a selection.</p>
-    <p>Open your player menu to pick a color or turn on automatic next lines. Tap the book next to the opening to review the moves.</p>
-    <p>Start with five openings and an occasional guest. Two clean finishes on each of four different openings add another to regular practice. Progress shows the next one and lets you pick any line.</p>
-    <p>Finish twice as the same color to go deeper. Play the familiar moves up to the gold marker, then learn the continuation. After a clean run you may get a different reply from the coach. Each lesson teaches one sound plan. Other moves can work too.</p>
-    <p>A clean finish means no hints or mistakes after the line is named. First tries count toward your practice Elo. It starts at 300 and measures opening recall only.</p>
-    <small>Original First Moves pieces · Rules by <a href="chess-LICENSE.txt">chess.js</a></small>
+    <button class="close" data-label="close" aria-label="Close"><i data-icon="x"></i></button>
+    <h2 id="helpTitle" data-i18n="help">How to play</h2>
+    <p data-i18n="helpDiscover"><b>Discover</b> a line with your first move. Try any legal start. The coach picks a matching opening, names it and plays the other side.</p>
+    <p data-i18n="helpLearn"><b>Learn</b> shows each move and explains why. Follow the highlights, then try the same side in Recall. Learn never changes your rating.</p>
+    <p data-i18n="helpRecall"><b>Recall</b> gives you the opening first. Try to play the line from memory. You might play White or Black.</p>
+    <p data-i18n="helpBoard">Tap a piece and a marked square, or drag and drop. To castle, move your king two squares toward the rook. If you drop a piece on an illegal square, try again with no penalty. A legal move outside the line flashes red.</p>
+    <p data-i18n="helpKeys">For keyboard play, tab to the board, move with the arrow keys and press Enter to select a piece or square. Escape cancels a selection.</p>
+    <p data-i18n="helpNotation">In move notation K means king, Q queen, R rook, B bishop and N knight. Pawns have no letter. O-O means kingside castling.</p>
+    <p data-i18n="helpSettings">Open your player menu to change the language, pick a color or turn on automatic next lines. Tap the book next to the opening to review the moves.</p>
+    <p data-i18n="helpCourse">Start with five openings and an occasional guest. Two clean finishes on each of four different openings add another to regular practice. Progress shows the next one and lets you pick any line.</p>
+    <p data-i18n="helpFurther">Finish twice as the same color to go deeper. Play the familiar moves up to the gold marker, then learn the continuation. After a clean run you may get a different reply from the coach. Each lesson teaches one sound plan. Other moves can work too.</p>
+    <p data-i18n="helpClean">A clean finish means no hints or mistakes after the line is named. First tries count toward your practice Elo. It starts at 300 and measures opening recall only.</p>
+    <small><span data-i18n="credits">Original First Moves pieces · Rules by</span> <a href="chess-LICENSE.txt">chess.js</a></small>
   </dialog>
-  <noscript>First Moves needs JavaScript to play.</noscript>
+  <noscript>First Moves needs JavaScript to play. <span lang="pl">Aby zagrać w First Moves, włącz JavaScript.</span></noscript>
 </body>
 </html>

@@ -1,4 +1,5 @@
 @font-face{font-family:DM;src:url(../toybox/dm-sans.woff2) format('woff2');font-display:swap;font-weight:100 1000}
+@font-face{font-family:DM;src:url(dm-sans-latin-ext.woff2) format('woff2');font-display:swap;font-weight:100 1000;unicode-range:U+0100-017F}
 :root{--ink:#172e25;--muted:#607168;--green:#195840;--line:#dce1d7;--paper:#f7f6f0;--soft:#e6efe6;--gold:#dda744;--white:#fffefa;--serif:Georgia,'Times New Roman',serif;color:var(--ink);background:var(--paper);font:16px/1.5 DM,system-ui,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -16,7 +17,13 @@ header{border-bottom:1px solid #19382318}
 .brand{font:bold 30px/1 var(--serif);letter-spacing:-1.55px;gap:12px!important}
 .brand img{width:41px;height:41px}
 .home,footer{color:var(--muted);font-size:14px;font-weight:600}
-.top .home{color:var(--muted)}
+.top .home{color:var(--muted);margin-left:auto;margin-right:24px}
+.languages{display:flex;gap:2px;background:#e6e9df;border-radius:12px;padding:3px}
+.languages button{min-height:34px;padding:0 12px;color:#51665a;font-size:14px;border-radius:9px}
+.languages [aria-pressed=true]{background:var(--white);color:var(--green);box-shadow:0 1px 5px #35473521}
+.languages [aria-pressed=false]:hover{background:#dde3d8}
+.languageSetting{display:flex;align-items:center;justify-content:space-between;font-size:15px;margin-bottom:20px}
+#menuLanguage button{min-height:38px;padding-inline:16px}
 nav{display:flex;gap:16px;position:absolute;left:50%;transform:translateX(-50%);height:100%}
 nav button{color:var(--muted);height:100%;padding:0 12px;border-bottom:3px solid transparent;margin-bottom:-1px}
 nav button[aria-current=page]{color:var(--green);border-color:var(--green)}
@@ -80,7 +87,7 @@ small a{color:inherit}
 #status{letter-spacing:1.45px}
 #notes{color:var(--green);font-size:14px;min-height:40px;padding:0 10px;gap:6px;border-radius:10px;background:#eff4eb}
 #title{margin:10px 0 8px}
-#recapTitle{padding-right:22px}
+#recapTitle{padding-right:36px}
 #recap ul{padding:0;margin:0}
 #recap li{display:grid;grid-template-columns:75px 1fr;border-top:1px solid var(--line);font-size:15px;gap:6px;padding:12px 0}
 #recap li b{color:var(--green)}
@@ -140,7 +147,7 @@ small a{color:inherit}
 #progress .course p{margin:8px 0}
 #progress .course+p{margin:0 0 16px}
 .library h3{margin:0;border-top:1px solid var(--line);font-size:13px;font-weight:700;color:var(--green);padding:9px 16px;background:#edf3e9}
-.lineTitle{justify-content:flex-start;gap:16px;text-align:left;min-height:44px}
+.lineTitle{justify-content:flex-start;gap:16px;text-align:left;min-height:44px;overflow-wrap:anywhere}
 .lineTitle:hover{color:var(--green);text-decoration:underline;text-underline-offset:3px}
 .lineTitle svg{transition:transform .2s}
 .lineTitle[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -172,7 +179,7 @@ dialog::backdrop{background:#13291f73;backdrop-filter:blur(4px)}
 .close{position:absolute;top:16px;right:16px;width:40px;height:40px}
 dialog p{margin:16px 0;overflow-wrap:anywhere}
 dialog small{margin-top:24px}
-#menu h2{padding-right:22px}
+#menu h2{padding-right:42px}
 #menu #player{font-weight:600;margin:6px 0 24px}
 #menu fieldset{margin:0;padding:0;border:0}
 #menu legend{font-weight:700;font-size:15px;margin-bottom:8px}
@@ -226,6 +233,7 @@ dialog small{margin-top:24px}
 }
 @media(max-width:620px){
   .top{height:58px;width:94%}
+  .top .home{display:none}
   .brand{gap:7px!important;font-size:23px}
   .brand img,#account b{width:32px;height:32px}
   .top:has(nav:not([hidden])) .brand span,#account svg{display:none}
@@ -238,6 +246,17 @@ dialog small{margin-top:24px}
   .row small{font-size:12px}
   .actions button{min-height:44px;font-size:15px}
   #welcome h1{font-size:clamp(34px,9vw,42px)}
+  dialog h2{font-size:clamp(24px,7vw,30px)}
+}
+@media(max-width:390px){
+  #welcomeLanguage button{font-size:13px;padding:0 9px}
+  #menu{padding:22px 18px}
+  #menuLanguage button{padding-inline:11px}
+  #menu .actions button,.actions button{padding-inline:10px}
+  .libraryTop{flex-wrap:wrap}
+}
+@media(max-width:355px){
+  #trainer .modes svg{display:none}
 }
 @media(max-width:860px) and (max-height:780px){
   .top{height:48px}
@@ -302,6 +321,10 @@ dialog small{margin-top:24px}
   .actions{margin-top:7px}
   .actions button{font-size:14px;min-height:38px;padding-inline:12px}
   .stage{align-self:start}
+}
+@media(min-width:550px) and (max-width:680px) and (max-height:570px) and (orientation:landscape){
+  #trainer .actions button{padding-inline:7px}
+  #trainer .actions svg{display:none}
 }
 
 /* Installed app: keep the page still. Only long content gets its own scroll area. */

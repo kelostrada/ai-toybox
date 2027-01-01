@@ -7,6 +7,7 @@ export const identity = namespace+'name'
 export const pref = namespace+'mode'
 export const colorPref = namespace+'side'
 export const autoPref = namespace+'auto'
+export const languagePref = namespace+'language'
 export function get(key) {
   try { return memory.get(key) ?? localStorage.getItem(key) } catch { return memory.get(key) }
 }

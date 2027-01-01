@@ -1,5 +1,5 @@
 import { piece } from './pieces.js'
-import { color, roles } from './training.js'
+import { squareLabel } from './chess-text.js'
 
 const files = 'abcdefgh'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -37,8 +37,11 @@ export function board(el, play) {
         cell.dataset.piece = code
         cell.innerHTML = code ? piece(code) : ''
       }
-      cell.setAttribute('aria-label',key+(p?' '+color(p.color)+' '+roles[p.type]:''))
+      cell.setAttribute('aria-label',squareLabel(key,p))
     }
+  }
+  function relabel() {
+    for (const [key,cell] of Object.entries(cells)) cell.setAttribute('aria-label',squareLabel(key,chess.get(key)))
   }
   function animate(from,to,back=false,dragged=false) {
     if (reduced.matches) return
@@ -158,5 +161,5 @@ export function board(el, play) {
     const next = Object.values(cells)[Object.values(cells).indexOf(e.target)+d]
     if (next) {e.target.tabIndex=-1;next.tabIndex=0;next.focus()}
   }
-  return {setup,move,reject,hint,enable(value){enabled=value;el.classList.toggle('interactive',value)}}
+  return {setup,move,reject,hint,relabel,enable(value){enabled=value;el.classList.toggle('interactive',value)}}
 }

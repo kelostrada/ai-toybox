@@ -4,6 +4,8 @@
 
 Practice 49 lines as either color. The library groups 22 starting lines with 27 continuations and variations. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
 
+Choose **English** or **Polski** on the welcome screen or in the player menu. First Moves starts in Polish when the browser language is Polish and in English otherwise. Your choice is saved on this device for all players. You can change languages during a lesson without losing a selection, hint, move history or score. Polish notation uses K, H, W, G and S for king, queen, rook, bishop and knight. The engine, opening IDs and saved attempts keep the same format in both languages.
+
 - **Discover** lets you choose any supported start, including Black’s reply to the coach. Experimenting before the opening appears never costs points. Once a line is named, each move comes with a short strategic cue.
 - **Learn** shows the next move and explains it. Switch to Recall to replay the same line and side from memory.
 - **Recall** names the line upfront. A mistake flashes red and the piece returns. A hint shows both squares. Use the book button to review moves.
@@ -48,6 +50,8 @@ Air uses the persistent file `/var/www/first-moves-data/first-moves.sqlite` outs
 
 Use Node 22 or newer in this folder. [src/lines.js](src/lines.js) holds the starting lines in standard algebraic notation. [src/coaching.js](src/coaching.js) contains the memory cues. [src/continuations.js](src/continuations.js) adds the longer lines and their explanations. [build.mjs](build.mjs) validates the lines with chess.js, writes the server book and browser bundle, and stamps script and style links. Edit HTML, CSS and PHP directly in the served directory.
 
+[src/i18n.js](src/i18n.js) contains both languages for the interface. [src/chess-text.js](src/chess-text.js) formats move notation, instructions and board labels for display. Update [src/openings.pl.js](src/openings.pl.js) and [src/coaching.pl.js](src/coaching.pl.js) when adding lines. The build generates the Polish install description from the same translation and preserves the app’s scope, icons and launch URL.
+
 ```sh
 npm ci
 npm run build
@@ -79,6 +83,10 @@ npm run test:webkit
 
 The browser tests cover tap, drag, keyboard, castling, hints, named and free starts, walkthroughs, progression into new coach replies on both sides, switching players, interrupted saves and frame-by-frame board stability in portrait and landscape. [The home-screen test](test/standalone.mjs) simulates both launch signals and phone safe areas. It uses touch swipes in Chrome and pointer drags and scroll position checks in WebKit. Use `SHOTS=1` for screenshots under `/tmp`.
 
+[The language test](test/language.mjs) switches languages in the middle of a lesson and an expanded report. It checks that both languages share a single score and no duplicate attempts reach the database.
+
 ## Credits
 
-The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). The 25 new continuations were reviewed separately with [Stockfish 18](https://github.com/nmrugg/stockfish.js) at depth 17. The app ships without Stockfish. DM Sans is served by the gallery under the [SIL Open Font License](../../public/toybox/dm-sans-OFL.txt).
+The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). The 25 new continuations were reviewed separately with [Stockfish 18](https://github.com/nmrugg/stockfish.js) at depth 17. The app ships without Stockfish.
+
+The gallery serves the [base DM Sans font](../../public/toybox/dm-sans-OFL.txt). First Moves also includes the extended Latin subset from [Fontsource](https://fontsource.org/fonts/dm-sans) for Polish letters under the [SIL Open Font License](../../public/first-moves/dm-sans-OFL.txt).

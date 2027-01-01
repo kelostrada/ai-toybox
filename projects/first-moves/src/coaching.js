@@ -1,3 +1,7 @@
+import { language } from './i18n.js'
+import { describe } from './chess-text.js'
+import { purposePL, specialPL } from './coaching.pl.js'
+
 // Memory cues describe the purpose of this move in these positions.
 // Use a line-specific cue when the same pair of squares has a different story.
 const purpose = {
@@ -70,6 +74,8 @@ const special = {
 }
 
 export function why(line,ply) {
-  if (line.cues && ply>=line.prefix) return line.cues[ply-line.prefix]
-  return special[line.id]?.[ply] ?? special[line.parent]?.[ply] ?? purpose[line.plies[ply].lan]
+  if (line.cues && ply>=line.prefix) return describe(line).cues[ply-line.prefix]
+  const overrides = language==='pl' ? specialPL : special
+  const defaults = language==='pl' ? purposePL : purpose
+  return overrides[line.id]?.[ply] ?? overrides[line.parent]?.[ply] ?? defaults[line.plies[ply].lan]
 }

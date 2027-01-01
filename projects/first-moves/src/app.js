@@ -1,6 +1,8 @@
 import { Chess } from 'chess.js'
-import { repertoire, pick, compatible, empty, color, instruction, rotation, followUps, followUp, statsFor, opening } from './training.js'
-import { session, get, set, identity, pref, colorPref, autoPref } from './storage.js'
+import { repertoire, pick, compatible, empty, rotation, followUps, followUp, statsFor, opening } from './training.js'
+import { session, get, set, identity, pref, colorPref, autoPref, languagePref } from './storage.js'
+import { language, preferredLanguage, setLanguage, t, count } from './i18n.js'
+import { color, playing, describe, instruction, notation } from './chess-text.js'
 import { symbols } from './pieces.js'
 import { icons, icon } from './icons.js'
 import { board } from './board.js'
@@ -20,11 +22,49 @@ const ui = board($('#board'), tryMove)
 let name, store, profile = empty(), recent = [], game, onProgress = false
 const pause = ms => new Promise(resolve => setTimeout(resolve,ms))
 const modes = ['discover','learn','recall']
-let advanceTimer
+let advanceTimer, syncStatus = 'saved'
 const progress = report($('#progress'), (mode,line,side)=>{
   view(false)
   start(mode,line,side)
 })
+
+function showSync() {
+  $('#rating').textContent = t('rating',profile.rating)
+  $('#sync').hidden = syncStatus==='saved'
+  $('#sync').textContent = t(syncStatus==='volatile'?'pending':'offline')
+}
+
+// Repaint text in place. Switching language must not play another coach move,
+// start a new round, clear a selection, or submit the same hint twice.
+function showLanguage() {
+  document.documentElement.lang = language
+  document.title = t('title')
+  $('meta[name=description]').content = t('description')
+  const manifest = $('link[rel=manifest]')
+  const href = language==='pl' ? 'manifest.pl.webmanifest' : 'manifest.webmanifest'
+  if (manifest.getAttribute('href')!==href) manifest.setAttribute('href',href)
+  for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n)
+  for (const el of document.querySelectorAll('[data-label]')) el.setAttribute('aria-label',t(el.dataset.label))
+  for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed',b.dataset.lang===language)
+  $('#name').placeholder = t('placeholder')
+  $('#name').setCustomValidity('')
+  if ($('#welcome button').disabled) $('#welcome button span').textContent = t('loading')
+  ui.relabel()
+  if (game) {
+    showSync()
+    render(game)
+    if (onProgress) progress.render(profile,get(colorPref))
+  }
+}
+
+for (const button of document.querySelectorAll('[data-lang]')) {
+  button.onclick = ()=>{
+    set(languagePref,button.dataset.lang)
+    if (language===button.dataset.lang) return
+    setLanguage(button.dataset.lang)
+    showLanguage()
+  }
+}
 
 function feedback(text, type='info') {
   const box = $('#feedback')
@@ -43,30 +83,28 @@ function showLogin() {
   onProgress = false
   profile = empty()
   $('#practice').classList.add('welcome')
-  $('#practice').hidden = $('#welcome').hidden = $('.home').hidden = false
+  $('#practice').hidden = $('#welcome').hidden = $('#welcomeLanguage').hidden = $('.home').hidden = false
   $('#progress').hidden = $('#trainer').hidden = $('#account').hidden = $('nav').hidden = $('#sync').hidden = true
   document.querySelectorAll('.player').forEach(el => el.hidden=true)
   ui.setup(new Chess(),'w')
   $('#name').value = ''
+  $('main').scrollTop = 0
 }
 
 async function login(value) {
   name = value
   const submit = $('#welcome button')
   submit.disabled = true
-  submit.textContent = 'Loading progress…'
+  $('#welcome button span').textContent = t('loading')
+  syncStatus = 'saved'
   if (!$('#board').children.length) ui.setup(new Chess(),'w')
   set(identity,name)
   $('.self .avatar').textContent = $('#account b').textContent = [...name][0].toUpperCase()
   $('#account span').textContent = $('#player').textContent = name
   store = session(name, (updated,status) => {
     profile = updated
-    $('#rating').textContent = '· '+profile.rating+' practice Elo'
-    if (status!=='saving') {
-      $('#sync').hidden = status==='saved'
-      $('#sync').textContent = status==='volatile'
-        ? 'Save pending. Keep this page open · Retry' : 'Offline · Saved on this device · Retry'
-    }
+    if (status!=='saving') syncStatus = status
+    showSync()
     if (onProgress) progress.render(profile,get(colorPref))
     if (game?.finished && status==='saved') finishAction(game)
   })
@@ -75,9 +113,9 @@ async function login(value) {
   recent = [...new Set(Object.entries(profile.lines).sort(([,a],[,b])=>b.last-a.last)
     .map(([key])=>key.split('.')[0]))].slice(0,3)
   submit.disabled = false
-  submit.innerHTML = 'Start training '+icon('arrow')
+  $('#welcome button span').textContent = t('start')
   $('#practice').classList.remove('welcome')
-  $('#welcome').hidden = $('.home').hidden = true
+  $('#welcome').hidden = $('#welcomeLanguage').hidden = $('.home').hidden = true
   $('#trainer').hidden = $('#account').hidden = $('nav').hidden = false
   document.querySelectorAll('.player').forEach(el => el.hidden=false)
   view(false)
@@ -106,7 +144,7 @@ function autoAdvance(g, seconds=6) {
   if (g!==game || !g?.finished) return
   const allowed = get(autoPref)==='yes' && !document.hidden && !onProgress && !$('dialog[open]')
   if (allowed && !seconds) return start(g.mode)
-  $('#next').innerHTML = allowed ? 'Next line · '+seconds : 'Next line '+icon('arrow')
+  $('#next').innerHTML = t('next')+(allowed ? ' · '+seconds : ' '+icon('arrow'))
   if (allowed) advanceTimer = setTimeout(()=>autoAdvance(g,seconds-1),1000)
 }
 
@@ -119,12 +157,10 @@ function start(mode, line, side = nextSide()) {
   const g = game = {
     round:crypto.randomUUID().replaceAll('-',''), seq:0, mode, side, suggested,
     line:mode==='discover'?null:suggested, chess:new Chess(), ply:0, lead:'',
-    mistakes:0, hints:0, shown:false, finished:false
+    mistakes:0, hints:0, shown:false, rejected:null, finished:false
   }
   ui.setup(g.chess,side)
   for (const id of modes) $('#'+id).setAttribute('aria-pressed',mode===id)
-  $('.opponent .side').textContent = color(side==='b'?'w':'b')
-  $('.self .side').textContent = color(side)
   tick(g)
 }
 
@@ -136,21 +172,32 @@ function record(g,move) {
 function options(g) {
   const {active} = rotation(profile)
   const starts = compatible(g.chess).filter(line=>active.includes(line))
-  return [...new Set([g.suggested,...starts].map(line=>line.moves[g.ply]))]
+  return [...new Set([g.suggested,...starts].map(line=>notation(line.moves[g.ply])))]
+}
+function showHint(g) {
+  const line = g.line || g.suggested
+  const m = line.plies[g.ply]
+  ui.hint(m)
+  feedback(instruction(m)+'. '+why(line,g.ply), 'bulb')
 }
 function hint() {
   const g = game
   if (g.follow) return start('learn',g.follow,g.side)
   if (g.finished || g.mode==='learn') return start('recall',g.line,g.side)
   if (g.busy) return
-  const m = (g.line || g.suggested).plies[g.ply]
-  ui.hint(m)
+  g.rejected = null
   if (!g.shown) {
     g.shown = true
     if (g.line) g.hints++
     record(g,'hint')
   }
-  feedback(instruction(m)+'. '+why(g.line || g.suggested,g.ply), 'bulb')
+  showHint(g)
+}
+
+function showRejection(g) {
+  const move = notation(g.rejected)
+  feedback(g.line ? t('wrong',move,instruction(g.line.plies[g.ply])) :
+    t('outside',move,options(g).join(', ')),'x')
 }
 
 // A Black finish can render before the server acknowledges the final move.
@@ -161,9 +208,9 @@ function finishAction(g) {
   if (!next || statsFor(profile,next,g.side)?.completed) return
   g.follow = next
   const branch = next.fork!==undefined
-  $('#hint').innerHTML = icon('book')+(branch?'New reply':'Go deeper')
-  feedback(!branch ? 'Ready to play through move '+next.moves.length/2+' as '+color(g.side)+'?' :
-    next.responding===g.side ? 'Try a different reply from the coach.' : 'Try a new reply in the '+next.variation+'.','star')
+  $('#hint').innerHTML = icon('book')+t(branch?'branch':'deeper')
+  feedback(!branch ? t('extend',next.moves.length/2,playing(g.side)) :
+    next.responding===g.side ? t('differentReply') : t('newReply',describe(next).variation),'star')
 }
 
 function render(g) {
@@ -172,45 +219,49 @@ function render(g) {
   const length = line?.moves.length/2
   const clean = !g.mistakes && !g.hints
   const guided = g.mode==='learn'
-  $('#status').textContent = finished ? (guided?'Walkthrough complete':clean?'Clean finish':'Line complete') :
-    color(side)+' · '+(g.busy?'Coach moves':line?'Your turn · '+(done+1)+'/'+length:'Free choice')
-  $('#title').textContent = line?.name || (side==='w'?'Your first move':'Your first reply')
+  $('.opponent .side').textContent = color(side==='b'?'w':'b')
+  $('.self .side').textContent = color(side)
+  $('#status').textContent = finished ? t(guided?'walkthroughDone':clean?'clean':'finished') :
+    color(side)+' · '+(g.busy?t('coachTurn'):line?t('yourTurn')+' · '+(done+1)+'/'+length:t('free'))
+  $('#title').textContent = line ? describe(line).name : t(side==='w'?'firstMove':'firstReply')
   const reaction = line?.responding===side && ply===line.fork+1
-  const changed = reaction ? 'Coach played '+line.moves[line.fork]+' instead of '+followUps(line)[0].moves[line.fork]+'. ' : ''
+  const changed = reaction ? t('changed',notation(line.moves[line.fork]),notation(followUps(line)[0].moves[line.fork]))+' ' : ''
   const firstNew = line?.parent ? Math.ceil(((line.fork??line.prefix)-Number(side==='b'))/2) : -1
   const awaitingReply = line?.responding===side && ply<=line.fork && g.mode==='discover'
-  $('#subtitle').textContent = !line ? 'Choose a starting move to find an opening.' :
-    awaitingReply ? opening(line).variation+' · Watch the reply' : line.variation
+  $('#subtitle').textContent = !line ? t('choose') :
+    awaitingReply ? describe(opening(line)).variation+' · '+t('watch') : describe(line).variation
   $('#notes').hidden = !line && ply===0
-  $('#notes').setAttribute('aria-label','Review moves')
-  $('#notes span').textContent = ply && !finished ? g.chess.history().at(-1) : 'Moves'
+  $('#notes').setAttribute('aria-label',t('review'))
+  $('#notes span').textContent = ply && !finished ? notation(g.chess.history().at(-1)) : t('moves')
   $('#meter').innerHTML = line ? Array.from({length},(_,i)=>
     `<span class="${i<done?'filled':''} ${i===firstNew?'newMoves':''}"></span>`).join(''):''
   $('#history').innerHTML = g.chess.history().map((san,i)=>
-    (i%2===0?'<b>'+(1+i/2)+'.</b>':'')+'<span>'+san+'</span>').join('')
+    (i%2===0?'<b>'+(1+i/2)+'.</b>':'')+'<span>'+notation(san)+'</span>').join('')
   const mine = !g.busy && !finished
   ui.enable(mine)
-  $('.opponent .turn').textContent = finished?'':mine?'':'Thinking…'
-  $('.self .turn').textContent = finished?'Complete':mine?'Your turn':''
-  $('#hint').innerHTML = guided ? icon('repeat')+'Try recall' : finished ? icon('repeat')+'Replay' : icon('bulb')+'Hint'
+  $('.opponent .turn').textContent = finished || mine ? '' : t('thinking')
+  $('.self .turn').textContent = finished?t('complete'):mine?t('yourTurn'):''
+  $('#hint').innerHTML = guided ? icon('repeat')+t('tryRecall') : finished ? icon('repeat')+t('replay') : icon('bulb')+t('hint')
   $('#hint').disabled = !finished && !mine
-  $('#next').innerHTML = finished ? 'Next line '+icon('arrow') : 'New line '+icon('skip')
+  $('#next').innerHTML = finished ? t('next')+' '+icon('arrow') : t('newLine')+' '+icon('skip')
   $('#next').classList.toggle('primary',finished)
   if (finished) {
-    const result = g.mistakes+' mistake'+(g.mistakes===1?'':'s')+' · '+g.hints+' hint'+(g.hints===1?'':'s')
-    feedback(guided ? 'You’ve seen every move. Try this side from memory.' :
-      clean ? length+' of '+length+' moves without a mistake or hint.' : result+'. Replay to try for a clean finish.',clean && !guided?'star':'check')
+    const result = count(g.mistakes,'mistake')+' · '+count(g.hints,'hint')
+    feedback(guided ? t('walkthroughTip') :
+      clean ? t('perfect',length) : result+'. '+t('retry'),clean && !guided?'star':'check')
     finishAction(g)
-  } else if (!line && mine) feedback('Try '+options(g).join(' or ')+'. Tap a piece, then a marked square.','compass')
-  else if (!mine) feedback('Watch the reply. You’re playing '+color(side)+'.')
+  } else if (g.rejected) showRejection(g)
+  else if (g.shown) showHint(g)
+  else if (!line && mine) feedback(t('chooseMove',options(g).join(t('or'))),'compass')
+  else if (!mine) feedback(t('wait',color(side),playing(side)))
   else if (guided) {
     ui.hint(line.plies[ply])
     feedback(changed+instruction(line.plies[ply])+'. '+why(line,ply),'bulb')
   } else if (reaction) {
-    feedback(changed+(g.mode==='discover'?why(line,ply):'How do you respond?'),'compass')
+    feedback(changed+(g.mode==='discover'?why(line,ply):t('respond')),'compass')
   } else if (g.mode==='discover') feedback(why(line,ply),'book')
-  else if (ply) feedback('Coach played '+line.moves[ply-1]+'. What comes next?', 'repeat')
-  else feedback('Play this opening from memory. Learn will walk you through it.', 'repeat')
+  else if (ply) feedback(t('whatNext',notation(line.moves[ply-1])), 'repeat')
+  else feedback(t('recallTip'), 'repeat')
 }
 
 async function tick(g) {
@@ -239,31 +290,29 @@ async function tryMove(from,to,dragged) {
   const m = g.chess.moves({square:from,verbose:true}).find(m=>m.to===to)
   // The board already released the piece. Leave the cue and first try intact.
   if (!m) return
-  let message
   if (!g.line) {
     const pool = compatible(g.chess).filter(line=>line.moves[g.ply]===m.san)
-    if (!pool.length) message = m.san+' is legal but outside this set. Try '+options(g).join(', ')+'. No penalty.'
-    else g.line = pool.includes(g.suggested) ? g.suggested : pick(pool,profile,g.side,recent)
-  } else if (g.line.moves[g.ply]!==m.san) {
-    g.mistakes++
-    message = m.san+' is legal, but this line needs '+instruction(g.line.plies[g.ply])+'.'
+    if (pool.length) g.line = pool.includes(g.suggested) ? g.suggested : pick(pool,profile,g.side,recent)
   }
   record(g,m.lan)
-  if (message) {
+  if (!g.line || g.line.moves[g.ply]!==m.san) {
+    if (g.line) g.mistakes++
+    g.rejected = m.san
     g.busy = true
     ui.enable(false)
     ui.reject(from,to,dragged)
-    feedback(message,'x')
+    showRejection(g)
     await pause(500)
     if (game!==g) return
     g.busy = false
-    ui.enable(true)
+    render(g)
     if (g.line) ui.hint(g.line.plies[g.ply])
     return
   }
   g.chess.move(m.san)
   g.ply++
   g.shown = false
+  g.rejected = null
   ui.move(m,dragged)
   tick(g)
 }
@@ -273,12 +322,15 @@ $('#welcome').onsubmit = e => {
   if ($('#welcome button').disabled) return
   const n = $('#name').value.trim()
   if (!n || /[\p{C}\p{Zl}\p{Zp}]/u.test(n)) {
-    $('#name').setCustomValidity('Please enter a name without control characters.')
+    $('#name').setCustomValidity(t(n?'invalidName':'requiredName'))
     return $('#name').reportValidity()
   }
   login(n)
 }
 $('#name').oninput = () => $('#name').setCustomValidity('')
+$('#name').oninvalid = () => {
+  if ($('#name').validity.valueMissing) $('#name').setCustomValidity(t('requiredName'))
+}
 $('#hint').onclick = hint
 $('#next').onclick = ()=>start(game.mode)
 for (const mode of modes) $('#'+mode).onclick = ()=>{
@@ -294,13 +346,14 @@ $('#notes').onclick = () => {
   const steps = moves.map((san,i) => {
     const number = (Math.floor(i/2)+1)+(i%2?'…':'.')
     const m = line?.plies[i]
-    return `<li><b>${number} ${san}</b><span>${m ? instruction(m)+'. '+why(line,i) : 'White’s opening move.'}</span></li>`
+    return `<li><b>${number} ${notation(san)}</b><span>${m ? instruction(m)+'. '+why(line,i) : t('whiteStart')}</span></li>`
   })
-  $('#recapBody').innerHTML = `<h2 id="recapTitle">${line?.name || 'First move'}</h2>
-    <p>${line ? line.variation : 'Choose a reply to discover the opening.'}</p>
-    ${finished || mode==='learn' ? '<p>'+line.idea+'</p>' : ''}
-    ${steps.length ? '<ul>'+steps.join('')+'</ul>' : '<p>Your moves will appear here as you play.</p>'}
-    ${finished ? '<button class="soft" id="replay">Replay this line</button>' : ''}`
+  const info = line && describe(line)
+  $('#recapBody').innerHTML = `<h2 id="recapTitle">${info?.name || t('first')}</h2>
+    <p>${info ? info.variation : t('discoverReply')}</p>
+    ${finished || mode==='learn' ? '<p>'+info.idea+'</p>' : ''}
+    ${steps.length ? '<ul>'+steps.join('')+'</ul>' : '<p>'+t('emptyHistory')+'</p>'}
+    ${finished ? '<button class="soft" id="replay">'+t('replayLine')+'</button>' : ''}`
   if (finished) $('#replay').onclick = () => {
     $('#recap').close()
     start('recall',line,game.side)
@@ -348,5 +401,7 @@ document.addEventListener('visibilitychange',()=>{
   if (!document.hidden) store?.sync()
   autoAdvance(game)
 })
+setLanguage(preferredLanguage(get(languagePref),navigator.language))
+showLanguage()
 if (get(identity)) login(get(identity))
 else showLogin()
