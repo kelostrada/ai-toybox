@@ -4,6 +4,8 @@
 
 Practice 49 lines as either color. The library groups 22 starting lines with 27 continuations and variations. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
 
+**Board sounds** are on by default. Use your player menu to mute them on this device. The board plays a wooden tap for a move, a double knock for a capture and a brighter cue for check or mate, including a checking capture. Only moves played on a visible board make a sound. That includes the coach and forward steps in puzzle solutions. A coach move before the first interaction can be silent while the browser waits for a gesture.
+
 Choose **English** or **Polski** on the welcome screen or in the player menu. First Moves starts in Polish when the browser language is Polish and in English otherwise. Your choice is saved on this device for all players. You can change languages during a lesson without losing a selection, hint, move history or score. Polish notation uses K, H, W, G and S for king, queen, rook, bishop and knight. The engine, opening IDs and saved attempts keep the same format in both languages.
 
 The [Polish terminology guide](NAZEWNICTWO.md) lists all 49 lessons, distinguishes opening names from teaching descriptions and identifies the last position in each lesson matched to the Lichess opening database.
@@ -117,9 +119,13 @@ The browser tests cover tap, drag, keyboard, castling, hints, named and free sta
 
 [The language test](test/language.mjs) switches languages in the middle of a lesson and an expanded report. It checks that both languages share a single score and no duplicate attempts reach the database.
 
+[The sound test](test/sound.mjs) checks the decoded Web Audio buffers in both browsers, including normal play, special moves, solution playback, mute persistence and play without an audio device.
+
 [Position tests](test/drills.test.mjs) rebuild every position and check the ranking and branch selection. [One-move browser tests](test/drills.mjs) exercise saved mistakes, both colors, castling, replay, the ranked list, language changes and player isolation. [Retry tests](test/retry.mjs) cover an interrupted one-move save across reloads.
 
 ## Credits
+
+The [three board effects](src/sounds/) use original foley generated with Sound, trimmed and mixed for First Moves. The build embeds the mono WAV clips in the application bundle. [Playback](src/sound.js) runs locally and makes no audio requests.
 
 The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). The 25 new continuations were reviewed separately with [Stockfish 18](https://github.com/nmrugg/stockfish.js) at depth 17. The app ships without Stockfish.
 

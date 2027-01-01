@@ -7,6 +7,7 @@ import { color, playing, describe, instruction, notation, drillLabel } from './c
 import { symbols } from './pieces.js'
 import { icons, icon } from './icons.js'
 import { board } from './board.js'
+import { setupSounds } from './sound.js'
 import { why } from './coaching.js'
 import { report } from './progress.js'
 import { puzzleMode } from './puzzles.js'
@@ -21,6 +22,7 @@ displayMode()
 standalone.addEventListener('change',displayMode)
 icons()
 symbols()
+setupSounds($('#sound'))
 const ui = board($('#board'), tryMove)
 let name, store, profile = empty(), recent = [], game, onProgress = false, onPuzzles = false
 const puzzles = puzzleMode($('#puzzles'),()=>puzzleStats(profile.puzzles,store?.pendingPuzzles()),event=>store.record(event))

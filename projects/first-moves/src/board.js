@@ -1,5 +1,6 @@
 import { piece } from './pieces.js'
 import { squareLabel } from './chess-text.js'
+import { soundOnLanding } from './sound.js'
 
 const files = 'abcdefgh'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -59,11 +60,12 @@ export function board(el, play) {
   function move(m,dragged=false) {
     unselect()
     draw(m)
-    if (!dragged) animate(m.from,m.to)
+    const motion = !dragged && animate(m.from,m.to)
     if (m.san.startsWith('O-O')) {
       const rank = m.to[1]
       animate((m.to[0]==='g'?'h':'a')+rank,(m.to[0]==='g'?'f':'d')+rank)
     }
+    soundOnLanding(m,cells[m.to],motion)
   }
   function reject(from,to,dragged) {
     unselect()

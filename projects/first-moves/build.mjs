@@ -32,6 +32,7 @@ await writeFile(dir+'dm-sans-OFL.txt',fontLicense.replace(/[ \t]+$/gm,''))
 const manifest = JSON.parse(await readFile(dir+'manifest.webmanifest','utf8'))
 await writeFile(dir+'manifest.pl.webmanifest', JSON.stringify({...manifest,lang:'pl',description:messages.description[1]},null,2)+'\n')
 await build({entryPoints:['src/app.js'], outfile:dir+'trainer.js', bundle:true, format:'esm',
+  loader:{'.wav':'binary'},
   target:'es2020', minify:true, banner:{js:'/*! First Moves · Includes chess.js (BSD-2-Clause), see chess-LICENSE.txt. */'}})
 let html = await readFile(dir+'index.html','utf8')
 for (const file of ['trainer.js','style.css']) {

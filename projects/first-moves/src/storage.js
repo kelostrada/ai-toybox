@@ -7,6 +7,7 @@ export const identity = namespace+'name'
 export const pref = namespace+'mode'
 export const colorPref = namespace+'side'
 export const autoPref = namespace+'auto'
+export const soundPref = namespace+'sound'
 export const languagePref = namespace+'language'
 export const activityPref = namespace+'activity'
 export function get(key) {
