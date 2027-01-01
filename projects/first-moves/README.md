@@ -4,7 +4,7 @@
 
 Practice 49 lines as either color. The library groups 22 starting lines with 27 continuations and variations. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
 
-**Board sounds** are on by default. Use your player menu to mute them on this device. The board plays a wooden tap for a move, a double knock for a capture and a brighter cue for check or mate, including a checking capture. Only moves played on a visible board make a sound. That includes the coach and forward steps in puzzle solutions. A coach move before the first interaction can be silent while the browser waits for a gesture.
+**Board sounds** are on by default. In your player menu, use **Test** to play the check sound or uncheck **Board sounds** to mute this device. On supported iPhones and iPads, moves use the media channel, which can pause audio in other apps. Muting or leaving the app releases the session. The board plays a wooden tap for a move, a double knock for a capture and a brighter cue for check or mate, including a checking capture. Only moves played on a visible board make a sound. That includes the coach and forward steps in puzzle solutions. A coach move before the first interaction can be silent while the browser waits for a gesture.
 
 Choose **English** or **Polski** on the welcome screen or in the player menu. First Moves starts in Polish when the browser language is Polish and in English otherwise. Your choice is saved on this device for all players. You can change languages during a lesson without losing a selection, hint, move history or score. Polish notation uses K, H, W, G and S for king, queen, rook, bishop and knight. The engine, opening IDs and saved attempts keep the same format in both languages.
 
@@ -119,7 +119,7 @@ The browser tests cover tap, drag, keyboard, castling, hints, named and free sta
 
 [The language test](test/language.mjs) switches languages in the middle of a lesson and an expanded report. It checks that both languages share a single score and no duplicate attempts reach the database.
 
-[The sound test](test/sound.mjs) checks the decoded Web Audio buffers in both browsers, including normal play, special moves, solution playback, mute persistence and play without an audio device.
+[The sound test](test/sound.mjs) checks the decoded Web Audio buffers in both browsers, including normal play, special moves, solution playback, mute persistence and fallback to a media element if Web Audio is unavailable.
 
 [Position tests](test/drills.test.mjs) rebuild every position and check the ranking and branch selection. [One-move browser tests](test/drills.mjs) exercise saved mistakes, both colors, castling, replay, the ranked list, language changes and player isolation. [Retry tests](test/retry.mjs) cover an interrupted one-move save across reloads.
 

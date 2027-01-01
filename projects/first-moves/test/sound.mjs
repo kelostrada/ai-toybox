@@ -23,6 +23,12 @@ try {
     localStorage.setItem('first-moves:v1:side','w')
     const names=new Map(entries)
     window.heard=[]
+    window.mediaPlays=0
+    const play=HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play=function(...args) {
+      this.addEventListener('playing',()=>window.mediaPlays++,{once:true})
+      return play.apply(this,args)
+    }
     const start=AudioBufferSourceNode.prototype.start
     AudioBufferSourceNode.prototype.start=function(...args) {
       const samples=this.buffer.getChannelData(0)
@@ -84,7 +90,12 @@ try {
   await expectSounds('check')
   await page.tap('#account')
   assert.equal(await page.isChecked('#sound'),true)
+  await page.tap('#testSound')
+  await expectSounds('check')
+  if(engine===webkit) assert.equal(await page.evaluate(()=>navigator.audioSession?.type),'playback')
   await page.tap('#sound')
+  assert.equal(await page.isDisabled('#testSound'),true)
+  if(engine===webkit) assert.equal(await page.evaluate(()=>navigator.audioSession?.type),'auto')
   await page.tap('#done')
   await page.reload()
   await page.tap('#account')
@@ -115,7 +126,8 @@ try {
   await level(1)
   await move('a1','a6')
   await page.waitForSelector('#puzzleNext')
+  await page.waitForFunction(()=>window.mediaPlays>0)
   await expectSounds()
   assert.deepEqual(errors,[])
-  console.log(engine.name(),live?'public':'local','passed chess sounds, replay, mute, special moves and silent fallback.')
+  console.log(engine.name(),live?'public':'local','passed chess sounds, replay, mute, special moves and media playback fallback.')
 } finally { await browser.close() }
