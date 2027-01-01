@@ -1,0 +1,1 @@
+{"name":"first-moves","private":true,"type":"module","scripts":{"test":"node --test test/*.test.mjs","build":"node build.mjs"},"devDependencies":{"chess.js":"1.4.0","esbuild":"0.28.2","playwright":"1.66.1"}}

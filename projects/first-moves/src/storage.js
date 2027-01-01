@@ -1,0 +1,77 @@
+import { empty } from './training.js'
+
+// A separate local record per event lets two tabs queue attempts without overwriting each other.
+const memory = new Map()
+const namespace = 'first-moves:v1:'
+export const identity = namespace+'name'
+export const pref = namespace+'mode'
+export function get(key) {
+  try { return memory.get(key) ?? localStorage.getItem(key) } catch { return memory.get(key) }
+}
+export function set(key,value) {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key,value)
+    memory.delete(key)
+  } catch {
+    if (value === null) memory.delete(key)
+    else memory.set(key,value)
+  }
+}
+
+export function session(name, onChange) {
+  const prefix = namespace+encodeURIComponent(name)+':'
+  const cache = prefix+'profile'
+  const outbox = prefix+'event:'
+  let profile = JSON.parse(get(cache) || 'null') || empty()
+  let busy = false, retry, closed = false, failures = 0
+
+  function pending() {
+    const keys = new Set(memory.keys())
+    try { for (const key of Object.keys(localStorage)) keys.add(key) } catch {}
+    return [...keys].filter(k => k.startsWith(outbox)).sort()
+      .map(k => ({key:k,event:JSON.parse(get(k))})).filter(item => item.event)
+  }
+
+  async function sync() {
+    if (closed || busy) return
+    clearTimeout(retry)
+    busy = true
+    const saved = pending().slice(0,64)
+    const abort = new AbortController()
+    const timeout = setTimeout(()=>abort.abort(),8000)
+    onChange(profile, 'saving')
+    try {
+      const response = await fetch('./api.php',{
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name, events:saved.map(item=>item.event)}),
+        signal:abort.signal, keepalive:true
+      })
+      if (!response.ok) throw Error('sync')
+      const data = await response.json()
+      if (typeof data.rating !== 'number' || !data.lines) throw Error('sync')
+      for (const item of saved) set(item.key,null)
+      profile = data
+      set(cache,JSON.stringify(profile))
+      failures = 0
+      if (!closed) {
+        onChange(profile,'saved')
+        if (pending().length) retry = setTimeout(sync,0)
+      }
+    } catch {
+      if (!closed) {
+        onChange(profile,memory.size ? 'volatile' : 'queued')
+        retry = setTimeout(sync, Math.min(30000, 1200*2**failures++))
+      }
+    } finally {
+      clearTimeout(timeout)
+      busy = false
+    }
+  }
+
+  function record(event) {
+    set(outbox+event.round+':'+String(event.seq).padStart(10,'0'), JSON.stringify(event))
+    sync()
+  }
+  return {sync, record, close:()=>{closed=true; clearTimeout(retry)}}
+}

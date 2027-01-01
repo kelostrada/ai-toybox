@@ -1,0 +1,136 @@
+import { piece } from './pieces.js'
+import { color, roles } from './training.js'
+
+const files = 'abcdefgh'
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+export function board(el, play) {
+  let cells = {}, chess, side, enabled, selected, drag
+  const square = (x,y) => files[side==='w'?x:7-x]+(side==='w'?8-y:y+1)
+  function setup(game, orientation) {
+    unselect()
+    chess = game
+    side = orientation
+    enabled = false
+    el.replaceChildren()
+    cells = {}
+    for (let y=0;y<8;y++) for(let x=0;x<8;x++) {
+      const key = square(x,y), cell = document.createElement('button')
+      cell.type = 'button'
+      cell.className = 'square '+((x+y)%2 ? 'dark' : 'light')
+      cell.dataset.square = key
+      if (x===0) cell.dataset.rank = key[1]
+      if (y===7) cell.dataset.file = key[0]
+      cell.tabIndex = x===4 && y===6 ? 0 : -1
+      cells[key] = cell
+      el.append(cell)
+    }
+    draw()
+  }
+  function draw(last) {
+    for (const [key,cell] of Object.entries(cells)) {
+      const p = chess.get(key)
+      cell.classList.toggle('last', last?.from===key || last?.to===key)
+      cell.classList.remove('hinted','target','wrong')
+      cell.innerHTML = p ? piece(p.color+p.type) : ''
+      cell.setAttribute('aria-label',key+(p?' '+color(p.color)+' '+roles[p.type]:''))
+    }
+  }
+  function animate(from,to,back=false) {
+    if (reduced.matches) return
+    const node = cells[back?from:to].firstElementChild
+    const a = cells[from].getBoundingClientRect(), b = cells[to].getBoundingClientRect()
+    const offset = 'translate('+(a.left-b.left)*(back?-1:1)+'px,'+(a.top-b.top)*(back?-1:1)+'px)'
+    const start = { transform:'translate(0,0)',zIndex:5 }
+    const end = { transform:offset,zIndex:5 }
+    return node?.animate(back ? [start,end,end,start] : [end,start],
+      {duration:back?490:205,easing:'ease-in-out'})
+  }
+  function move(m,dragged=false) {
+    unselect()
+    draw(m)
+    if (!dragged) animate(m.from,m.to)
+    if (m.san.startsWith('O-O')) {
+      const rank = m.to[1]
+      animate((m.to[0]==='g'?'h':'a')+rank,(m.to[0]==='g'?'f':'d')+rank)
+    }
+  }
+  function reject(from,to) {
+    unselect()
+    cells[to].classList.add('wrong')
+    animate(from,to,true)
+    const cell = cells[to]
+    setTimeout(()=>cell.classList.remove('wrong'),590)
+  }
+  function hint(m) {
+    cells[m.from].classList.add('hinted')
+    cells[m.to].classList.add('target')
+  }
+  function unselect() {
+    cancelDrag()
+    selected = null
+    for (const c of Object.values(cells)) c.classList.remove('selected','legal','capture')
+  }
+  function select(key) {
+    unselect()
+    selected = key
+    cells[key].classList.add('selected')
+    for (const m of chess.moves({square:key,verbose:true})) {
+      cells[m.to].classList.add(m.captured?'capture':'legal')
+    }
+  }
+  function choose(key) {
+    if (!enabled) return
+    if (chess.get(key)?.color===side) return key===selected ? unselect() : select(key)
+    if (selected) {
+      const from = selected
+      unselect()
+      play(from,key,false)
+    }
+  }
+  function cancelDrag() {
+    if (!drag) return
+    drag.node.removeAttribute('style')
+    drag = null
+  }
+  el.onpointerdown = e => {
+    if (!enabled || !e.isPrimary || e.button!==0) return
+    const cell = e.target.closest('.square')
+    if (!cell) return
+    e.preventDefault()
+    const key = cell.dataset.square
+    if (chess.get(key)?.color!==side) return choose(key)
+    const again = key===selected
+    select(key)
+    el.setPointerCapture(e.pointerId)
+    drag = {key,node:cell.firstElementChild,again,x:e.clientX,y:e.clientY,id:e.pointerId}
+  }
+  el.onpointermove = e => {
+    if (!drag || drag.id!==e.pointerId) return
+    const dx = e.clientX-drag.x, dy = e.clientY-drag.y
+    if (!drag.active && Math.hypot(dx,dy)<5) return
+    drag.active = true
+    drag.node.style.cssText = `z-index:9;transform:translate(${dx}px,${dy}px) scale(1.13);cursor:grabbing`
+  }
+  el.onpointerup = e => {
+    if (!drag || drag.id!==e.pointerId) return
+    const {key,active,again} = drag
+    cancelDrag()
+    if (!active) { if (again) unselect(); return }
+    const target = document.elementFromPoint(e.clientX,e.clientY)?.closest('.square')?.dataset.square
+    unselect()
+    if (target && key!==target && chess.get(target)?.color!==side) play(key,target,true)
+  }
+  el.onlostpointercapture = el.onpointercancel = cancelDrag
+  el.onclick = e => {
+    if (e.detail===0 && e.target.dataset.square) choose(e.target.dataset.square)
+  }
+  el.onkeydown = e => {
+    if (e.key==='Escape') unselect()
+    const d = {ArrowUp:-8,ArrowDown:8,ArrowLeft:-1,ArrowRight:1}[e.key]
+    if (!d) return
+    e.preventDefault()
+    const next = el.children[[...el.children].indexOf(e.target)+d]
+    if (next) {e.target.tabIndex=-1;next.tabIndex=0;next.focus()}
+  }
+  return {setup,move,reject,hint,enable(value){enabled=value;el.classList.toggle('interactive',value)}}
+}

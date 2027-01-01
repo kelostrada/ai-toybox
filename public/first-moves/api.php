@@ -1,0 +1,174 @@
+<?php
+declare(strict_types=1);
+
+// A name is a shared profile key. Never send a directory or put names in URLs.
+ini_set('display_errors', '0');
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
+function reply(int $status, array $response): never {
+    http_response_code($status);
+    echo json_encode($response, JSON_THROW_ON_ERROR);
+    exit;
+}
+
+function checkInput(bool $valid): void {
+    if (!$valid) {
+        throw new InvalidArgumentException();
+    }
+}
+
+function database(): PDO {
+    $path = getenv('FIRST_MOVES_DB') ?: '/var/www/first-moves-data/first-moves.sqlite';
+    umask(0077);
+    $db = new PDO('sqlite:' . $path, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $db->exec('PRAGMA busy_timeout = 5000');
+    $db->exec('CREATE TABLE IF NOT EXISTS profiles (
+        player TEXT PRIMARY KEY, summary TEXT NOT NULL
+    ) WITHOUT ROWID');
+    $db->exec('CREATE TABLE IF NOT EXISTS attempts (
+        player TEXT NOT NULL, round TEXT NOT NULL, seq INTEGER NOT NULL,
+        line TEXT NOT NULL, side TEXT NOT NULL, mode TEXT NOT NULL, lead TEXT NOT NULL,
+        step INTEGER NOT NULL, move TEXT NOT NULL, expected TEXT NOT NULL,
+        outcome TEXT NOT NULL, clean INTEGER NOT NULL, played INTEGER NOT NULL,
+        PRIMARY KEY(player, round, seq)
+    ) WITHOUT ROWID');
+    return $db;
+}
+
+function updateSkill(array &$profile, string $key, int $step, string $outcome,
+                     bool $first, bool $clean, bool $finished, int $level): void {
+    $stats = &$profile['lines'][$key];
+    $stats ??= ['completed'=>0, 'clean'=>0, 'correct'=>0, 'mistakes'=>0, 'hints'=>0,
+        'tests'=>0, 'first'=>0, 'strength'=>0.45, 'spots'=>[]];
+    $stats['last'] = time();
+    if ($outcome === 'choice') {
+        $profile['choices']++;
+    } else {
+        $spot = &$stats['spots']['m'.$step];
+        $spot ??= ['tests'=>0, 'first'=>0, 'mistakes'=>0, 'hints'=>0];
+        if ($first) {
+            // Only the first interaction with a position affects skill. Retries are free.
+            $hit = (int)($outcome === 'right');
+            $stats['tests']++;
+            $spot['tests']++;
+            $stats['first'] += $hit;
+            $spot['first'] += $hit;
+            $stats['strength'] = round($stats['strength'] * 0.78 + $hit * 0.22, 4);
+            $expected = 1 / (1 + 10 ** (($level * 350 - 200 - $profile['rating']) / 500));
+            $profile['rating'] = max(100, min(2200, $profile['rating'] + (int)round(24 * ($hit - $expected))));
+        }
+        if ($outcome !== 'right') {
+            $field = $outcome === 'hint' ? 'hints' : 'mistakes';
+            $stats[$field]++;
+            $spot[$field]++;
+        }
+    }
+    if ($outcome === 'right' || $outcome === 'choice') $stats['correct']++;
+    if ($finished) {
+        $stats['completed']++;
+        $stats['clean'] += (int)$clean;
+        if ($clean) $profile['rating'] = min(2200, $profile['rating'] + 3);
+    }
+}
+
+function record(PDO $db, string $player, array $book, array &$profile, array $event): void {
+    foreach (['round','line','side','mode','lead','move'] as $field) {
+        checkInput(is_string($event[$field] ?? null));
+    }
+    ['round'=>$round, 'line'=>$id, 'side'=>$side, 'mode'=>$mode, 'lead'=>$lead, 'move'=>$move] = $event;
+    $seq = $event['seq'] ?? null;
+    $step = $event['step'] ?? null;
+    checkInput((bool)preg_match('/^[a-f0-9]{32}$/D', $round) && is_int($seq) && $seq >= 0);
+    checkInput(in_array($mode, ['discover','recall'], true) && in_array($side, ['w','b'], true));
+    checkInput(is_int($step) && $step >= 0 && ($side === 'w' ? $lead === '' : strlen($lead) === 4));
+    $last = $db->prepare('SELECT * FROM attempts WHERE player=? AND round=? ORDER BY seq DESC LIMIT 1');
+    $last->execute([$player, $round]);
+    $prev = $last->fetch(PDO::FETCH_ASSOC);
+    if ($prev && $prev['seq'] >= $seq) return; // A lost response or another tab replayed this event.
+    $next = $prev ? $prev['step'] + (int)in_array($prev['outcome'], ['right','choice'], true) : 0;
+    checkInput($seq === ($prev ? $prev['seq'] + 1 : 0) && $step === $next);
+    checkInput(!$prev || ($prev['side'] === $side && $prev['mode'] === $mode && $prev['lead'] === $lead
+        && (!$prev['line'] || $prev['line'] === $id)));
+    $ply = 2 * $step + (int)($side === 'b');
+    $free = $mode === 'discover' && $step === 0;
+    $expected = '';
+    if ($id === '') {
+        // The player explored a legal start outside the book. There is no target yet.
+        checkInput($free);
+        $legal = false;
+        foreach ($book as $line) {
+            if ($lead !== '' && $lead !== $line['plies'][0]['uci']) continue;
+            $legal = $move === 'hint' || in_array($move, $line['plies'][$ply]['legal'], true);
+            break;
+        }
+        checkInput($legal);
+        $outcome = 'explore';
+        $profile['explored']++;
+    } else {
+        $line = $book[$id] ?? null;
+        checkInput(isset($line['plies'][$ply]) && ($lead === '' || $lead === $line['plies'][0]['uci']));
+        $target = $line['plies'][$ply];
+        $expected = $target['uci'];
+        checkInput($move === 'hint' || in_array($move, $target['legal'], true));
+        checkInput(!$free || $move === $expected);
+        $outcome = $free ? 'choice' : ($move === 'hint' ? 'hint' : ($move === $expected ? 'right' : 'wrong'));
+    }
+    $clean = (!$prev || $prev['clean']) && !in_array($outcome, ['wrong','hint'], true);
+    if ($id !== '') {
+        $finished = $outcome === 'right' && $step + 1 === intdiv(count($line['plies']), 2);
+        updateSkill($profile, $id.'.'.$side, $step, $outcome, !$prev || $prev['step'] !== $step,
+            $clean, $finished, $line['level']);
+    }
+    $add = $db->prepare('INSERT INTO attempts
+        (player,round,seq,line,side,mode,lead,step,move,expected,outcome,clean,played)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+    $add->execute([$player,$round,$seq,$id,$side,$mode,$lead,$step,$move,$expected,$outcome,(int)$clean,time()]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Allow: POST');
+    reply(405, ['error'=>'POST required']);
+}
+if (strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0])) !== 'application/json') {
+    reply(415, ['error'=>'Expected JSON']);
+}
+$raw = file_get_contents('php://input', false, null, 0, 32769);
+if (strlen($raw) > 32768) reply(413, ['error'=>'Request too large']);
+try {
+    $input = json_decode($raw, true, 8);
+    $name = $input['name'] ?? null;
+    checkInput(is_string($name) && trim($name) !== '' && trim($name) === $name
+        && preg_match('/^[^\p{C}\p{Zl}\p{Zp}]{1,32}$/uD', $name) === 1);
+    $events = $input['events'] ?? [];
+    checkInput(is_array($events) && array_is_list($events) && count($events) <= 64);
+    $player = hash('sha256', $name);
+    $db = database();
+    if ($events) $db->exec('BEGIN IMMEDIATE');
+    $get = $db->prepare('SELECT summary FROM profiles WHERE player=?');
+    $get->execute([$player]);
+    $json = $get->fetchColumn();
+    $profile = $json ? json_decode($json, true, 32, JSON_THROW_ON_ERROR)
+        : ['rating'=>300,'lines'=>[], 'choices'=>0, 'explored'=>0, 'revision'=>0];
+    if ($events) {
+        $book = json_decode(file_get_contents(__DIR__.'/book.json'), true, 16, JSON_THROW_ON_ERROR);
+        $count = $db->query('SELECT total_changes()')->fetchColumn();
+        foreach ($events as $event) {
+            checkInput(is_array($event));
+            record($db, $player, $book, $profile, $event);
+        }
+        $profile['revision'] += $db->query('SELECT total_changes()')->fetchColumn() - $count;
+        $save = $db->prepare('INSERT OR REPLACE INTO profiles(player, summary) VALUES (?, ?)');
+        $save->execute([$player, json_encode($profile, JSON_THROW_ON_ERROR)]);
+        $db->exec('COMMIT');
+    }
+    $profile['lines'] = (object)$profile['lines'];
+    reply(200, $profile);
+} catch (InvalidArgumentException $e) {
+    if (isset($db) && !empty($events)) $db->exec('ROLLBACK');
+    reply(422, ['error'=>'Invalid player or move sequence']);
+} catch (Throwable $e) {
+    error_log('First Moves database or book unavailable: '.get_class($e));
+    reply(503, ['error'=>'Practice storage temporarily unavailable']);
+}
