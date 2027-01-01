@@ -9,6 +9,8 @@ Practice 49 lines as either color. The library groups 22 starting lines with 27 
 - **Recall** names the line upfront. A mistake flashes red and the piece returns. A hint shows both squares. Use the book button to review moves.
 - **Progress** suggests a line, shows first-try accuracy for each side, and lets you open any line for details. The player menu lets you choose a color or automatically advance after six seconds. Random colors and manual advancement are the defaults.
 
+When launched from the home screen, the app keeps the board and navigation in place. Progress, dialogs and explanations scroll inside their own areas if they run out of room. The sign-in form can also scroll on small screens. Normal browser tabs keep their usual page scrolling.
+
 ## Run locally
 
 The [served directory](../../public/first-moves/) needs no build or Node runtime. It uses the gallery’s shared DM Sans font. For local practice use PHP 8.3 with PDO SQLite, and put the database outside the document root. From the repository root run
@@ -75,7 +77,7 @@ npx playwright install webkit
 npm run test:webkit
 ```
 
-The browser tests cover tap, drag, keyboard, castling, hints, named and free starts, walkthroughs, progression into new coach replies on both sides, switching players, interrupted saves and frame-by-frame board stability in portrait and landscape. Use `SHOTS=1` for screenshots under `/tmp`.
+The browser tests cover tap, drag, keyboard, castling, hints, named and free starts, walkthroughs, progression into new coach replies on both sides, switching players, interrupted saves and frame-by-frame board stability in portrait and landscape. [The home-screen test](test/standalone.mjs) simulates both launch signals and phone safe areas. It uses touch swipes in Chrome and pointer drags and scroll position checks in WebKit. Use `SHOTS=1` for screenshots under `/tmp`.
 
 ## Credits
 

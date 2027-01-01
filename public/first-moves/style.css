@@ -3,12 +3,6 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 18% 44%,#e8eee1 0,transparent 58%)}
-@media (display-mode:standalone){
-  body{
-    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-    --vertical-insets:calc(env(safe-area-inset-top) + env(safe-area-inset-bottom))
-  }
-}
 button,input{font:inherit;color:inherit}
 button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button,a:not(small a){display:inline-flex;align-items:center;justify-content:center;gap:9px;color:inherit;text-decoration:none}
@@ -308,4 +302,80 @@ dialog small{margin-top:24px}
   .actions{margin-top:7px}
   .actions button{font-size:14px;min-height:38px;padding-inline:12px}
   .stage{align-self:start}
+}
+
+/* Installed app: keep the page still. Only long content gets its own scroll area. */
+html.standalone,.standalone body{overflow:hidden;overscroll-behavior:none}
+.standalone body{
+  position:fixed;inset:0;min-height:0;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  --vertical-insets:calc(env(safe-area-inset-top) + env(safe-area-inset-bottom))
+}
+.standalone :is(header,footer,#sync){flex:none;touch-action:pinch-zoom}
+.standalone footer{padding:0}
+.standalone main{
+  min-height:0;container-type:size;
+  grid-template:minmax(0,1fr) / minmax(0,1fr)
+}
+.standalone main:has(#practice.welcome,#progress:not([hidden])){
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  overflow-y:auto;overscroll-behavior:none
+}
+.standalone #progress,.standalone #practice.welcome{flex:none}
+.standalone #practice.welcome{margin:auto}
+.standalone dialog{
+  top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);
+  max-height:calc(100dvh - var(--vertical-insets) - 24px)
+}
+.standalone dialog,.standalone .lesson,.standalone #feedback{overflow-y:auto;overscroll-behavior:none}
+.standalone #practice:not(.welcome){
+  --size:min(60vw,calc(100cqh - 104px),672px);
+  height:100%;grid-template-rows:minmax(0,1fr)
+}
+.standalone #practice:not(.welcome) .stage{touch-action:none}
+.standalone #trainer,.standalone .lesson{min-height:0;max-height:100%}
+.standalone #trainer{grid-template-rows:auto minmax(0,1fr)}
+.standalone .modes{flex:none}
+@media(min-width:861px) and (min-height:571px){
+  .standalone #practice:not(.welcome){grid-template-columns:minmax(0,var(--size)) minmax(330px,382px)}
+}
+@media(min-width:861px) and (min-height:571px) and (max-height:680px){
+  .standalone #history{display:none}
+  .standalone .lesson{padding-block:12px}
+  .standalone #meter{margin-block:12px}
+  .standalone .actions,.standalone #feedback{margin-top:12px}
+}
+@media(max-width:860px){
+  .standalone main,.standalone main:has(#practice.welcome){padding:5px 0}
+  .standalone .top{height:48px}
+  .standalone #practice:not(.welcome){
+    grid-template-rows:auto auto minmax(0,1fr);gap:6px;align-items:start;
+    --controls:288px
+  }
+  /* Size the board from available space, never from the changing hint text. */
+  .standalone #practice:not(.welcome) .stage{
+    width:min(100%,max(150px,100cqh - var(--controls)));margin-inline:auto
+  }
+  .standalone .welcome .stage{width:min(85%,max(100px,100cqh - 428px))}
+  .standalone .lesson{display:flex;flex-direction:column;padding-block:6px 8px}
+  .standalone .lesson>:not(#feedback){flex:none}
+  .standalone #meter{margin:6px 0 0}
+  .standalone .actions,.standalone #feedback{margin-top:6px}
+  .standalone #feedback{min-height:calc(1.4em + 14px);padding-block:7px}
+}
+@media(max-width:860px) and (max-height:780px){
+  .standalone #practice:not(.welcome){--controls:266px}
+}
+@media(max-width:860px) and (max-height:670px){
+  .standalone .top{height:42px}
+  .standalone #practice:not(.welcome){--controls:222px;gap:4px}
+  .standalone .lesson{padding-block:5px 7px}
+  .standalone .actions,.standalone #feedback{margin-top:4px}
+  .standalone #feedback{padding-block:6px}
+}
+@media(min-width:550px) and (max-height:570px) and (orientation:landscape){
+  .standalone #practice:not(.welcome),.standalone #practice.welcome{
+    --compact:min(100cqh,46vw);grid-template-rows:minmax(0,1fr);align-items:center;gap:clamp(10px,2vw,20px)
+  }
+  .standalone #practice:not(.welcome) .stage,.standalone .welcome .stage{width:100%}
 }

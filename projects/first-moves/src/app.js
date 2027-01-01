@@ -8,6 +8,12 @@ import { why } from './coaching.js'
 import { report } from './progress.js'
 
 const $ = selector => document.querySelector(selector)
+const standalone = matchMedia('(display-mode: standalone)')
+function displayMode() {
+  document.documentElement.classList.toggle('standalone', standalone.matches || navigator.standalone===true)
+}
+displayMode()
+standalone.addEventListener('change',displayMode)
 icons()
 symbols()
 const ui = board($('#board'), tryMove)
@@ -25,6 +31,7 @@ function feedback(text, type='info') {
   box.className = type
   box.innerHTML = icon(type)+'<span></span>'
   box.lastElementChild.textContent = text
+  box.scrollTop = 0
 }
 
 function showLogin() {
@@ -85,6 +92,7 @@ function view(stats) {
   $('#trainNav').setAttribute('aria-current',stats?'false':'page')
   if (stats) {progress.render(profile,get(colorPref)); store.sync()}
   if (game?.finished) autoAdvance(game)
+  $('main').scrollTop = 0
   window.scrollTo(0,0)
 }
 
