@@ -15,4 +15,4 @@ for key, line in book.items():
         assert move.uci() == ply['uci'] and board.san(move) == ply['san'], (key, i)
         board.push(move)
         count += 1
-print(f'Validated {len(book)} openings, {count} plies and every legal alternative.')
+print(f'Validated {len(book)} lines, {count} plies and every legal alternative.')

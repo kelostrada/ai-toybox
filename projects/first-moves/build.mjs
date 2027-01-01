@@ -6,7 +6,7 @@ import { lines } from './src/lines.js'
 
 const dir = '../../public/first-moves/'
 const book = {}
-for (const { id, level, moves } of lines) {
+for (const { id, level, moves, parent, prefix, fork } of lines) {
   if (book[id] || moves.length % 2 !== 0) throw Error(id)
   const chess = new Chess()
   const plies = moves.map(san => {
@@ -17,6 +17,11 @@ for (const { id, level, moves } of lines) {
     return { san, uci: move.lan, legal, own }
   })
   book[id] = { level, plies }
+  if (parent) {
+    const base = book[parent]
+    if (base.plies.length>=plies.length || base.plies.some((p,i)=>p.uci!==plies[i].uci)) throw Error('Prefix mismatch: '+id)
+    for (let i=0;i<(fork??prefix);i++) plies[i].reviewLevel = i<prefix ? base.level : 2
+  }
 }
 await writeFile(dir+'book.json', JSON.stringify(book) + '\n')
 await copyFile('node_modules/chess.js/LICENSE', dir+'chess-LICENSE.txt')

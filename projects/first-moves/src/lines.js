@@ -1,3 +1,5 @@
+import { continuations } from './continuations.js'
+
 // Stable ids and ply numbers are part of the save format. Add lines, never reorder their moves.
 export const lines = [
   ['italian', 'Italian Game', 'Giuoco Piano', 1,
@@ -75,3 +77,28 @@ export const lines = [
 ].map(([id, name, variation, level, moves, idea]) => ({
   id, name, variation, level, moves: moves.split(' '), idea
 }))
+
+// Share the exact opening prefix, but give each continuation its own history.
+// Keep the two previously published Sicilian IDs and all their moves unchanged.
+for (const [parent,entries] of Object.entries(continuations)) {
+  const base = lines.find(line=>line.id===parent)
+  for (const [i,[slug,variation,tail,idea,cues]] of entries.entries()) {
+    const moves = [...base.moves, ...tail.split(' ')]
+    lines.push({id:parent+'-'+slug, name:base.name, parent, variation,
+      level:i===0?2:3, moves, idea, cues, prefix:base.moves.length})
+  }
+}
+for (const id of ['dragon','najdorf']) {
+  const line = lines.find(l=>l.id===id)
+  line.parent = 'sicilian'
+  line.prefix = lines.find(l=>l.id==='sicilian').moves.length
+}
+
+// A branch can share additional moves with the first continuation. Its first
+// different move tells us which color must respond and where review ends.
+for (const line of lines.filter(l=>l.parent && l.level===3)) {
+  const main = lines.find(l=>l.parent===line.parent && l.level===2)
+  line.fork = line.moves.findIndex((san,ply)=>main.moves[ply]!==san)
+  if (line.fork<line.prefix || line.fork>=main.moves.length) throw Error('Invalid branch: '+line.id)
+  line.responding = line.fork%2===1 ? 'w' : 'b'
+}

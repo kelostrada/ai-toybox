@@ -20,9 +20,37 @@ const sequence = [
   'italian', 'four', 'london', 'queens', 'french',
   'caro', 'scotch', 'scandi', 'sicilian', 'vienna', 'english', 'reti',
   'spanish', 'slav', 'petrov', 'accepted', 'pirc', 'nimzo', 'dutch', 'kings',
-  'kid', 'grunfeld', 'dragon', 'najdorf'
+  'kid', 'grunfeld'
 ]
-export const curriculum = sequence.map(id=>repertoire.find(l=>l.id===id))
+const byId = new Map(repertoire.map(line=>[line.id,line]))
+export const curriculum = sequence.map(id=>byId.get(id))
+export const opening = line => line.parent ? byId.get(line.parent) : line
+export const familyId = id => byId.get(id)?.parent || id
+const continuations = new Map()
+for (const base of curriculum) {
+  const paths = repertoire.filter(l=>l.parent===base.id).sort((a,b)=>a.level-b.level)
+  continuations.set(base.id,paths)
+}
+
+export const followUps = line => continuations.get(opening(line).id)
+export function lessons(profile,base,side) {
+  const [main,...branches] = followUps(base)
+  const basic = statsFor(profile,base,side)
+  if (!main || !basic || basic.clean<2 || basic.strength<.70) return [base]
+  const deeper = statsFor(profile,main,side)
+  if (!deeper?.clean || deeper.strength<.60) return [base,main]
+  // Prefer branches that change the opponent's move. The Sicilian alternatives
+  // both change Black's fifth move, so Black practices those by name.
+  const replies = branches.filter(line=>line.responding===side)
+  return [base,main,...(replies.length ? replies : branches)]
+}
+
+export function followUp(profile,line,side) {
+  const [base,main,...branches] = lessons(profile,opening(line),side)
+  if (line===base) return main
+  if (line===main) return branches.find(l=>!mastered(statsFor(profile,l,side))) || branches[0]
+}
+
 export const cleanCount = (profile,line) => ['w','b'].reduce(
   (sum,side)=>sum+(statsFor(profile,line,side)?.clean || 0),0)
 export const starterCount = 5
@@ -60,14 +88,15 @@ export function pick(pool, profile, side, recent = [], random = Math.random) {
   if (surprises.length && !previews.some(l=>l.id===recent[0]) && random()<.10) {
     return surprises[Math.floor(random()*surprises.length)]
   }
-  const mixed = regular.filter(line=>line.id!==recent[0])
-  const candidates = mixed.length ? mixed : regular
+  const mixed = regular.filter(line=>line.id!==familyId(recent[0]))
+  const families = mixed.length ? mixed : regular
+  const candidates = families.flatMap(base=>lessons(profile,base,side)).filter(line=>pool.includes(line))
   const reviews = candidates.filter(line => mastered(statsFor(profile,line,side)))
   const practice = candidates.filter(line => !reviews.includes(line))
   const options = reviews.length && (!practice.length || random() < .10) ? reviews : practice
   const weights = options.map(line => {
     const weight = priority(statsFor(profile, line, side))
-    return weight * (recent.includes(line.id) ? .4 : 1)
+    return weight * (recent.some(id=>familyId(id)===opening(line).id) ? .4 : 1)
   })
   let ticket = random() * weights.reduce((sum,n) => sum+n, 0)
   return options.find((line,i) => (ticket -= weights[i]) <= 0) || options.at(-1)
@@ -76,14 +105,13 @@ export function pick(pool, profile, side, recent = [], random = Math.random) {
 export function recommended(profile, colorPreference) {
   const sides = ['w','b'].includes(colorPreference) ? [colorPreference] : ['w','b']
   const {active} = rotation(profile)
-  const options = active.flatMap(line => sides.map(side => ({
-    line,side,stats:statsFor(profile,line,side)
-  })))
+  const options = active.flatMap(base => sides.flatMap(side =>
+    lessons(profile,base,side).map(line=>({line,side,stats:statsFor(profile,line,side)}))))
   const known = options.filter(({stats}) => stats?.tests && !mastered(stats) && stats.first < stats.tests)
   const weak = known.sort((a,b) => priority(b.stats)-priority(a.stats))[0]
   if (weak && (weak.stats.strength < .8 || priority(weak.stats) > 1)) return weak
   const next = options.filter(({stats}) => !stats?.tests)
-  return next.find(({stats})=>stats?.learned) || next[0] || weak ||
+  return next.find(({stats})=>stats?.learned) || next.find(({line})=>line.parent) || next[0] || weak ||
     options.sort((a,b) => priority(b.stats)-priority(a.stats))[0]
 }
 

@@ -2,7 +2,7 @@
 
 [Play in the AI Toybox](https://api.kelostrada.pl/ai/first-moves/)
 
-Practice 24 opening lines as either color. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
+Practice 49 lines as either color. The library groups 22 starting lines with 27 continuations and variations. Tap a piece and a marked square, drag the piece, or use the arrow keys and Enter. To castle, move the king two squares toward its rook.
 
 - **Discover** lets you choose any supported start, including Black’s reply to the coach. Experimenting before the opening appears never costs points. Once a line is named, each move comes with a short strategic cue.
 - **Learn** shows the next move and explains it. Switch to Recall to replay the same line and side from memory.
@@ -22,11 +22,17 @@ Open [First Moves on localhost](http://127.0.0.1:8000/first-moves/). A static se
 
 ## Practice and scoring
 
-Regular practice starts with the Italian Game, Four Knights Game, London System, Queen’s Gambit Declined and French Defense. Roughly one in ten suggestions previews another short opening. Two clean finishes on each of four distinct starters add the next opening. From then on, each additional opening with two clean finishes brings in one more. Both colors count. You can always choose a different start in Discover or pick any opening directly from Progress.
+Regular practice starts with the Italian Game, Four Knights Game, London System, Queen’s Gambit Declined and French Defense. Roughly one in ten suggestions previews another short opening. Two clean finishes on each of four distinct starters add the next opening. From then on, each additional starting line with two clean finishes brings in one more. Both colors count. You can always choose a different start in Discover or pick any opening directly from Progress.
+
+Every three- or four-move opening has a longer lesson. Each of the five starters also has a different coach reply for each color. Open an opening in Progress and look under **Play further** to see all its variations. Each lesson teaches one practical plan. Several moves may be sound in a given position.
+
+- **Go deeper** becomes available after two clean finishes with the same color and recent strength of at least 0.70. Start from the initial position. A gold marker on the move meter separates familiar moves from new ones.
+- **New reply** brings variations into practice once the continuation has a clean finish and strength of at least 0.60 for that color. The coach compares the changed move with the one in the original lesson. The Sicilian also lets Black learn the Dragon and Najdorf by name.
+- Familiar moves count toward first-try accuracy and practice Elo at their original difficulty. Only the new decisions affect the continuation’s strength. Each variation has its own record. If recall slips, practice shifts back to the shorter lesson.
 
 Each line has separate White and Black records. Only the first attempt at a named position changes the accuracy denominator. A hint or mistake on that attempt is a miss. Corrections, repeated misses and extra hints are recorded without another rating change for the same position. Guided play and the free opening choice are unscored. A clean line earns a small bonus. The practice Elo starts at 300 and uses a difficulty-adjusted update per position. It estimates opening recall only and has no calibration against competitive ratings.
 
-Selection favors lower recent accuracy and overdue reviews. Each new decision contributes 22% of the updated strength. Two clean finishes and strength of at least 0.82 mark a side as mastered. When both groups are available, 10% of draws revisit mastered sides. The last line is excluded when another compatible line exists.
+Selection favors lower recent accuracy and overdue reviews. Each new decision contributes 22% of the updated strength. Two clean finishes and strength of at least 0.82 mark a side as mastered. When both groups are available, 10% of regular draws revisit mastered sides. The last opening, including its variations, is excluded when another opening in practice is compatible.
 
 ## Data and releases
 
@@ -38,7 +44,7 @@ Air uses the persistent file `/var/www/first-moves-data/first-moves.sqlite` outs
 
 ## Edit and test
 
-Use Node 22 or newer in this folder. [src/lines.js](src/lines.js) holds the lines in standard algebraic notation. [src/coaching.js](src/coaching.js) contains the memory cues. [build.mjs](build.mjs) validates the lines with chess.js, writes the server book and browser bundle, and stamps script and style links. Edit HTML, CSS and PHP directly in the served directory.
+Use Node 22 or newer in this folder. [src/lines.js](src/lines.js) holds the starting lines in standard algebraic notation. [src/coaching.js](src/coaching.js) contains the memory cues. [src/continuations.js](src/continuations.js) adds the longer lines and their explanations. [build.mjs](build.mjs) validates the lines with chess.js, writes the server book and browser bundle, and stamps script and style links. Edit HTML, CSS and PHP directly in the served directory.
 
 ```sh
 npm ci
@@ -49,7 +55,7 @@ python3 -m venv .venv
 .venv/bin/python test/validate.py
 ```
 
-The Python check independently replays all 204 half-moves, checks SAN and coordinates, and compares legal move sets and piece ownership at every position.
+The Python check independently replays all 532 half-moves, checks SAN and coordinates, and compares legal move sets and piece ownership at every position.
 
 After changing the [knight mark](../../public/first-moves/icon.svg), run `sh icons.sh` with librsvg’s `rsvg-convert` installed to regenerate the iOS and Android home-screen icons. The [web app manifest](../../public/first-moves/manifest.webmanifest) scopes the installed app to First Moves.
 
@@ -69,8 +75,8 @@ npx playwright install webkit
 npm run test:webkit
 ```
 
-The browser tests cover tap, drag, keyboard, castling, hints, named and free starts, walkthroughs, switching players, interrupted saves and frame-by-frame board stability in portrait and landscape. Use `SHOTS=1` for screenshots under `/tmp`.
+The browser tests cover tap, drag, keyboard, castling, hints, named and free starts, walkthroughs, progression into new coach replies on both sides, switching players, interrupted saves and frame-by-frame board stability in portrait and landscape. Use `SHOTS=1` for screenshots under `/tmp`.
 
 ## Credits
 
-The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). DM Sans is served by the gallery under the [SIL Open Font License](../../public/toybox/dm-sans-OFL.txt).
+The pieces and knight mark are original vector drawings for First Moves. The rules engine is [chess.js](https://github.com/jhlywa/chess.js) under its [BSD-2-Clause license](../../public/first-moves/chess-LICENSE.txt). The lines and teaching notes were curated for this app. Opening names were checked against the [Lichess opening data](https://github.com/lichess-org/chess-openings) (CC0). The 25 new continuations were reviewed separately with [Stockfish 18](https://github.com/nmrugg/stockfish.js) at depth 17. The app ships without Stockfish. DM Sans is served by the gallery under the [SIL Open Font License](../../public/toybox/dm-sans-OFL.txt).

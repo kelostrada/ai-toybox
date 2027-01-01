@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { repertoire, pick, compatible, empty, color, instruction, rotation } from './training.js'
+import { repertoire, pick, compatible, empty, color, instruction, rotation, followUps, followUp, statsFor, opening } from './training.js'
 import { session, get, set, identity, pref, colorPref, autoPref } from './storage.js'
 import { symbols } from './pieces.js'
 import { icons, icon } from './icons.js'
@@ -61,6 +61,7 @@ async function login(value) {
         ? 'Save pending. Keep this page open · Retry' : 'Offline · Saved on this device · Retry'
     }
     if (onProgress) progress.render(profile,get(colorPref))
+    if (game?.finished && status==='saved') finishAction(game)
   })
   // Wait for this player's history on a new device. Fall back to the cache on a slow link.
   await Promise.race([store.sync(),pause(2500)])
@@ -131,6 +132,7 @@ function options(g) {
 }
 function hint() {
   const g = game
+  if (g.follow) return start('learn',g.follow,g.side)
   if (g.finished || g.mode==='learn') return start('recall',g.line,g.side)
   if (g.busy) return
   const m = (g.line || g.suggested).plies[g.ply]
@@ -143,6 +145,19 @@ function hint() {
   feedback(instruction(m)+'. '+why(g.line || g.suggested,g.ply), 'bulb')
 }
 
+// A Black finish can render before the server acknowledges the final move.
+// Check again on sync so the next lesson appears at the right moment.
+function finishAction(g) {
+  if (g.mode==='learn' || g.mistakes || g.hints) return
+  const next = followUp(profile,g.line,g.side)
+  if (!next || statsFor(profile,next,g.side)?.completed) return
+  g.follow = next
+  const branch = next.fork!==undefined
+  $('#hint').innerHTML = icon('book')+(branch?'New reply':'Go deeper')
+  feedback(!branch ? 'Ready to play through move '+next.moves.length/2+' as '+color(g.side)+'?' :
+    next.responding===g.side ? 'Try a different reply from the coach.' : 'Try a new reply in the '+next.variation+'.','star')
+}
+
 function render(g) {
   const {line,side,ply,finished} = g
   const done = Math.floor((ply+(side==='w'?1:0))/2)
@@ -152,11 +167,17 @@ function render(g) {
   $('#status').textContent = finished ? (guided?'Walkthrough complete':clean?'Clean finish':'Line complete') :
     color(side)+' · '+(g.busy?'Coach moves':line?'Your turn · '+(done+1)+'/'+length:'Free choice')
   $('#title').textContent = line?.name || (side==='w'?'Your first move':'Your first reply')
-  $('#subtitle').textContent = !line ? 'Choose a starting move to find an opening.' : line.variation
+  const reaction = line?.responding===side && ply===line.fork+1
+  const changed = reaction ? 'Coach played '+line.moves[line.fork]+' instead of '+followUps(line)[0].moves[line.fork]+'. ' : ''
+  const firstNew = line?.parent ? Math.ceil(((line.fork??line.prefix)-Number(side==='b'))/2) : -1
+  const awaitingReply = line?.responding===side && ply<=line.fork && g.mode==='discover'
+  $('#subtitle').textContent = !line ? 'Choose a starting move to find an opening.' :
+    awaitingReply ? opening(line).variation+' · Watch the reply' : line.variation
   $('#notes').hidden = !line && ply===0
   $('#notes').setAttribute('aria-label','Review moves')
   $('#notes span').textContent = ply && !finished ? g.chess.history().at(-1) : 'Moves'
-  $('#meter').innerHTML = line ? Array.from({length},(_,i)=>`<span class="${i<done?'filled':''}"></span>`).join(''):''
+  $('#meter').innerHTML = line ? Array.from({length},(_,i)=>
+    `<span class="${i<done?'filled':''} ${i===firstNew?'newMoves':''}"></span>`).join(''):''
   $('#history').innerHTML = g.chess.history().map((san,i)=>
     (i%2===0?'<b>'+(1+i/2)+'.</b>':'')+'<span>'+san+'</span>').join('')
   const mine = !g.busy && !finished
@@ -171,11 +192,14 @@ function render(g) {
     const result = g.mistakes+' mistake'+(g.mistakes===1?'':'s')+' · '+g.hints+' hint'+(g.hints===1?'':'s')
     feedback(guided ? 'You’ve seen every move. Try this side from memory.' :
       clean ? length+' of '+length+' moves without a mistake or hint.' : result+'. Replay to try for a clean finish.',clean && !guided?'star':'check')
+    finishAction(g)
   } else if (!line && mine) feedback('Try '+options(g).join(' or ')+'. Tap a piece, then a marked square.','compass')
   else if (!mine) feedback('Watch the reply. You’re playing '+color(side)+'.')
   else if (guided) {
     ui.hint(line.plies[ply])
-    feedback(instruction(line.plies[ply])+'. '+why(line,ply),'bulb')
+    feedback(changed+instruction(line.plies[ply])+'. '+why(line,ply),'bulb')
+  } else if (reaction) {
+    feedback(changed+(g.mode==='discover'?why(line,ply):'How do you respond?'),'compass')
   } else if (g.mode==='discover') feedback(why(line,ply),'book')
   else if (ply) feedback('Coach played '+line.moves[ply-1]+'. What comes next?', 'repeat')
   else feedback('Play this opening from memory. Learn will walk you through it.', 'repeat')
@@ -268,7 +292,12 @@ $('#notes').onclick = () => {
   $('#recapBody').innerHTML = `<h2 id="recapTitle">${line?.name || 'First move'}</h2>
     <p>${line ? line.variation : 'Choose a reply to discover the opening.'}</p>
     ${finished || mode==='learn' ? '<p>'+line.idea+'</p>' : ''}
-    ${steps.length ? '<ul>'+steps.join('')+'</ul>' : '<p>Your moves will appear here as you play.</p>'}`
+    ${steps.length ? '<ul>'+steps.join('')+'</ul>' : '<p>Your moves will appear here as you play.</p>'}
+    ${finished ? '<button class="soft" id="replay">Replay this line</button>' : ''}`
+  if (finished) $('#replay').onclick = () => {
+    $('#recap').close()
+    start('recall',line,game.side)
+  }
   $('#recap').showModal()
   $('#recap').scrollTop = 0
 }

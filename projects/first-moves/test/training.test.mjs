@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
 import { Chess } from 'chess.js'
 import { readFileSync } from 'node:fs'
-import { repertoire, pick, priority, compatible, empty, mastered, recommended, rotation, curriculum } from '../src/training.js'
+import { repertoire, pick, priority, compatible, empty, mastered, recommended, rotation, curriculum, lessons, followUp, followUps, opening } from '../src/training.js'
 import { why } from '../src/coaching.js'
 
 const book = JSON.parse(readFileSync(new URL('../../../public/first-moves/book.json',import.meta.url)))
@@ -11,7 +11,7 @@ const weak = {tests:4,first:1,strength:.15,clean:0,last:today}
 const ready = {tests:8,first:8,strength:.97,clean:2,last:today}
 
 test('book, move cues and coach lines stay in sync', () => {
-  assert.equal(repertoire.length,24)
+  assert.equal(repertoire.length,49)
   for(const line of repertoire) {
     const chess = new Chess()
     for (const [ply,m] of line.plies.entries()) {
@@ -91,4 +91,84 @@ test('weak and overdue positions get priority, with occasional mastered review',
   assert.ok(seen.italian>seen.london*3 && seen.london>0)
   assert.equal(pick(pool,profile,'b',[],()=>.5).id,'four')
   assert.equal(pick([pool[1]],profile,'w',['four']).id,'four')
+})
+
+test('every short line has a longer lesson with an identical prefix and separate scores',()=>{
+  const keys = new Set()
+  for (const root of curriculum) {
+    const paths = followUps(root)
+    if (root.moves.length<=8) assert.ok(paths.length,root.id)
+    for (const line of [root,...paths]) {
+      assert.ok(!keys.has(line.id))
+      keys.add(line.id)
+      assert.equal(opening(line),root)
+      if (line===root) continue
+      assert.equal(line.prefix,root.moves.length)
+      assert.deepEqual(line.moves.slice(0,line.prefix),root.moves)
+      assert.ok(line.moves.length>=root.moves.length+4)
+      for (const [ply,move] of book[line.id].plies.entries()) {
+        assert.equal(move.reviewLevel,ply<line.prefix?root.level:ply<line.fork?2:undefined)
+        if (ply<line.prefix) assert.equal(why(line,ply),why(root,ply))
+      }
+      if (line.cues) assert.equal(line.cues.length,line.moves.length-line.prefix)
+    }
+  }
+  assert.equal(keys.size,repertoire.length)
+  assert.match(why(repertoire.find(l=>l.id==='najdorf'),9),/b5/)
+  assert.match(why(repertoire.find(l=>l.id==='najdorf'),11),/knight/)
+})
+
+test('learn the same side in stages and face the changed opponent reply',()=>{
+  for (const root of curriculum.slice(0,5)) for (const side of ['w','b']) {
+    const key=root.id+'.'+side
+    const p={lines:{[key]:{...ready,clean:1}}}
+    const other=side==='w'?'b':'w'
+    assert.deepEqual(lessons(p,root,side),[root])
+    p.lines[key]=ready
+    const next=followUp(p,root,side)
+    assert.equal(next,followUps(root)[0])
+    assert.deepEqual(lessons(p,root,other),[root])
+    assert.deepEqual(lessons(p,root,side),[root,next])
+    assert.equal(recommended(p,side).line,next)
+    p.lines[next.id+'.'+side]={...ready,clean:1}
+    const variation=followUp(p,next,side)
+    assert.ok(variation.fork>=root.moves.length)
+    assert.equal(variation.responding,side)
+    assert.equal(variation.fork%2,side==='w'?1:0)
+    assert.notEqual(variation.moves[variation.fork],next.moves[variation.fork])
+    assert.ok(variation.plies[variation.fork+1])
+    assert.deepEqual(lessons(p,root,side),[root,next,variation])
+    assert.equal(recommended(p,side).line,variation)
+    p.lines[key]={...ready,strength:.3}
+    assert.deepEqual(lessons(p,root,side),[root])
+  }
+})
+
+test('a different continuation does not bypass the cooldown on the same opening',()=>{
+  const p={lines:{'italian.w':ready,'italian-quiet.w':ready}}
+  for(let i=0;i<100;i++) {
+    const choose = ()=>(i+.5)/100
+    assert.notEqual(opening(pick(repertoire,p,'w',['italian-counters'],choose)).id,'italian')
+    assert.ok(!pick(repertoire,p,'b',[],choose).parent)
+  }
+})
+
+test('ordinary suggestions mix in the longer line, then a different coach reply for the trained side',()=>{
+  const p={lines:{'italian.w':ready}}
+  function draws(side) {
+    const seen = new Set()
+    for (let i=0;i<200;i++) {
+      const choices = [.5,.5,(i+.5)/200]
+      seen.add(pick(repertoire,p,side,[],()=>choices.shift()).id)
+    }
+    return [...seen].filter(id=>id.startsWith('italian-'))
+  }
+  assert.deepEqual(draws('w'),['italian-quiet'])
+  p.lines['italian-quiet.w']={...ready,clean:1,strength:.55}
+  assert.deepEqual(draws('w'),['italian-quiet'])
+  p.lines['italian-quiet.w']=ready
+  assert.deepEqual(draws('w'),['italian-counters'])
+  assert.deepEqual(draws('b'),[])
+  p.lines['italian.b']=p.lines['italian-quiet.b']=ready
+  assert.deepEqual(draws('b'),['italian-open'])
 })

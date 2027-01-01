@@ -94,6 +94,8 @@ small a{color:inherit}
 #meter{display:flex;gap:5px;margin:24px 0 14px}
 #meter span{flex:1;height:6px;border-radius:3px;background:var(--soft)}
 #meter .filled{background:#448057}
+#meter .newMoves{margin-left:7px;position:relative}
+#meter .newMoves:before{content:"";position:absolute;inset:-2px auto -2px -7px;width:2px;background:#d39735;border-radius:4px}
 #history{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:15px;font-weight:650;font-variant-numeric:tabular-nums;margin:8px 0 20px}
 #history:empty,#meter:empty{display:none}
 #history b{font-weight:500;color:var(--muted)}
@@ -151,6 +153,12 @@ small a{color:inherit}
 .lineTitle small{font-weight:450}
 .details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 30px;background:#f8f8f1;border-radius:14px;padding:18px 22px;margin:0 14px 14px}
 #progress .details p{grid-column:1/-1;margin:0}
+.extensions{grid-column:1/-1}
+.extensions h4{margin:0}
+.extensions>small{margin:4px 0 12px}
+.extensions .row{padding-inline:0}
+.extensions .details{margin:0 0 14px;background:#edf2e8}
+.extensions .details li:not(.trouble){background:#fcfdf9}
 .details ul{padding:0;list-style:none}
 .details li{background:var(--white);padding:9px 12px;border-radius:10px;display:grid;gap:4px;font-size:14px;margin:6px 0}
 .details li.trouble{background:#fcf1d8}
@@ -217,6 +225,9 @@ dialog small{margin-top:24px}
   #progress h2{font-size:25px}
   .libraryTop select{padding:9px 5px}
   .details{grid-template-columns:1fr;padding:14px;margin:0 6px 8px;gap:14px}
+  .extensions .details{padding:10px}
+  .extensions .row{grid-template-columns:1fr 54px 54px;padding-inline:0}
+  .extensions [data-line] svg:last-child{display:none}
   .details section+section{padding-top:12px;border-top:1px solid var(--line)}
 }
 @media(max-width:620px){

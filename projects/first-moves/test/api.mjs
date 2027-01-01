@@ -101,7 +101,7 @@ test('free moves and guided practice do not earn rating or incur penalties',asyn
   assert.equal(s.spots.m0.lastMiss,'d2d4')
 })
 
-test('complete all 48 line/color combinations on a single shared profile',async()=>{
+test('complete all line/color combinations on a single shared profile',async()=>{
   const n = id()
   let expected = 0, last
   for(const line of repertoire) for(const side of ['w','b']) {
@@ -115,4 +115,28 @@ test('complete all 48 line/color combinations on a single shared profile',async(
   }
   assert.equal(last.revision,expected)
   assert.equal(Object.keys(last.lines).length,repertoire.length*2)
+})
+
+test('repeating the familiar opening cannot inflate continuation strength or rewrite the short line',async()=>{
+  const player=id()
+  const original=await send(player,[...round(),...round()])
+  const main=round('italian-quiet','w','recall',{3:['hint'],4:['hint']})
+  const halfway=await send(player,main.slice(0,3))
+  assert.equal(halfway.lines['italian-quiet.w'].strength,.45)
+  assert.equal(halfway.lines['italian-quiet.w'].first,3)
+  const final=await send(player,main)
+  assert.deepEqual(final.lines['italian.w'],original.lines['italian.w'])
+  assert.ok(final.lines['italian-quiet.w'].strength < .3)
+  assert.equal(final.lines['italian-quiet.w'].clean,0)
+})
+
+test('a different coach reply starts measuring strength at the response, even after extra shared moves',async()=>{
+  for (const [line,side,reviewed] of [['italian-counters','w',4],['italian-open','b',4],['french-euwe','w',5]]) {
+    const player=id(), turns=round(line,side)
+    const key=line+'.'+side
+    const before=await send(player,turns.slice(0,reviewed))
+    assert.equal(before.lines[key].strength,.45)
+    const after=await send(player,[turns[reviewed]])
+    assert.ok(after.lines[key].strength>.45)
+  }
 })

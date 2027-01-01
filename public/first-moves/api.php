@@ -38,7 +38,7 @@ function database(): PDO {
 }
 
 function updateSkill(array &$profile, string $key, int $step, string $outcome,
-                     bool $first, bool $clean, bool $finished, int $level, bool $guided, string $move): void {
+                     bool $first, bool $clean, bool $finished, int $level, bool $review, bool $guided, string $move): void {
     $stats = &$profile['lines'][$key];
     $stats ??= ['completed'=>0, 'clean'=>0, 'correct'=>0, 'mistakes'=>0, 'hints'=>0,
         'tests'=>0, 'first'=>0, 'strength'=>0.45, 'spots'=>[]];
@@ -68,7 +68,11 @@ function updateSkill(array &$profile, string $key, int $step, string $outcome,
             $spot['tests']++;
             $stats['first'] += $hit;
             $spot['first'] += $hit;
-            $stats['strength'] = round($stats['strength'] * 0.78 + $hit * 0.22, 4);
+            // Replaying the familiar start counts for accuracy at its original
+            // difficulty. Only the new decisions determine continuation strength.
+            if (!$review) {
+                $stats['strength'] = round($stats['strength'] * 0.78 + $hit * 0.22, 4);
+            }
             $expected = 1 / (1 + 10 ** (($level * 350 - 200 - $profile['rating']) / 500));
             $profile['rating'] = max(100, min(2200, $profile['rating'] + (int)round(24 * ($hit - $expected))));
         }
@@ -147,7 +151,7 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     if ($id !== '') {
         $finished = $outcome === 'right' && $step + 1 === intdiv(count($line['plies']), 2);
         updateSkill($profile, $id.'.'.$side, $step, $outcome, !$prev || $prev['step'] !== $step,
-            $clean, $finished, $line['level'], $mode === 'learn', $move);
+            $clean, $finished, $target['reviewLevel'] ?? $line['level'], isset($target['reviewLevel']), $mode === 'learn', $move);
     }
     $add = $db->prepare('INSERT INTO attempts
         (player,round,seq,line,side,mode,lead,step,move,expected,outcome,clean,played)

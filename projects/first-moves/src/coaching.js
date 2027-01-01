@@ -70,5 +70,6 @@ const special = {
 }
 
 export function why(line,ply) {
-  return special[line.id]?.[ply] ?? purpose[line.plies[ply].lan]
+  if (line.cues && ply>=line.prefix) return line.cues[ply-line.prefix]
+  return special[line.id]?.[ply] ?? special[line.parent]?.[ply] ?? purpose[line.plies[ply].lan]
 }
