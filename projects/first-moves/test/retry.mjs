@@ -32,6 +32,8 @@ try {
   await page.waitForSelector('#sync:visible')
   assert.equal((await player()).revision,1)
   await move('g1','h3')
+  await move('g1','g3')
+  assert.equal(await page.locator('.guide').count(),1)
   await move('g1','f3')
   await move('f1','c4')
   await page.waitForSelector('#feedback.check')

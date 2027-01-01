@@ -237,11 +237,10 @@ async function tryMove(from,to,dragged) {
   const g = game
   if (!g || g.busy || g.finished) return
   const m = g.chess.moves({square:from,verbose:true}).find(m=>m.to===to)
+  // The board already released the piece. Leave the cue and first try intact.
+  if (!m) return
   let message
-  if (!m) {
-    message = 'That piece can’t go there. Tap it to see legal moves.'
-    if (g.line) g.mistakes++
-  } else if (!g.line) {
+  if (!g.line) {
     const pool = compatible(g.chess).filter(line=>line.moves[g.ply]===m.san)
     if (!pool.length) message = m.san+' is legal but outside this set. Try '+options(g).join(', ')+'. No penalty.'
     else g.line = pool.includes(g.suggested) ? g.suggested : pick(pool,profile,g.side,recent)
@@ -249,7 +248,7 @@ async function tryMove(from,to,dragged) {
     g.mistakes++
     message = m.san+' is legal, but this line needs '+instruction(g.line.plies[g.ply])+'.'
   }
-  record(g,m?.lan || 'illegal:'+from+to)
+  record(g,m.lan)
   if (message) {
     g.busy = true
     ui.enable(false)

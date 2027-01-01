@@ -60,8 +60,25 @@ test('out-of-order, changed-side, fake illegal, malformed and post-completion ev
   assert.equal((await send(n)).revision,0)
 })
 
-test('first attempts affect Elo once, but every move, hint and retry is counted',async()=>{
-  const n = id(), events = round('italian','w','recall',{0:['d2d4','illegal:e2e6','hint'],1:['hint']})
+test('slips queued by older clients leave the first legal move and clean finish intact',async()=>{
+  const n = id()
+  const events = round('italian','w','recall',{0:['illegal:e2e6','illegal:b1b4'],1:['illegal:g1g3'],2:['illegal:f1c5']})
+  const pending = await send(n,events.slice(0,2))
+  assert.equal(pending.rating,300)
+  assert.deepEqual(pending.lines,{})
+  const saved = await send(n,events)
+  assert.deepEqual(await send(n,events),saved)
+  const baseline = await send(id(),round())
+  assert.equal(saved.rating,baseline.rating)
+  const {last,...actual} = saved.lines['italian.w']
+  const {last:time,...expected} = baseline.lines['italian.w']
+  assert.deepEqual(actual,expected)
+  assert.equal(actual.clean,1)
+  assert.equal(actual.first,3)
+})
+
+test('an illegal move cannot hide a real mistake or reset a hint',async()=>{
+  const n = id(), events = round('italian','w','recall',{0:['d2d4','illegal:e2e6','hint'],1:['hint','illegal:g1g3']})
   const loss = await send(n,events.slice(0,1))
   assert.ok(loss.rating<300)
   const retry = await send(n,events.slice(0,4))
@@ -71,11 +88,11 @@ test('first attempts affect Elo once, but every move, hint and retry is counted'
   assert.equal(s.tests,3)
   assert.equal(s.correct,3)
   assert.equal(s.hints,2)
-  assert.equal(s.mistakes,2)
+  assert.equal(s.mistakes,1)
   assert.equal(s.clean,0)
   assert.equal(s.completed,1)
-  assert.equal(s.spots.m0.lastMiss,'illegal:e2e6')
-  assert.equal(s.spots.m0.mistakes,2)
+  assert.equal(s.spots.m0.lastMiss,'d2d4')
+  assert.equal(s.spots.m0.mistakes,1)
 })
 
 test('free moves and guided practice do not earn rating or incur penalties',async()=>{
@@ -84,13 +101,13 @@ test('free moves and guided practice do not earn rating or incur penalties',asyn
   for(const e of events.slice(0,3)) e.line=''
   const p = await send(n,events.slice(0,4))
   assert.equal(p.rating,300)
-  assert.equal(p.explored,3)
+  assert.equal(p.explored,2)
   assert.equal(p.choices,1)
   const b = (await send(n,events)).lines['italian.b']
   assert.equal(b.tests,2)
   assert.equal(b.first,2)
   assert.equal(b.clean,1)
-  const guided = await send(id(),round('italian','w','learn',{0:['d2d4']}))
+  const guided = await send(id(),round('italian','w','learn',{0:['d2d4','illegal:e2e6'],1:['illegal:g1g3']}))
   const s = guided.lines['italian.w']
   assert.equal(guided.rating,300)
   assert.equal(s.completed,1)

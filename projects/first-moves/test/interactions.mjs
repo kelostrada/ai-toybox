@@ -8,6 +8,10 @@ try {
   page.setDefaultTimeout(7500)
   const name = 'Touch-'+Date.now()+engine.name().slice(0,3)
   const errors = []
+  const attempts = []
+  page.on('request',req=>{
+    if (req.url()===base+'api.php') attempts.push(...req.postDataJSON().events)
+  })
   page.on('pageerror',err=>errors.push(err))
   page.on('response',resp=>{if (!resp.ok()) errors.push(new Error(resp.url()+' '+resp.status()))})
   await page.goto(base)
@@ -27,6 +31,18 @@ try {
   const ready = () => page.waitForSelector('#board.interactive')
   const tap = async (a,b) => {await ready();await sq(a).tap();await sq(b).tap()}
   const drag = async (a,b) => {await ready();await sq(a).dragTo(sq(b))}
+  async function slip(move,from,to) {
+    await ready()
+    const piece = await sq(from).getAttribute('data-piece')
+    const cue = await page.textContent('#feedback')
+    const history = await page.textContent('#history')
+    await move(from,to)
+    assert.equal(await sq(from).getAttribute('data-piece'),piece)
+    assert.equal(await page.locator('#board.interactive').count(),1)
+    assert.equal(await page.locator('.wrong,.guide').count(),0)
+    assert.equal(await page.textContent('#feedback'),cue)
+    assert.equal(await page.textContent('#history'),history)
+  }
   await settings('w')
   await drag('a2','a4')
   await page.waitForSelector('.wrong')
@@ -35,10 +51,7 @@ try {
   await ready()
   assert.equal(await page.textContent('#title'),'English Opening')
   assert.equal(await sq('c4').getAttribute('data-piece'),'wp')
-  await tap('b1','b4')
-  await page.waitForSelector('.wrong')
-  await ready()
-  assert.equal(await sq('b1').getAttribute('data-piece'),'wn')
+  await slip(tap,'b1','b4')
   await tap('b1','c3')
   await ready()
   await page.tap('#hint')
@@ -47,6 +60,7 @@ try {
   await page.waitForSelector('#feedback.check')
   await settings('b')
   await ready()
+  await slip(drag,'e7','e4')
   const lead = await page.locator('#notes span').textContent()
   const reply = {d4:'f7f5',e4:'c7c6',c4:'c7c5',Nf3:'d7d5'}[lead]
   await tap(reply.slice(0,2),reply.slice(2))
@@ -55,6 +69,8 @@ try {
   await settings('w',true)
   await page.tap('#statsNav')
   await page.tap('[data-line=italian][data-side=w]')
+  await slip(drag,'e2','e5')
+  await slip(tap,'e2','e5')
   for(const s of ['e2','e4','g1','f3','f1','c4']) {
     await ready()
     await sq(s).press('Enter')
@@ -74,8 +90,12 @@ try {
   assert.equal(stats.choices,2)
   assert.equal(stats.lines['english.w'].correct,3)
   assert.equal(stats.lines['english.w'].hints,1)
-  assert.equal(stats.lines['english.w'].mistakes,1)
+  assert.equal(stats.lines['english.w'].mistakes,0)
+  assert.equal(stats.lines['english.w'].first,1)
+  assert.equal(stats.lines['italian.w'].mistakes,0)
+  assert.equal(stats.lines['italian.w'].first,3)
   assert.equal(stats.lines['italian.w'].clean,1)
+  assert.ok(attempts.every(event=>!event.move.startsWith('illegal:')))
   assert.deepEqual(errors,[])
   console.log(engine.name(),'passed drag, illegal moves, discovery on both sides, keyboard, player controls and automatic practice.')
 } finally { await browser.close() }

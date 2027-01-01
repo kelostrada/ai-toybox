@@ -127,7 +127,7 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
     $free = $mode === 'discover' && $step === 0;
     $expected = '';
     if ($id === '') {
-        // The player explored a legal start outside the book. There is no target yet.
+        // There is no target until the player chooses a supported opening.
         checkInput($free);
         $legal = false;
         foreach ($book as $line) {
@@ -137,7 +137,6 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
         }
         checkInput($legal);
         $outcome = 'explore';
-        $profile['explored']++;
     } else {
         $line = $book[$id] ?? null;
         checkInput(isset($line['plies'][$ply]) && ($lead === '' || $lead === $line['plies'][0]['uci']));
@@ -147,10 +146,21 @@ function record(PDO $db, string $player, array $book, array &$profile, array $ev
         checkInput(!$free || $move === $expected);
         $outcome = $free ? 'choice' : ($move === 'hint' ? 'hint' : ($move === $expected ? 'right' : 'wrong'));
     }
+    // Older clients may have queued illegal drops. Preserve their sequence
+    // numbers for sync, but don't score them or consume a first try.
+    if (str_starts_with($move, 'illegal:')) $outcome = 'slip';
     $clean = (!$prev || $prev['clean']) && !in_array($outcome, ['wrong','hint'], true);
-    if ($id !== '') {
+    if ($outcome === 'explore') {
+        $profile['explored']++;
+    } elseif ($outcome !== 'slip') {
+        $first = !$prev || $prev['step'] !== $step;
+        if (($prev['outcome'] ?? null) === 'slip') {
+            $tried = $db->prepare("SELECT 1 FROM attempts WHERE player=? AND round=? AND step=? AND outcome<>'slip' LIMIT 1");
+            $tried->execute([$player, $round, $step]);
+            $first = !$tried->fetchColumn();
+        }
         $finished = $outcome === 'right' && $step + 1 === intdiv(count($line['plies']), 2);
-        updateSkill($profile, $id.'.'.$side, $step, $outcome, !$prev || $prev['step'] !== $step,
+        updateSkill($profile, $id.'.'.$side, $step, $outcome, $first,
             $clean, $finished, $target['reviewLevel'] ?? $line['level'], isset($target['reviewLevel']), $mode === 'learn', $move);
     }
     $add = $db->prepare('INSERT INTO attempts

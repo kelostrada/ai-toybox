@@ -149,7 +149,7 @@ export function report(root,train) {
       <div class="counts">${counters.map(c=>'<span>'+c+'</span>').join('')}</div>
       <details ${helpOpen?'open':''}><summary>How are these calculated?</summary>
         <p>Practice Elo starts at 300 and estimates opening recall only. First tries raise or lower the estimate based on difficulty. Each position counts once. In longer lines only the new moves affect your mastery of the continuation. A clean finish adds a small bonus.</p>
-        <p>Correct moves include free choices and guided play. Free choices and Learn don’t affect first-try accuracy or Elo. Mistakes include retries. A hint counts once at each position.</p>
+        <p>Correct moves include free choices and guided play. Free choices and Learn don’t affect first-try accuracy or Elo. Legal moves outside the named line count as mistakes, including retries. Illegal moves are ignored. A hint counts once at each position.</p>
         <p>Finish twice without hints or mistakes and keep recent accuracy high to master a side. A star marks mastery. We’ll still bring it back for occasional review.</p>
       </details>
       ${suggestion(profile,preference)}

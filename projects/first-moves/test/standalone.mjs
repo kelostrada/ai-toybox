@@ -85,6 +85,10 @@ try {
   await still()
   assert.deepEqual(await board(),initial)
   const pawn = await page.locator('[data-square=e2]').boundingBox()
+  // Miss e4 by one file, then immediately retry with the same pawn.
+  await swipe(pawn.x+pawn.width/2,pawn.y+pawn.height/2,pawn.width,-2*pawn.height)
+  assert.equal(await page.locator('#board.interactive [data-square=e2][data-piece=wp]').count(),1)
+  assert.equal(await page.locator('.wrong,.guide').count(),0)
   await swipe(pawn.x+pawn.width/2,pawn.y+pawn.height/2,0,-2*pawn.height)
   await page.waitForSelector('[data-square=e4][data-piece=wp]')
   await page.waitForSelector('#board.interactive')
